@@ -4,11 +4,8 @@
 //
 //  What the forearm remote (`ForearmSleeve`) shows while a picture is in the cinema's space (HUD
 //  or Big Screen): RAVE Engine's `RAVESleevePresets.mediaRemote` without its title (the picture
-//  names what plays, and five rows put the last ones out of easy reach, user 2026-11-14), a seek bar, back /
-//  play-pause / forward / next, and the volume, wired to whichever player owns the cinema
-//  (`CinemaOwner`); then Recenter (the HUD straight ahead, the Big Screen placed in front) and
-//  Window (back to the player's window), which were the left-behind window's card until the
-//  window stopped showing anything in the HUD (2026-11-14).
+//  names what plays, a seek bar, and back / play-pause / forward / next. Volume, HUD
+//  stabilization, Recenter and Window are on the palm side so the seek bar stays easy to reach.
 //
 //  Big Screen had no controls in the space at all (they stayed in the window, behind the
 //  viewer or across the room), and the HUD's strip hides with the chrome. The sleeve is the
@@ -36,24 +33,32 @@ final class CinemaRemote: SleeveRemote {
     enum SpaceTile {
         static let recenter = "cinema.recenter"
         static let window = "cinema.window"
+        static let stabilization = "cinema.stabilization"
     }
 
     private enum SpaceAction {
         static let recenter = "cinema.recenter"
         static let window = "cinema.window"
+        static let stabilization = "cinema.stabilization"
     }
 
     let kind = "cinema"
     let layout: RAVESleeveLayout = {
-        var page = RAVESleevePresets.mediaRemote(skipSeconds: CinemaRemote.skipSeconds, volume: true)
+        var page = RAVESleevePresets.mediaRemote(skipSeconds: CinemaRemote.skipSeconds)
         page.rows.removeAll { row in row.contains { $0.id == Tile.title } }
-        page.rows.append([
-            RAVESleeveTile(SpaceTile.recenter, .button(RAVESleeveAction(SpaceAction.recenter)),
-                           label: "Recenter", icon: "scope", span: 2),
-            RAVESleeveTile(SpaceTile.window, .button(RAVESleeveAction(SpaceAction.window)),
-                           label: "Window", icon: "macwindow", span: 2),
+        let controls = RAVESleevePage("cinema.controls", title: "Cinema", rows: [
+            [RAVESleeveTile(Tile.volume, .slider(RAVESleeveAction(RAVESleevePresets.MediaAction.volume)),
+                            label: "Volume", span: 4)],
+            [RAVESleeveTile(SpaceTile.stabilization, .slider(RAVESleeveAction(SpaceAction.stabilization)),
+                            label: "Stabilization", span: 4)],
+            [
+                RAVESleeveTile(SpaceTile.recenter, .button(RAVESleeveAction(SpaceAction.recenter)),
+                               label: "Recenter", icon: "scope", span: 2),
+                RAVESleeveTile(SpaceTile.window, .button(RAVESleeveAction(SpaceAction.window)),
+                               label: "Window", icon: "macwindow", span: 2),
+            ],
         ])
-        return RAVESleeveLayout(outer: [page])
+        return RAVESleeveLayout(outer: [page], inner: [controls])
     }()
 
     /// Where the seek bar is being dragged to; applied when it is let go, so a
@@ -73,7 +78,8 @@ final class CinemaRemote: SleeveRemote {
         let player = Player.current
         current = player
         guard let player else {
-            for id in [Tile.progress, Tile.back, Tile.playPause, Tile.forward, Tile.next, Tile.volume] {
+            for id in [Tile.progress, Tile.back, Tile.playPause, Tile.forward, Tile.next, Tile.volume,
+                       SpaceTile.stabilization] {
                 set(wearer, id, RAVESleeveTileState(disabled: true))
             }
             return
@@ -92,6 +98,10 @@ final class CinemaRemote: SleeveRemote {
         set(wearer, Tile.next, RAVESleeveTileState(disabled: !player.canPlayNext))
         set(wearer, Tile.volume, RAVESleeveTileState(fraction: Float(player.volume),
                                                      text: player.isMuted ? "Muted" : "Volume \(Int((player.volume * 100).rounded()))%"))
+        set(wearer, SpaceTile.stabilization, RAVESleeveTileState(
+            fraction: Cinema.shared.hudStabilization,
+            text: "\(Int((Cinema.shared.hudStabilization * 100).rounded()))%",
+            disabled: Cinema.shared.mode != .hud))
     }
 
     func handle(_ event: RAVESleeveEvent, _ wearer: RAVESleeveWearer) {
@@ -106,6 +116,10 @@ final class CinemaRemote: SleeveRemote {
             guard let owner = cinema.owner else { return }
             logger.info("Sleeve: back to the window by \(event.source.rawValue, privacy: .public)")
             Task { await cinema.returnToWindow(owner) }
+            return
+        case (SpaceAction.stabilization, .value(let fraction)):
+            guard cinema.mode == .hud else { return }
+            cinema.hudStabilization = fraction
             return
         default:
             break

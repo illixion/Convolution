@@ -301,7 +301,20 @@ final class Cinema {
         didSet {
             let clamped = hudStabilization.isFinite ? min(1, max(0, hudStabilization)) : 1
             if clamped != hudStabilization { hudStabilization = clamped; return }
-            save()
+            scheduleHUDStabilizationSave()
+        }
+    }
+
+    @ObservationIgnored private var hudStabilizationSaveTask: Task<Void, Never>?
+
+    /// A sleeve drag emits many values; persist the final choice after it settles instead of
+    /// writing UserDefaults on every tracking update.
+    private func scheduleHUDStabilizationSave() {
+        hudStabilizationSaveTask?.cancel()
+        hudStabilizationSaveTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 500_000_000)
+            guard !Task.isCancelled else { return }
+            self?.save()
         }
     }
 
