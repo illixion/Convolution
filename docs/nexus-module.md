@@ -40,6 +40,10 @@ inside `#if NEXUS_MODULE`.
   on RAVEModuleBus (`media.nowPlaying`, `media.subtitle`, and the actions `media.play`/`pause`/`skip`),
   withdrawn when the player window closes. The character reads these to watch along. Video windows are not
   published yet, and the film item carries only a title and year (no overview).
+- **Shared audio session:** `AudioSessionConfig` preserves the `.playAndRecord` category while
+  `RAVEVoiceEngine` has an active capture, so Hypnos's mixed or music setup does not close another
+  module's microphone. This guard is Nexus-only; it does not arbitrate Now Playing or verify Atmos
+  playback during capture.
 
 ## Rules for changes here
 
@@ -55,6 +59,7 @@ inside `#if NEXUS_MODULE`.
 
 - The Spatial 3D photo space (`Spatial3DImmersiveSpace`) is still this app's own and doesn't work in Nexus:
   it needs the same split into a mount.
-- Debug endpoints are not namespaced (`hypnos.`); Now Playing and the audio session are not behind arbiters.
+- Debug endpoint namespacing is handled by Nexus. Now Playing ownership and full shared audio-session
+  arbitration remain pending; the capture-preservation guard is only a first coordination step.
 - The publisher has only compiled: a film needs a Jellyfin server (`scripts/dev-jellyfin.sh`), which the simulator run did not use.
 - The headset. In the simulator `cinemaMode` (debug command) puts the film in a mode while a host owns the space.

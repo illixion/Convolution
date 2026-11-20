@@ -20,7 +20,11 @@
 import AVFoundation
 import CoreMedia
 import DebugTrace
+#if NEXUS_MODULE
+import RAVEVoiceEngine
+#endif
 
+@MainActor
 enum AudioSessionConfig {
     /// Configure a mixable playback session. Idempotent; safe to call repeatedly.
     ///
@@ -34,7 +38,10 @@ enum AudioSessionConfig {
         return
         #else
         do {
-            try AVAudioSession.sharedInstance().setCategory(.playback, options: [.mixWithOthers])
+            let session = AVAudioSession.sharedInstance()
+            if !preserveVoiceCapture {
+                try session.setCategory(.playback, options: [.mixWithOthers])
+            }
         } catch {
             AppLogger.appModel.error("Failed to set mixable audio session: \(error.localizedDescription) (\(error.logCode, privacy: .public))")
         }
@@ -50,11 +57,25 @@ enum AudioSessionConfig {
         #else
         do {
             let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.playback, mode: .default)
+            if !preserveVoiceCapture {
+                try session.setCategory(.playback, mode: .default)
+            }
             try session.setActive(true)
         } catch {
             AppLogger.appModel.error("Failed to set exclusive music audio session: \(error.localizedDescription) (\(error.logCode, privacy: .public))")
         }
+        #endif
+    }
+
+    /// The Nexus process has one audio session shared by every module. Changing
+    /// its category while the voice engine owns capture would tear down the
+    /// character's microphone, so keep the voice engine's play-and-record
+    /// category until capture ends. Standalone Hypnos keeps its own policy.
+    private static var preserveVoiceCapture: Bool {
+        #if NEXUS_MODULE
+        RAVEVoiceEngine.shared.isCapturing
+        #else
+        false
         #endif
     }
 
