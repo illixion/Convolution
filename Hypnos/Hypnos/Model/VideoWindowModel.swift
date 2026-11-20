@@ -307,11 +307,11 @@ final class VideoWindowModel {
     /// first measurements. Decided once per video so a feature is not turned
     /// on mid-play (it reloads the 3D pipeline) or flapped by a thermal blip
     /// or a rate reading that wobbles. Cleared by `switchToVideo`.
-    private var smartStrained: Bool?
+    private var smartConditions: SmartActivation.Conditions?
     private var smartFrameRate: Double?
 
     private func latchSmartConditions() {
-        if smartStrained == nil { smartStrained = SmartActivation.Conditions.current.isStrained }
+        if smartConditions == nil { smartConditions = SmartActivation.Conditions.current }
         if smartFrameRate == nil { smartFrameRate = pictureFrameRate }
     }
 
@@ -320,7 +320,9 @@ final class VideoWindowModel {
         SmartRule.Subject(frameRate: smartFrameRate,
                           longSide: pictureSize.map { Int(max($0.width, $0.height).rounded()) },
                           isSDR: pictureFrameRange.map { $0.transfer == .sdr },
-                          strained: smartStrained ?? false)
+                          strained: smartConditions?.isStrained ?? false,
+                          onBattery: smartConditions?.onBattery,
+                          batteryPercentage: smartConditions?.batteryPercentage)
     }
 
     /// What Smooth Motion's rules say for this video: nil with Smart
@@ -332,7 +334,7 @@ final class VideoWindowModel {
 
     /// What AI Upscaling's rules say for this video, once its size is known.
     private var smartUpscalingDecision: Bool? {
-        guard appModel.smartUpscaling, pictureSize != nil, smartStrained != nil else { return nil }
+        guard appModel.smartUpscaling, pictureSize != nil, smartConditions != nil else { return nil }
         return SmartActivation.decision(appModel.smartRules.upscaling, for: smartSubject)
     }
 
@@ -1367,7 +1369,7 @@ final class VideoWindowModel {
         endHandled = false
         pictureSize = nil
         pictureFrameRate = nil
-        smartStrained = nil
+        smartConditions = nil
         smartFrameRate = nil
         smoothMotionDoubling = false
         upscaledPictureSize = nil

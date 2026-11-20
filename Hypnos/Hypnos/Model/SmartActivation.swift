@@ -25,6 +25,11 @@
  */
 
 import Foundation
+#if os(iOS) || os(visionOS)
+import UIKit
+#elseif os(macOS)
+import IOKit.ps
+#endif
 
 /// How big a picture is, by the name its long side goes by.
 enum SmartResolution: Int, Codable, CaseIterable, Identifiable {
@@ -65,6 +70,10 @@ struct SmartRule: Codable, Identifiable, Equatable {
     /// nil: either way. true: only in Low Power Mode or while the device is
     /// hot. false: only while it has power and heat to spare.
     var whenStrained: Bool?
+    /// nil: either power source. true: on battery. false: externally powered.
+    var whenOnBattery: Bool?
+    /// Only when the battery is at or below this percentage.
+    var maxBatteryPercentage: Int?
 
     /// What a video is, as far as the rules ask.
     struct Subject {
@@ -72,6 +81,8 @@ struct SmartRule: Codable, Identifiable, Equatable {
         var longSide: Int?
         var isSDR: Bool?
         var strained: Bool
+        var onBattery: Bool? = nil
+        var batteryPercentage: Int? = nil
     }
 
     func fits(_ video: Subject) -> Bool {
@@ -88,6 +99,13 @@ struct SmartRule: Codable, Identifiable, Equatable {
         // A picture whose range is not known yet reads as SDR, as the players do.
         if sdrOnly, video.isSDR == false { return false }
         if let whenStrained, whenStrained != video.strained { return false }
+        if let whenOnBattery {
+            guard let onBattery = video.onBattery, whenOnBattery == onBattery else { return false }
+        }
+        if let maxBatteryPercentage {
+            guard let batteryPercentage = video.batteryPercentage,
+                  batteryPercentage <= maxBatteryPercentage else { return false }
+        }
         return true
     }
 
@@ -108,6 +126,12 @@ struct SmartRule: Codable, Identifiable, Equatable {
         case false?: parts.append("with power to spare")
         case nil: break
         }
+        switch whenOnBattery {
+        case true?: parts.append("on battery")
+        case false?: parts.append("plugged in")
+        case nil: break
+        }
+        if let maxBatteryPercentage { parts.append("battery at most \(maxBatteryPercentage)%") }
         return parts.isEmpty ? "every video" : parts.joined(separator: " · ")
     }
 
@@ -119,6 +143,7 @@ struct SmartRule: Codable, Identifiable, Equatable {
     /// Frame rates the editor offers.
     static let frameRateChoices: [Double] = [24, 25, 30, 48, 50, 60, 100, 120]
     static let boostedRateChoices: [Double] = [48, 50, 60, 100, 120]
+    static let batteryPercentageChoices: [Int] = Array(stride(from: 10, through: 90, by: 10))
 }
 
 /// A rule list for each feature.
@@ -147,11 +172,54 @@ enum SmartActivation {
     struct Conditions: Equatable {
         var lowPowerMode: Bool
         var thermalState: ProcessInfo.ThermalState
+        var onBattery: Bool?
+        var batteryPercentage: Int?
 
         /// The device as it is now.
+        @MainActor
         static var current: Conditions {
-            Conditions(lowPowerMode: ProcessInfo.processInfo.isLowPowerModeEnabled,
-                       thermalState: ProcessInfo.processInfo.thermalState)
+            let battery = batteryStatus
+            return Conditions(lowPowerMode: ProcessInfo.processInfo.isLowPowerModeEnabled,
+                              thermalState: ProcessInfo.processInfo.thermalState,
+                              onBattery: battery.onBattery,
+                              batteryPercentage: battery.percentage)
+        }
+
+        @MainActor
+        private static var batteryStatus: (onBattery: Bool?, percentage: Int?) {
+            #if os(iOS) || os(visionOS)
+            let device = UIDevice.current
+            let wasMonitoring = device.isBatteryMonitoringEnabled
+            if !wasMonitoring { device.isBatteryMonitoringEnabled = true }
+            let state = device.batteryState
+            let level = device.batteryLevel
+            if !wasMonitoring { device.isBatteryMonitoringEnabled = false }
+            let onBattery: Bool? = switch state {
+            case .unplugged: true
+            case .charging, .full: false
+            case .unknown: nil
+            @unknown default: nil
+            }
+            return (onBattery, level >= 0 ? Int((level * 100).rounded()) : nil)
+            #elseif os(macOS)
+            let info = IOPSCopyPowerSourcesInfo().takeRetainedValue()
+            let powerSource = IOPSGetProvidingPowerSourceType(info).takeUnretainedValue() as String
+            let sources = IOPSCopyPowerSourcesList(info).takeRetainedValue() as [CFTypeRef]
+            let battery = sources.compactMap { source -> [String: Any]? in
+                guard let description = IOPSGetPowerSourceDescription(info, source)?.takeUnretainedValue() as? [String: Any],
+                      description[kIOPSTypeKey as String] as? String == (kIOPSInternalType as String) else { return nil }
+                return description
+            }.first
+            let percentage: Int? = {
+                guard let current = battery?[kIOPSCurrentCapacityKey as String] as? Int,
+                      let maximum = battery?[kIOPSMaxCapacityKey as String] as? Int,
+                      maximum > 0 else { return nil }
+                return Int((Double(current) / Double(maximum) * 100).rounded())
+            }()
+            return (powerSource == (kIOPSBatteryPowerValue as String), percentage)
+            #else
+            return (nil, nil)
+            #endif
         }
 
         /// Low Power Mode, or serious or critical heat.

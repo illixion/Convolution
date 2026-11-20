@@ -56,6 +56,9 @@ struct SmartActivationSettingsPage: View {
                 Text("Choose which videos get a feature without turning it on for all of them. Rules are checked from the top, and the first one that fits a video decides for it. A video no rule fits follows the default in AI Features. A video's View Mode menu still has the last word.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
+                Text("Device power and battery conditions are sampled when a video starts. A rule that needs a battery reading won't fit when that reading is unavailable.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
 
             #if os(visionOS)
@@ -164,6 +167,14 @@ private struct SmartRuleEditor: View {
                 }
                 choice("Picture Up To", $rule.maxResolution, SmartResolution.allCases) { $0.label }
                 Toggle("Only Non-HDR Pictures", isOn: $rule.sdrOnly)
+                Picker("Power Source", selection: $rule.whenOnBattery) {
+                    Text("Any").tag(Bool?.none)
+                    Text("On Battery").tag(Bool?.some(true))
+                    Text("Plugged In").tag(Bool?.some(false))
+                }
+                .pickerStyle(.menu)
+                choice("Battery Level At Most", $rule.maxBatteryPercentage,
+                       SmartRule.batteryPercentageChoices) { "\($0)%" }
                 Picker("Device", selection: $rule.whenStrained) {
                     Text("Any").tag(Bool?.none)
                     Text("Low Power Mode or Hot").tag(Bool?.some(true))

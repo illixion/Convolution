@@ -74,8 +74,8 @@ struct FilmPlayerView: View {
     /// Features: the default, then Smart Activation by the film's frame rate.
     @State private var smoothMotionOverride: Bool?
     private var smoothMotion: Bool { smoothMotionOverride ?? smartSmoothMotion ?? appModel.smoothMotion }
-    /// The device's strain when this film opened (`SmartActivation`).
-    @State private var smartStrained = SmartActivation.Conditions.current.isStrained
+    /// The device power and strain conditions when this film opened.
+    @State private var smartConditions = SmartActivation.Conditions.current
     /// What Smooth Motion's Smart Activation rules say for this film, by its
     /// frame rate and picture; nil when they say nothing.
     private var smartSmoothMotion: Bool? {
@@ -84,7 +84,9 @@ struct FilmPlayerView: View {
         return SmartActivation.decision(
             appModel.smartRules.smoothMotion,
             for: SmartRule.Subject(frameRate: rate, longSide: size.map { Int(max($0.width, $0.height)) },
-                                   isSDR: nil, strained: smartStrained))
+                                   isSDR: nil, strained: smartConditions.isStrained,
+                                   onBattery: smartConditions.onBattery,
+                                   batteryPercentage: smartConditions.batteryPercentage))
     }
     /// The 3D picture can have in-between frames: a flat film made 3D
     /// always, a 3D film's own pair only with a Smooth Motion track for it.
