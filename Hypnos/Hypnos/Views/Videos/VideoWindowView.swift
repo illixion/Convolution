@@ -587,7 +587,7 @@ struct VideoWindowView: View {
             let width = (newSize.width / 20).rounded() * 20
             if width != windowWidth { windowWidth = width }
         }
-        .raveSystemOverlays(windowModel.isWindowControlsHidden || vanishesForHUD ? .hidden : .visible)
+        .raveSystemOverlays(windowModel.isWindowControlsHidden || vanishesForHUD || cinemaShowsScreen ? .hidden : .visible)
         // Nothing of an invisible window may take a look or a pinch.
         .allowsHitTesting(!vanishesForHUD)
         .hidesStatusBar(windowModel.isUIHidden)

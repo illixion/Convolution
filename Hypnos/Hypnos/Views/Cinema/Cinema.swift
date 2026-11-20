@@ -596,7 +596,12 @@ final class Cinema {
     /// the user has asked to spatialize, goes `.fixed`. Audio not probed yet
     /// counts as stereo, as the policy does.
     func hudSound(for player: AVPlayer) -> HUDSound {
-        guard headLocked(for: player) else { return screenStereo != nil ? .headTracked : .automatic }
+        // Big Screen's player is rendered by an immersive VideoPlayerComponent
+        // (or a stereo plane), so its audio must follow that scene rather than
+        // the hidden source window. The component owns the screen's spatial anchor.
+        guard headLocked(for: player) else {
+            return mode == .bigScreen || screenStereo != nil ? .headTracked : .automatic
+        }
         return player.spatialAudioIsMultichannel == true || RAVEMediaPolicy.spatializeStereo ? .fixed : .bypassed
     }
 
@@ -1632,7 +1637,7 @@ struct CinemaVideoWindowHook: ViewModifier {
     private func routeAudio() {
         guard let player = windowModel.nativePlayer, let item = player.currentItem,
               let asset = item.asset as? AVURLAsset else { return }
-        if cinema.mode(for: owner) == .hud {
+        if cinema.mode(for: owner) == .hud || cinema.mode(for: owner) == .bigScreen {
             // A player the policy never saw (one made while the picture was
             // already in the HUD) has its layout probed first, without a scene,
             // so the HUD can tell stereo from surround.
