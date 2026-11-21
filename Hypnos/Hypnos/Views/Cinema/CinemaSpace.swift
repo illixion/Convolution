@@ -35,7 +35,8 @@ final class CinemaSpace {
 
     var screen = Entity()
     var sceneRoot = Entity()
-    var headAnchor = AnchorEntity(.head)
+    let headAnchor = AnchorEntity(.head, trackingMode: .continuous)
+    private let hudFollow = CinemaHUDFollow()
     var hudHandle = Entity()
     var hudControls = Entity()
     var hudClose = Entity()
@@ -154,6 +155,7 @@ final class CinemaSpace {
     func disappeared() {
         ticking?.cancel()
         ticking = nil
+        hudFollow.detach()
         stopStage()
         presentation.dismiss()
         ForearmSleeve.shared.spaceClosed()
@@ -347,9 +349,7 @@ final class CinemaSpace {
             removeVRChrome()
             if let player = cinema.screenPlayer { cinema.applyHUDSound(to: player) }
             vrSphere.setPresentation(.sphere)
-            let follow = CinemaHUDFollow.shared
-            follow.attach(to: headAnchor, keeping: sphereEntity)
-            if sphereEntity.parent !== follow.head { follow.head.addChild(sphereEntity) }
+            hudFollow.attach(to: headAnchor, keeping: sphereEntity)
             if sphereEntity.transform != .identity { sphereEntity.transform = .identity }
             cinema.noteScreenAttached(cinema.screenPlayer != nil)
         default:
@@ -404,6 +404,7 @@ final class CinemaSpace {
     // MARK: Per-frame placement
 
     private func placeScreen() {
+        if cinema.mode != .hud { hudFollow.detach() }
         followFilmStage()
         // The remote on the forearm steps itself once it has the scene.
         ForearmSleeve.shared.attach(to: root)
@@ -451,9 +452,7 @@ final class CinemaSpace {
             // Re-asserted every tick: the window's own policy (applied when its
             // player was made or its scene changed) overwrites the HUD's sound.
             if let player = cinema.screenPlayer ?? cinema.hudVideoModel?.nativePlayer { cinema.applyHUDSound(to: player) }
-            let follow = CinemaHUDFollow.shared
-            follow.attach(to: headAnchor, keeping: screen)
-            if screen.parent !== follow.head { follow.head.addChild(screen) }
+            hudFollow.attach(to: headAnchor, keeping: screen)
             let direction = simd_normalize(-cinema.hudOffset)
             screen.transform = Transform(rotation: simd_quatf(from: SIMD3<Float>(0, 0, 1), to: direction), translation: cinema.hudOffset)
             if hudHandle.parent !== screen { screen.addChild(hudHandle) }

@@ -1155,39 +1155,37 @@ extension SIMD4 where Scalar == Float {
 
 // MARK: - HUD follow
 
-/// RealityKit places the HUD at the live head anchor. Only the bounded lag
-/// between ARKit's current and smoothed head poses is applied underneath it.
-/// Both poses share the same origin, even when a room change gives the process
-/// an origin that differs from the one the existing RealityView renders in.
+/// The stabilized HUD moves relative to a RealityKit head anchor captured once.
+/// ARKit supplies motion from the captured pose in its own coordinates, so neither
+/// an absolute ARKit origin nor a per-frame inverse device pose drives the screen.
 @MainActor
 final class CinemaHUDFollow {
-    static let shared = CinemaHUDFollow()
+    /// Time constants in seconds. Horizontal follow stays tighter than vertical and rotation.
+    private let rotationSeconds: Float = 0.15
+    private let verticalSeconds: Float = 0.2
+    private let horizontalSeconds: Float = 0.08
+    private let trackingGrace: TimeInterval = 0.25
 
-    /// Time constants of the follow, in seconds, per axis: horizontal stays
-    /// tight so walking doesn't leave the picture behind, while the vertical
-    /// and rotation take out the bob and the jitter of each step.
-    var rotationSeconds: Float = 0.15
-    var verticalSeconds: Float = 0.2
-    var horizontalSeconds: Float = 0.08
-
-    /// The local stabilization offset beneath RealityKit's head anchor.
-    let head = Entity()
+    private let head = Entity()
+    private weak var liveAnchor: AnchorEntity?
+    private var fixedAnchor: AnchorEntity?
     private var subscription: (any Cancellable)?
     private weak var subscribedScene: RealityKit.Scene?
-    private var position: SIMD3<Float>?
-    private var rotation: simd_quatf?
+    private var referencePose: Transform?
+    private var smoothedPose: Transform?
+    private var lastSample: (pose: Transform, time: TimeInterval)?
 
     init() { head.name = "cinema-hud-follow" }
 
-    /// Parents the smoothed head and steps it on every scene update. Screens
-    /// a previous space left on the shared head go, so only `screen` shows.
-    func attach(to root: Entity, keeping screen: Entity) {
-        if head.parent !== root {
-            root.addChild(head)
-            reset()
+    func attach(to anchor: AnchorEntity, keeping screen: Entity) {
+        if liveAnchor !== anchor {
+            detach()
+            liveAnchor = anchor
+            anchor.addChild(head)
         }
         for child in Array(head.children) where child !== screen { child.removeFromParent() }
-        guard let scene = root.scene, scene !== subscribedScene else { return }
+        if screen.parent !== head { head.addChild(screen) }
+        guard let scene = anchor.scene, scene !== subscribedScene else { return }
         subscription?.cancel()
         subscribedScene = scene
         subscription = scene.subscribe(to: SceneEvents.Update.self) { [weak self] event in
@@ -1195,47 +1193,79 @@ final class CinemaHUDFollow {
         }
     }
 
-    func step(dt: Float) {
+    func detach() {
+        subscription?.cancel()
+        subscription = nil
+        subscribedScene = nil
+        head.removeFromParent()
+        liveAnchor = nil
+        clearReference()
+    }
+
+    private func step(dt: Float) {
         let cinema = Cinema.shared
-        guard cinema.mode == .hud, let pose = cinema.hudDevicePose() else {
-            reset()
+        guard cinema.mode == .hud, let liveAnchor, let root = liveAnchor.parent else { return }
+        if cinema.hudStabilization == 0 {
+            clearReference()
             return
         }
-        let targetPosition = pose.columns.3.xyz
-        let targetRotation = simd_quatf(pose)
-        let limits = cinema.hudLagLimits
-        guard var smoothedPosition = position, var smoothedRotation = rotation,
-              simd_distance(smoothedPosition, targetPosition) < 0.75,
-              abs(simd_dot(smoothedRotation.vector, targetRotation.vector)) > cos((limits.rotation + .pi / 9) / 2) else {
-            position = targetPosition
-            rotation = targetRotation
-            head.transform = .identity
+        // Hold through a transient gap, then follow the live anchor until ARKit returns.
+        let now = CACurrentMediaTime()
+        guard let matrix = cinema.hudDevicePose() else {
+            if let lastSample, now - lastSample.time > trackingGrace { clearReference() }
             return
         }
-        func blend(_ seconds: Float) -> Float {
-            seconds > 0 ? 1 - expf(-max(dt, 0) / seconds) : 1
+        let target = Transform(rotation: simd_quatf(matrix), translation: matrix.columns.3.xyz)
+        if let lastSample,
+           now - lastSample.time > trackingGrace
+            || simd_distance(lastSample.pose.translation, target.translation) > 0.75
+            || abs(simd_dot(lastSample.pose.rotation.vector, target.rotation.vector)) < cos(Float.pi / 18) {
+            clearReference()
         }
+        lastSample = (target, now)
+
+        guard let fixedAnchor else {
+            let anchor = AnchorEntity(.head, trackingMode: .once)
+            root.addChild(anchor)
+            fixedAnchor = anchor
+            return
+        }
+        guard fixedAnchor.isAnchored else {
+            if referencePose != nil { clearReference() }
+            return
+        }
+        guard let referencePose, var smoothedPose else {
+            referencePose = target
+            smoothedPose = target
+            fixedAnchor.addChild(head)
+            return
+        }
+
+        func blend(_ seconds: Float) -> Float { 1 - expf(-max(dt, 0) / seconds) }
         let horizontal = blend(horizontalSeconds)
-        smoothedPosition.x += (targetPosition.x - smoothedPosition.x) * horizontal
-        smoothedPosition.z += (targetPosition.z - smoothedPosition.z) * horizontal
-        smoothedPosition.y += (targetPosition.y - smoothedPosition.y) * blend(verticalSeconds)
-        smoothedRotation = simd_slerp(smoothedRotation, targetRotation, blend(rotationSeconds))
-        // The smoothing may soften a movement but never leave the picture
-        // behind it: the lag is held to what the picture leaves free of the view.
-        smoothedPosition = HUDFraming.limit(smoothedPosition, near: targetPosition, by: limits.position)
-        smoothedRotation = HUDFraming.limit(smoothedRotation, toward: targetRotation, by: limits.rotation)
-        position = smoothedPosition
-        rotation = smoothedRotation
+        let delta = target.translation - smoothedPose.translation
+        smoothedPose.translation += delta * SIMD3(horizontal, blend(verticalSeconds), horizontal)
+        smoothedPose.rotation = simd_slerp(smoothedPose.rotation, target.rotation, blend(rotationSeconds))
+        let limits = cinema.hudLagLimits
+        smoothedPose.translation = HUDFraming.limit(smoothedPose.translation, near: target.translation, by: limits.position)
+        smoothedPose.rotation = HUDFraming.limit(smoothedPose.rotation, toward: target.rotation, by: limits.rotation)
+        self.smoothedPose = smoothedPose
+
+        let referenceInverse = referencePose.rotation.inverse
         head.transform = Transform(
-            rotation: targetRotation.inverse * smoothedRotation,
-            translation: targetRotation.inverse.act(smoothedPosition - targetPosition)
+            rotation: referenceInverse * smoothedPose.rotation,
+            translation: referenceInverse.act(smoothedPose.translation - referencePose.translation)
         )
     }
 
-    private func reset() {
-        position = nil
-        rotation = nil
+    private func clearReference() {
+        if let liveAnchor, head.parent !== liveAnchor { liveAnchor.addChild(head) }
         if head.transform != .identity { head.transform = .identity }
+        fixedAnchor?.removeFromParent()
+        fixedAnchor = nil
+        referencePose = nil
+        smoothedPose = nil
+        lastSample = nil
     }
 }
 
