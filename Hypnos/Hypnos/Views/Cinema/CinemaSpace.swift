@@ -13,6 +13,7 @@
 #if os(visionOS)
 
 import AVFoundation
+import CoreMedia
 import DebugLog
 import DebugTrace
 import RAVEFilm
@@ -59,13 +60,17 @@ final class CinemaSpace {
     /// The Big Screen's centre when its grab bar's drag began.
     var screenDragStart: SIMD3<Float>?
     var resizeStart: Float?
-    /// A video window's picture: a `VideoPlayerComponent` on its player.
+    /// A video window's picture, fed by the player already playing in the window.
     var playerPicture = Entity()
     /// The player the picture shows, held so it can't be mistaken for the
     /// next one: an `ObjectIdentifier` of a freed player was reused by the
     /// next episode's, at the same address, and the screen kept the old
     /// picture frozen while the new episode's sound played (device, 2026-11-05).
     var playerPictureSource: AVPlayer?
+    private var playerPictureItem: AVPlayerItem?
+    private var pendingPictureItem: AVPlayerItem?
+    private var playerPictureLoad: Task<Void, Never>?
+    private var materialAspect: Float?
     /// The skip button and notices, over the picture's bottom-right corner.
     var hudPrompt = Entity()
     /// The stereo engine whose plane is on the screen, given back when it isn't.
@@ -156,6 +161,7 @@ final class CinemaSpace {
         ticking?.cancel()
         ticking = nil
         hudFollow.detach()
+        releasePlayerPicture()
         stopStage()
         presentation.dismiss()
         ForearmSleeve.shared.spaceClosed()
@@ -507,27 +513,22 @@ final class CinemaSpace {
                 engine.noteLentPlaneWidth(cinema.pictureWidth)
                 break
             }
-            if let player = cinema.screenPlayer, playerPictureSource !== player {
-                // A fresh entity for every player: a second
-                // `VideoPlayerComponent` set on one that already showed a
-                // player isn't known to switch what it draws.
-                let replacing = playerPictureSource != nil
-                releasePlayerPicture()
-                let entity = Entity()
-                entity.name = "cinema-player-picture"
-                entity.components.set(VideoPlayerComponent(avPlayer: player))
-                playerPicture = entity
-                playerPictureSource = player
-                AppLogger.videoWindow.info("Cinema: video player on the \(cinema.mode.rawValue, privacy: .public) screen\(replacing ? " (next player)" : "", privacy: .public)")
+            if let player = cinema.screenPlayer, let item = player.currentItem,
+               playerPictureItem !== item, pendingPictureItem !== item {
+                preparePlayerPicture(for: player, item: item)
             }
-            // Nothing lent yet (the space opened before the player resolved).
             guard playerPictureSource != nil else {
                 cinema.noteScreenAttached(false)
                 return
             }
             picture = playerPicture
-            let size = cinema.screenPlayer?.currentItem?.presentationSize ?? .zero
+            let size = playerPictureItem?.presentationSize ?? .zero
             aspect = size.width > 0 && size.height > 0 ? Float(size.width / size.height) : lastAspect(of: picture)
+            if let materialAspect, let model = picture as? ModelEntity, abs(materialAspect - aspect) > 0.001 {
+                model.model?.mesh = .generatePlane(width: aspect, height: 1)
+                picture.components.remove(CollisionComponent.self)
+                self.materialAspect = aspect
+            }
         }
         if picture.parent !== screen {
             screen.addChild(picture)
@@ -707,12 +708,73 @@ final class CinemaSpace {
         engine.reclaimPicture()
     }
 
+    private func preparePlayerPicture(for player: AVPlayer, item: AVPlayerItem) {
+        playerPictureLoad?.cancel()
+        pendingPictureItem = item
+        playerPictureLoad = Task { [weak self] in
+            // HLS publishes the active video track on the item, which may not
+            // have a track yet if Cinema is already open for the next video.
+            var track: AVAssetTrack?
+            for attempt in 0...12 {
+                track = item.tracks.lazy.compactMap(\.assetTrack).first { $0.mediaType == .video }
+                if track != nil || item.status == .failed || attempt == 12 { break }
+                do { try await Task.sleep(for: .milliseconds(30)) }
+                catch { return }
+            }
+            let descriptions = try? await track?.load(.formatDescriptions)
+            let usesVideoMaterial = descriptions?.contains {
+                CMFormatDescriptionGetMediaSubType($0) == kCMVideoCodecType_VP9
+            } == true
+            guard let self, !Task.isCancelled, self.pendingPictureItem === item else { return }
+            guard self.cinema.screenPlayer === player, player.currentItem === item else {
+                self.pendingPictureItem = nil
+                self.playerPictureLoad = nil
+                return
+            }
+
+            let replacing = self.playerPictureSource != nil
+            self.pendingPictureItem = nil
+            self.playerPictureLoad = nil
+            self.removePlayerPicture()
+            let entity: Entity
+            if usesVideoMaterial {
+                // On Vision Pro, VideoPlayerComponent can display VP9 as a
+                // scrambled square. VideoMaterial uses the same player and
+                // renders the full frame.
+                let size = item.presentationSize
+                let aspect = size.width > 0 && size.height > 0 ? Float(size.width / size.height) : 16.0 / 9
+                var material = VideoMaterial(avPlayer: player)
+                material.faceCulling = .none
+                entity = ModelEntity(mesh: .generatePlane(width: aspect, height: 1), materials: [material])
+                self.materialAspect = aspect
+            } else {
+                entity = Entity()
+                entity.components.set(VideoPlayerComponent(avPlayer: player))
+            }
+            entity.name = "cinema-player-picture"
+            self.playerPicture = entity
+            self.playerPictureSource = player
+            self.playerPictureItem = item
+            AppLogger.videoWindow.info("Cinema: video player on the \(self.cinema.mode.rawValue, privacy: .public) screen\(replacing ? " (next player)" : "", privacy: .public), VP9 material \(usesVideoMaterial, privacy: .public)")
+        }
+    }
+
     private func releasePlayerPicture() {
+        playerPictureLoad?.cancel()
+        playerPictureLoad = nil
+        pendingPictureItem = nil
+        removePlayerPicture()
+    }
+
+    private func removePlayerPicture() {
         guard playerPictureSource != nil else { return }
         playerPicture.components.remove(VideoPlayerComponent.self)
+        playerPicture.components.remove(ModelComponent.self)
         playerPicture.components.remove(CollisionComponent.self)
         playerPicture.removeFromParent()
         playerPictureSource = nil
+        playerPictureItem = nil
+        materialAspect = nil
     }
 }
 

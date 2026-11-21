@@ -66,6 +66,7 @@ import RAVESharedSpace
 import RAVEUI
 import RealityKit
 import simd
+import Spatial
 import SwiftUI
 
 enum CinemaMode: String, CaseIterable, Identifiable {
@@ -941,10 +942,13 @@ final class Cinema {
 
     /// The device's pose now, for the HUD's per-frame follow.
     func hudDevicePose() -> simd_float4x4? {
+        hudDeviceAnchor(at: CACurrentMediaTime())?.originFromAnchorTransform
+    }
+
+    func hudDeviceAnchor(at time: TimeInterval) -> DeviceAnchor? {
         guard let tracking = worldTracking, tracking.state == .running,
-              let anchor = tracking.queryDeviceAnchor(atTimestamp: CACurrentMediaTime()),
-              anchor.isTracked else { return nil }
-        return anchor.originFromAnchorTransform
+              let anchor = tracking.queryDeviceAnchor(atTimestamp: time), anchor.isTracked else { return nil }
+        return anchor
     }
 
     private func update(dt: Float) {
@@ -1159,9 +1163,8 @@ extension SIMD4 where Scalar == Float {
 
 // MARK: - HUD follow
 
-/// The stabilized HUD moves relative to a RealityKit head anchor captured once.
-/// ARKit supplies motion from the captured pose in its own coordinates, so neither
-/// an absolute ARKit origin nor a per-frame inverse device pose drives the screen.
+/// Smooths the device pose in Cinema's rendered scene coordinates. Older
+/// systems use ARKit motion relative to a captured RealityKit head anchor.
 @MainActor
 final class CinemaHUDFollow {
     /// Time constants in seconds. Horizontal follow stays tighter than vertical and rotation.
@@ -1172,6 +1175,7 @@ final class CinemaHUDFollow {
     private static let logger = DebugLogger(subsystem: "com.illixion.hypnos", category: "Cinema")
 
     private let head = Entity()
+    private let sceneCoordinates = CinemaHUDSceneCoordinates()
     private weak var liveAnchor: AnchorEntity?
     private var fixedAnchor: AnchorEntity?
     private var subscription: (any Cancellable)?
@@ -1179,6 +1183,7 @@ final class CinemaHUDFollow {
     private var referencePose: Transform?
     private var smoothedPose: Transform?
     private var lastSample: (pose: Transform, time: TimeInterval)?
+    private var renderedReadySince: TimeInterval?
     private var attachedAt: TimeInterval = 0
     private var usesLiveAnchorAfterTrackingLoss = false
 
@@ -1205,6 +1210,7 @@ final class CinemaHUDFollow {
         subscription?.cancel()
         subscription = nil
         subscribedScene = nil
+        sceneCoordinates.detach()
         head.removeFromParent()
         liveAnchor = nil
         usesLiveAnchorAfterTrackingLoss = false
@@ -1219,6 +1225,10 @@ final class CinemaHUDFollow {
     private func step(dt: Float) {
         let cinema = Cinema.shared
         guard cinema.mode == .hud, let liveAnchor, let root = liveAnchor.parent else { return }
+        if #available(visionOS 27.0, *) {
+            stepInRenderedSpace(dt: dt, root: root, liveAnchor: liveAnchor)
+            return
+        }
         guard !usesLiveAnchorAfterTrackingLoss else { return }
         // The Cinema loop and the renderer sample independently. Honor a jump
         // seen by either, including while RealityKit wasn't stepping the HUD.
@@ -1256,27 +1266,71 @@ final class CinemaHUDFollow {
             if referencePose != nil { useLiveAnchorAfterTrackingLoss() }
             return
         }
-        guard let referencePose, var smoothedPose else {
+        guard let referencePose, let smoothedPose else {
             referencePose = target
             smoothedPose = target
             fixedAnchor.addChild(head)
             return
         }
-
-        func blend(_ seconds: Float) -> Float { 1 - expf(-max(dt, 0) / seconds) }
-        let horizontal = blend(horizontalSeconds)
-        let delta = target.translation - smoothedPose.translation
-        smoothedPose.translation += delta * SIMD3(horizontal, blend(verticalSeconds), horizontal)
-        smoothedPose.rotation = simd_slerp(smoothedPose.rotation, target.rotation, blend(rotationSeconds))
-        let limits = cinema.hudLagLimits
-        smoothedPose.translation = HUDFraming.limit(smoothedPose.translation, near: target.translation, by: limits.position)
-        smoothedPose.rotation = HUDFraming.limit(smoothedPose.rotation, toward: target.rotation, by: limits.rotation)
-        self.smoothedPose = smoothedPose
+        let smoothed = ease(smoothedPose, toward: target, dt: dt)
+        self.smoothedPose = smoothed
 
         let referenceInverse = referencePose.rotation.inverse
         head.transform = Transform(
-            rotation: referenceInverse * smoothedPose.rotation,
-            translation: referenceInverse.act(smoothedPose.translation - referencePose.translation)
+            rotation: referenceInverse * smoothed.rotation,
+            translation: referenceInverse.act(smoothed.translation - referencePose.translation)
+        )
+    }
+
+    @available(visionOS 27.0, *)
+    private func stepInRenderedSpace(dt: Float, root: Entity, liveAnchor: AnchorEntity) {
+        let cinema = Cinema.shared
+        if cinema.hudStabilization == 0 {
+            if head.parent !== liveAnchor || smoothedPose != nil { clearReference() }
+            return
+        }
+
+        sceneCoordinates.attach(to: root)
+        let now = CACurrentMediaTime()
+        guard let device = cinema.hudDeviceAnchor(at: now),
+              let target = sceneCoordinates.renderedPose(for: device) else {
+            if let lastSample, head.parent !== root || now - lastSample.time > trackingGrace {
+                if head.parent === root { Self.logger.notice("Cinema: HUD rendered pose unavailable, following live head anchor") }
+                clearReference()
+            }
+            return
+        }
+        if head.parent !== root {
+            // Require a short run of valid poses before handing placement back.
+            if renderedReadySince == nil { renderedReadySince = now }
+            defer { lastSample = (target, now) }
+            guard let readySince = renderedReadySince, now - readySince >= 0.12 else { return }
+            head.transform = target
+            root.addChild(head)
+            smoothedPose = target
+            Self.logger.notice("Cinema: HUD follows the converted rendered pose")
+            return
+        }
+        defer { lastSample = (target, now) }
+        guard let previous = lastSample, let smoothedPose, dt.isFinite, dt > 0 else { return }
+        // A single discontinuous sample can come from a relocalization in
+        // progress. A second sample in the new frame confirms the change.
+        guard !Self.isPoseJump(from: previous.pose, to: target) else { return }
+        let smoothed = ease(smoothedPose, toward: target, dt: min(dt, 0.033))
+        self.smoothedPose = smoothed
+        head.transform = smoothed
+    }
+
+    private func ease(_ pose: Transform, toward target: Transform, dt: Float) -> Transform {
+        func blend(_ seconds: Float) -> Float { 1 - expf(-max(dt, 0) / seconds) }
+        let horizontal = blend(horizontalSeconds)
+        let position = pose.translation + (target.translation - pose.translation)
+            * SIMD3(horizontal, blend(verticalSeconds), horizontal)
+        let rotation = simd_slerp(pose.rotation, target.rotation, blend(rotationSeconds))
+        let limits = Cinema.shared.hudLagLimits
+        return Transform(
+            rotation: HUDFraming.limit(rotation, toward: target.rotation, by: limits.rotation),
+            translation: HUDFraming.limit(position, near: target.translation, by: limits.position)
         )
     }
 
@@ -1297,6 +1351,72 @@ final class CinemaHUDFollow {
         referencePose = nil
         smoothedPose = nil
         lastSample = nil
+        renderedReadySince = nil
+    }
+}
+
+/// The attachment gives Spatial an explicit link from the ARKit world reference
+/// to Cinema's RealityKit root. Its view occupies one point and draws nothing.
+@MainActor
+private final class CinemaHUDSceneCoordinates {
+    private var space: GeometryProxyCoordinateSpace3D?
+    private var entity: Entity?
+
+    func attach(to root: Entity) {
+        if entity?.parent === root { return }
+        detach()
+        let attachment = Entity()
+        attachment.position = [0, 1.2, -0.5]
+        attachment.components.set(ViewAttachmentComponent(rootView: CinemaHUDCoordinateView { [weak self, weak attachment] geometry in
+            guard let self, let attachment, self.entity === attachment else { return }
+            self.space = geometry
+        }))
+        entity = attachment
+        root.addChild(attachment)
+    }
+
+    func detach() {
+        entity?.removeFromParent()
+        entity = nil
+        space = nil
+    }
+
+    @available(visionOS 27.0, *)
+    func renderedPose(for device: DeviceAnchor) -> Transform? {
+        guard let space, let entity else { return nil }
+        let target = space.anchored(in: .center)
+        let source = device.coordinateSpace(correction: .rendered)
+        func point(_ position: Point3D) throws -> SIMD3<Double> {
+            let p = try target.convert(value: position, from: source)
+            return SIMD3(p.x, -p.y, p.z)
+        }
+        guard let origin = try? point(.zero),
+              let x = try? point(Point3D(x: 1, y: 0, z: 0)),
+              let y = try? point(Point3D(x: 0, y: 1, z: 0)),
+              let z = try? point(Point3D(x: 0, y: 0, z: 1)) else { return nil }
+        // SwiftUI uses points and +Y down. Recover metres and the right-handed
+        // RealityKit basis from the converted unit vectors.
+        let scale = simd_length(x - origin)
+        guard scale.isFinite, scale > 0 else { return nil }
+        let basis = simd_float3x3(columns: (
+            SIMD3<Float>((x - origin) / scale),
+            SIMD3<Float>((y - origin) / scale),
+            SIMD3<Float>((z - origin) / scale)
+        ))
+        guard abs(simd_determinant(basis) - 1) < 0.01 else { return nil }
+        return Transform(rotation: simd_quatf(basis), translation: entity.position + SIMD3<Float>(origin / scale))
+    }
+}
+
+private struct CinemaHUDCoordinateView: View {
+    let receive: (GeometryProxyCoordinateSpace3D) -> Void
+
+    var body: some View {
+        GeometryReader3D { proxy in
+            Color.clear.onAppear { receive(proxy.coordinateSpace3D()) }
+        }
+        .frame(width: 1, height: 1)
+        .frame(depth: 1)
     }
 }
 
