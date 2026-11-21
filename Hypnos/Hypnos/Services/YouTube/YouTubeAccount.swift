@@ -12,8 +12,12 @@
  Each device signs in for itself. One session copied to two places, each
  page refreshing its cookies on its own side, can sign the other out.
 
- Playback never uses any of this: `YouTubeInnertube.player` asks as YouTube's
- visionOS app, signed out, from its own ephemeral session.
+ Playback uses none of this, with one exception: `YouTubeInnertube.player`
+ asks as YouTube's visionOS app, signed out, from its own ephemeral session,
+ and only when that and the other clients can't play a video does
+ `YouTubeMobilePlayer` load its watch page in this account (age-restricted and
+ private videos need the account). It never starts the page's player, so
+ nothing is watched on the account's behalf.
  */
 
 #if HYPNOS_YOUTUBE

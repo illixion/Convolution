@@ -13,7 +13,11 @@
     (`YouTubeSurround`), so nothing here waits for it.
  2. **The backend's `/stream`** for what the visionOS client refuses
     (made-for-kids, live, some age-gated videos).
- 3. Otherwise the player API's own reason, shown to the viewer.
+ 3. **YouTube's own mobile player** (`YouTubeMobilePlayer`): the watch page of
+    the mobile site in a hidden web view, signed in as the app's account, for
+    what no API client plays (age-restricted, private) and whenever the API
+    clients break. One 360p muxed stream, so it ranks last; tvOS has none.
+ 4. Otherwise the page's or the player API's own reason, shown to the viewer.
 
  YouTube's HLS URLs expire after about six hours, and loopback URLs die with
  the process, so a restored window resolves again (`needsRefresh`).
@@ -28,6 +32,8 @@ struct YouTubeResolution: Sendable {
     enum Source: String, Sendable {
         case device
         case backend
+        /// YouTube's mobile player, read from its page (`YouTubeMobilePlayer`).
+        case page
     }
 
     var video: GalleryVideo
@@ -52,6 +58,11 @@ enum YouTubeResolver {
         // turn into a request elsewhere.
         try YouTubeConsent.require()
         let backend = YouTubeBackend.shared
+        #if canImport(WebKit)
+        if YouTubeMobilePlayer.isForced, case .playable(let resolution) = await YouTubeMobilePlayer.resolve(id) {
+            return resolution
+        }
+        #endif
 
         let info: YouTubePlayerInfo?
         do {
@@ -71,12 +82,28 @@ enum YouTubeResolver {
             AppLogger.youtube.info("Device client refused (\(status, privacy: .public)); using the backend stream")
             return YouTubeResolution(video: makeVideo(id: id, info: info, streamURL: fallback), source: .backend)
         }
+        // No backend: the mobile site's own player, which is also what plays
+        // a video behind the account. Its reason is YouTube's word on it for
+        // that account, so it comes before the signed-out client's.
+        var pageReason: String?
+        #if canImport(WebKit)
+        switch await YouTubeMobilePlayer.resolve(id) {
+        case .playable(let resolution):
+            AppLogger.youtube.info("Device client refused (\(status, privacy: .public)); using the mobile page's player")
+            return resolution
+        case .refused(let reason):
+            pageReason = reason
+        case .unavailable:
+            break
+        }
+        try Task.checkCancellation()
+        #endif
         AppLogger.youtube.info("Unplayable on device (\(status, privacy: .public)) and no backend configured")
         if info?.isLive == true {
             throw YouTubeResolveError.unplayable("Live streams can't be played on this device yet. Set up a YouTube backend in Settings to play them.")
         }
         throw YouTubeResolveError.unplayable(
-            info?.reason ?? "YouTube didn't offer a stream this device can play. Set up a YouTube backend in Settings to play more videos."
+            pageReason ?? info?.reason ?? "YouTube didn't offer a stream this device can play. Set up a YouTube backend in Settings to play more videos."
         )
     }
 
