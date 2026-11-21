@@ -43,6 +43,10 @@ build/
 # Swift package build products (Packages/*)
 .build/
 
+# Library package resolution is owned by the consuming Xcode project. Xcode can
+# rewrite a local package's lockfile with the host project's full dependency graph.
+Packages/GeneratedCaptions/Package.resolved
+
 # ncbench writes a live Nextcloud app password here — never commit it
 .ncbench-credentials.json
 
