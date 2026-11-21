@@ -7,7 +7,7 @@
 
      Hypnos.app/Contents/MacOS/Hypnos -UITest \
          -UITestDefault youtube.consentGranted=1 \
-         -YouTubeHarness kids=<id> live=<id> vod=<id> [channel=<UC id>] [out=<folder>]
+         -YouTubeHarness kids=<id> live=<id> vod=<id> [channel=<UC id>] [out=<folder>] [seek=<s>] [play=<s>]
 
  - **kids / live / vod**: `YouTubeResolver.resolve`, which source answered,
    then the stream through an `AVPlayer` for a few seconds: time must
@@ -20,6 +20,9 @@
    videos, a continuation).
  - **out**: PNGs of the panel's two tabs and the Up Next card, drawn from
    the data above (thumbnails don't load in an `ImageRenderer`).
+ - **play**: how long the first play runs (7 s by default).
+ - **seek**: after the first play, a seek to that many seconds and 10 s more
+   (for the page stream: the page has to go there).
 
  Point it at real, public videos only; it sends nothing but what the app
  itself sends (signed out), and removes the channel it hides when done.
@@ -62,7 +65,7 @@ enum YouTubeHarness {
         for (label, key) in [("kids", "kids"), ("live", "live"), ("vod", "vod")] {
             guard let raw = options[key], let id = YouTubeVideoID(raw) else { continue }
             log("== \(label) \(id.rawValue)")
-            await play(label, id)
+            await play(label, id, seconds: options["play"].flatMap(Double.init) ?? 7, seek: options["seek"].flatMap(Double.init))
         }
         var related: [YouTubeVideoSummary] = []
         var details: PlayerDetails?
@@ -78,7 +81,7 @@ enum YouTubeHarness {
     // MARK: Playing
 
     @MainActor
-    private static func play(_ label: String, _ id: YouTubeVideoID) async {
+    private static func play(_ label: String, _ id: YouTubeVideoID, seconds: Double, seek: Double?) async {
         let started = ContinuousClock.now
         let resolution: YouTubeResolution
         do {
@@ -107,7 +110,9 @@ enum YouTubeHarness {
         var last: Double = 0
         var firstFrameAt: Duration?
         let begin = ContinuousClock.now
-        while ContinuousClock.now - begin < .seconds(7) {
+        var stalls = 0
+        var wasWaiting = false
+        while ContinuousClock.now - begin < .seconds(seconds) {
             try? await Task.sleep(for: .milliseconds(40))
             let time = output.itemTime(forHostTime: CACurrentMediaTime())
             if output.hasNewPixelBuffer(forItemTime: time), output.copyPixelBuffer(forItemTime: time, itemTimeForDisplay: nil) != nil {
@@ -119,14 +124,39 @@ enum YouTubeHarness {
                 if first == nil, now > 0 || frames > 0 { first = now }
                 last = now
             }
+            let waiting = player.timeControlStatus == .waitingToPlayAtSpecifiedRate && frames > 0
+            if waiting, !wasWaiting { stalls += 1 }
+            wasWaiting = waiting
         }
         let advanced = last - (first ?? last)
         let duration = item.duration.seconds
         let status = item.status == .failed ? "FAILED \(item.error?.localizedDescription ?? "")" : "ok"
         let variantSize = item.presentationSize
-        log("\(label): played 7 s → time advanced \(String(format: "%.1f", advanced)) s, \(frames) frames, first frame after \(firstFrameAt.map { $0.formatted(.units(allowed: [.seconds, .milliseconds], width: .narrow)) } ?? "never"), picture \(Int(variantSize.width))×\(Int(variantSize.height)), item duration \(duration.isFinite ? String(Int(duration)) : "indefinite"), item \(status)")
-        let verdict = frames > 20 && advanced > 3 ? "PASS" : "FAIL"
+        log("\(label): played \(Int(seconds)) s → \(stalls) stalls, time advanced \(String(format: "%.1f", advanced)) s, \(frames) frames, first frame after \(firstFrameAt.map { $0.formatted(.units(allowed: [.seconds, .milliseconds], width: .narrow)) } ?? "never"), picture \(Int(variantSize.width))×\(Int(variantSize.height)), item duration \(duration.isFinite ? String(Int(duration)) : "indefinite"), item \(status)")
+        let verdict = frames > 20 && advanced > seconds * 0.5 ? "PASS" : "FAIL"
         log("\(label): \(verdict) (frames arrive and the clock advances)")
+        if let seek {
+            let asked = ContinuousClock.now
+            await player.seek(to: CMTime(seconds: seek, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .positiveInfinity)
+            player.play()
+            var seekFrames = 0
+            var landed: Double?
+            var reached: Duration?
+            var end: Double = 0
+            while ContinuousClock.now - asked < .seconds(45), seekFrames < 300 {
+                try? await Task.sleep(for: .milliseconds(40))
+                let time = output.itemTime(forHostTime: CACurrentMediaTime())
+                if output.hasNewPixelBuffer(forItemTime: time), output.copyPixelBuffer(forItemTime: time, itemTimeForDisplay: nil) != nil {
+                    seekFrames += 1
+                    if reached == nil { reached = ContinuousClock.now - asked; landed = player.currentTime().seconds }
+                }
+                end = player.currentTime().seconds
+                if let reached, ContinuousClock.now - asked > reached + .seconds(10) { break }
+            }
+            let took = reached.map { $0.formatted(.units(allowed: [.seconds, .milliseconds], width: .narrow)) } ?? "never"
+            log("\(label): seek to \(Int(seek)) s → first frame after \(took) at \(String(format: "%.1f", landed ?? -1)) s, then \(seekFrames) frames to \(String(format: "%.1f", end)) s, item \(item.status == .failed ? "FAILED \(item.error?.localizedDescription ?? "")" : "ok")")
+            log("\(label): seek \(seekFrames > 100 && abs((landed ?? -100) - seek) < 6 && end - (landed ?? end) > 5 ? "PASS" : "FAIL")")
+        }
         player.pause()
     }
 

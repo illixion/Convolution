@@ -16,9 +16,11 @@
  asks as YouTube's visionOS app, signed out, from its own ephemeral session,
  and only when that and the other clients can't play a video does
  `YouTubeMobilePlayer` open a page in this account (age-restricted and private
- videos need the account) and ask the player API from inside it, so the
- cookies still never leave the engine. It never plays the page's player, so
- nothing is watched on the account's behalf.
+ videos need the account). That page plays the video, muted and hidden, and
+ hands its player's media to the app (`YouTubePageStream`), or asks the
+ player API from inside it; the cookies never leave the engine either way.
+ The page stream does count as the account watching the video, as watching
+ it in Safari would.
  */
 
 #if HYPNOS_YOUTUBE

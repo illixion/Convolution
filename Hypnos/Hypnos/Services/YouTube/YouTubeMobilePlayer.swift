@@ -4,34 +4,27 @@
  The last resort before an error, for what the signed-out API clients don't
  play: videos behind the account (age-restricted, private) and any day their
  client values stop working. It opens YouTube's mobile site in a hidden page
- **signed in as the app's YouTube account** and asks from inside it, so the
- account's cookies never leave the web engine; only the answer does.
+ **signed in as the app's YouTube account**, so the account's cookies never
+ leave the web engine; only media, or the player API's answer, does.
 
- 1. **The TV client, signed in, at full quality.** From the page, a script
-    asks the player API as the TV client (the Samsung values the surround
-    track uses), signed with the account's `SAPISIDHASH` as YouTube's own
-    pages sign their requests. Measured 2026-11-21 against a signed-in
-    account: an age-restricted video (`Tq92D6wQ1mg`) answered OK, and a 4K60
-    HDR one (`LXb3EKWsInQ`) listed every format up to 2160p60 HDR (AV1 701,
-    VP9.2 337). The formats are plain or `signatureCipher` URLs whose `n`
-    and signature challenges `YouTubePlayerScript` answers; then googlevideo
-    serves any byte range to a client with no cookies and no PO token (206
-    deep into both files with an AppleCoreMedia user agent; the web clients'
-    URLs stop with 403 after the first megabyte without one). The formats
-    become an HLS master on loopback (`YouTubeAdaptiveStreams`) with AAC
-    audio: AV1 up to 4K60 HDR where the chip decodes it, else VP9 (WebM,
-    through the Matroska remux) above H.264's 1080p60 or for HDR.
-    A pre-roll holds the URLs back for its length (`preRollSeconds`).
- 2. **The page's own player, 360p** (WebKit only). If the account isn't
-    signed in or the TV client refuses, the watch page's player is asked for
-    its source with MSE hidden: it then falls back to a progressive MP4
-    (itag 18, H.264 + AAC, 360p) as the `<video>`'s `currentSrc`, solved and
-    signed by YouTube's own scripts, which keeps working when the API
-    clients drift. `play()` is refused at document start and the player is
-    started through `#movie_player.playVideo()` (an unstarted mobile player
-    assigns no source until asked), so nothing ever plays: no view, no
-    history entry. (Guests get a cookie prompt; asking the player goes round
-    it.) Reads run without a user gesture (WebKit SPI).
+ 1. **The page's own player, as a stream** (`YouTubePageStream`, WebKit
+    platforms). The watch page plays the video muted and the app takes the
+    WebM its player appends to its MediaSource, at the quality the page
+    plays (2160p60 measured), into its own player. Nothing of YouTube's API
+    is reproduced, so it keeps working as long as the mobile site plays.
+ 2. **The TV client, signed in** (where the page stream gave nothing, and
+    on tvOS). From the page, a script asks the player API as the TV client
+    (the Samsung values the surround track uses), signed with the account's
+    `SAPISIDHASH` as YouTube's own pages sign their requests. Measured
+    2026-11-21 against a signed-in account: an age-restricted video
+    (`Tq92D6wQ1mg`) answered OK, and a 4K60 HDR one (`LXb3EKWsInQ`) listed
+    every format up to 2160p60 HDR (AV1 701, VP9.2 337). The formats are
+    plain or `signatureCipher` URLs whose `n` and signature challenges
+    `YouTubePlayerScript` answers; then googlevideo serves any byte range
+    to a client with no cookies and no PO token. The formats become an HLS
+    master on loopback (`YouTubeAdaptiveStreams`): AV1 up to 4K60 HDR where
+    the chip decodes it, else VP9 through the Matroska remux. A pre-roll
+    holds the URLs back for its length (`preRollSeconds`).
 
  YouTube's own reason ("Private video", "Sign in to confirm your age") is
  handed back when both refuse.
@@ -40,13 +33,12 @@
  only runs in a visible window (see `YouTubePageHost`). visionOS, iOS and
  macOS use a WKWebView on `YouTubeAccount.dataStore`. tvOS uses the private
  `UIWebView` the YouTube tab uses (its cookies are the account), on the home
- page rather than a watch page, since HTML5 video crashes it; so tvOS has the
- TV-client step and not the 360p one.
+ page, for the TV-client step only: it has no message handler to hand a
+ stream's bytes over.
 
- Gaps: the video's 5.1 track isn't in the master (the surround splice asks
- signed out, so an age-restricted video stays stereo). Not yet tried: a
- private video, a signed-in session with pre-roll ads, tvOS, the app itself
- signed in (checked with answers saved from a signed-in page).
+ Gaps: the video's 5.1 track isn't in the TV client's master (the surround
+ splice asks signed out). Not yet tried: a private video, pre-roll ads,
+ tvOS, the app itself signed in.
  */
 
 #if HYPNOS_YOUTUBE
@@ -78,7 +70,7 @@ enum YouTubeMobilePlayer {
     /// A watch page, the TV client's answer and the page's player each take a
     /// few seconds; past this the page isn't going to answer.
     private static let timeout: Duration = .seconds(30)
-    /// The longest pre-roll worth waiting out before the 360p page source.
+    /// The longest pre-roll worth waiting out for the TV client's URLs.
     private static let longestPreRoll: TimeInterval = 45
 
     /// DEBUG: skip the API clients and take this source first, to try it on a
@@ -91,11 +83,19 @@ enum YouTubeMobilePlayer {
         #endif
     }
 
-    /// DEBUG: skip the TV client and take the page's own 360p player
-    /// (`-UITestDefault youtube.pagePlayerOnly=1`).
-    private static var pagePlayerOnly: Bool {
+    /// DEBUG: only the page's stream, or only the TV client
+    /// (`-UITestDefault youtube.pageStreamOnly=1`, `youtube.tvClientOnly=1`).
+    private static var pageStreamOnly: Bool {
         #if DEBUG
-        HypnosDefaults.store.bool(forKey: "youtube.pagePlayerOnly")
+        HypnosDefaults.store.bool(forKey: "youtube.pageStreamOnly")
+        #else
+        false
+        #endif
+    }
+
+    private static var tvClientOnly: Bool {
+        #if DEBUG
+        HypnosDefaults.store.bool(forKey: "youtube.tvClientOnly")
         #else
         false
         #endif
@@ -113,56 +113,50 @@ enum YouTubeMobilePlayer {
         #if DEBUG
         // A TV-client answer saved from a signed-in page, put through the rest
         // of the path (`-UITestDefault youtube.pageAnswerFile=<path>`).
-        if let path = HypnosDefaults.store.string(forKey: "youtube.pageAnswerFile"),
+        if let path = HypnosDefaults.store.string(forKey: "youtube.pageAnswerFile"), path != "none",
            let data = FileManager.default.contents(atPath: path),
            let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
            let player = await script.value {
             return await compose(id, json: json, player: player)
         }
         #endif
+
+        var refusal: String?
+        #if canImport(WebKit)
+        // 1. The page's own player, as a stream.
+        if !tvClientOnly {
+            switch await YouTubePageStream.open(id) {
+            case .playable(let resolution): return .playable(resolution)
+            case .refused(let reason): refusal = reason
+            case .unavailable: break
+            }
+            if pageStreamOnly { return refusal.map(YouTubeMobileOutcome.refused) ?? .unavailable }
+        }
+        #endif
+
+        // 2. The TV client, asked from the page.
         let page = Page(id: id)
         defer { page.tearDown() }
         do {
             guard page.open() else { throw PageError.noWindow }
             let deadline = ContinuousClock.now + timeout
-            var refusal: String?
-
-            if !pagePlayerOnly, let player = await script.value {
-                switch try await askTVClient(page, player: player, deadline: deadline) {
-                case .answer(let json):
-                    switch await compose(id, json: json, player: player) {
-                    case .playable(let resolution): return .playable(resolution)
-                    case .refused(let reason): refusal = reason
-                    case .unavailable: break
-                    }
-                case .guest:
-                    AppLogger.youtube.info("Account page: not signed in, so no TV client")
-                case .failed(let why):
-                    AppLogger.youtube.error("Account page: the TV client failed: \(why, privacy: .public)")
+            guard let player = await script.value else { return refusal.map(YouTubeMobileOutcome.refused) ?? .unavailable }
+            switch try await askTVClient(page, player: player, deadline: deadline) {
+            case .answer(let json):
+                switch await compose(id, json: json, player: player) {
+                case .playable(let resolution): return .playable(resolution)
+                case .refused(let reason): return .refused(refusal ?? reason)
+                case .unavailable: break
                 }
-            }
-
-            guard page.hasPlayer else { return refusal.map(YouTubeMobileOutcome.refused) ?? .unavailable }
-            switch try await readPagePlayer(page, deadline: deadline) {
-            case .stream(let url, let title, let duration):
-                AppLogger.youtube.info("Mobile page played \(id.rawValue, privacy: .private(mask: .hash)) at 360p: \(url.host ?? "-", privacy: .public)")
-                let video = GalleryVideo(
-                    identity: id.videoIdentity,
-                    thumbnailURL: YouTubeInnertube.thumbnailURL(for: id),
-                    streamURL: url,
-                    title: title,
-                    duration: duration,
-                    fileName: title
-                )
-                return .playable(YouTubeResolution(video: video, source: .page))
-            case .refused(let reason):
-                AppLogger.youtube.info("Mobile page refused the video: \(reason, privacy: .private)")
-                return .refused(refusal ?? reason)
+            case .guest:
+                AppLogger.youtube.info("Account page: not signed in, so no TV client")
+            case .failed(let why):
+                AppLogger.youtube.error("Account page: the TV client failed: \(why, privacy: .public)")
             }
         } catch {
             AppLogger.youtube.error("Account page gave nothing: \(error.localizedDescription) (\(error.logCode, privacy: .public))")
-            return .unavailable
         }
+        return refusal.map(YouTubeMobileOutcome.refused) ?? .unavailable
     }
 
     // MARK: - The TV client, from the page
@@ -388,78 +382,20 @@ enum YouTubeMobilePlayer {
         """
     }
 
-    // MARK: - The page's own player (360p)
-
-    private enum PlayerAnswer {
-        case stream(URL, title: String?, duration: TimeInterval?)
-        case refused(String)
-    }
-
-    private struct PlayerState: Decodable {
-        var name: String
-        var src: String?
-        var title: String?
-        var duration: TimeInterval?
-        var reason: String?
-        var isLive: Bool
-
-        enum CodingKeys: String, CodingKey { case name = "s", src, title, duration, reason, isLive = "live" }
-
-        init(from decoder: Decoder) throws {
-            let c = try decoder.container(keyedBy: CodingKeys.self)
-            name = try c.decode(String.self, forKey: .name)
-            src = try c.decodeIfPresent(String.self, forKey: .src)
-            title = try c.decodeIfPresent(String.self, forKey: .title)
-            duration = try c.decodeIfPresent(TimeInterval.self, forKey: .duration)
-            reason = try c.decodeIfPresent(String.self, forKey: .reason)
-            isLive = try c.decodeIfPresent(Bool.self, forKey: .isLive) ?? false
-        }
-    }
-
-    private static func readPagePlayer(_ page: Page, deadline: ContinuousClock.Instant) async throws -> PlayerAnswer {
-        var last = "loading"
-        while ContinuousClock.now < deadline {
-            try Task.checkCancellation()
-            if let error = page.loadError { throw PageError.loadFailed(error) }
-            if let text = await page.evaluate(pollScript), let data = text.data(using: .utf8),
-               let state = try? JSONDecoder().decode(PlayerState.self, from: data) {
-                last = state.name
-                switch state.name {
-                case "ready":
-                    guard let src = state.src, let url = URL(string: src) else { break }
-                    // A broadcast has its own, better source.
-                    if state.isLive { return .refused("This is a live stream.") }
-                    return .stream(url, title: state.title, duration: state.duration)
-                case "unplayable":
-                    return .refused(state.reason ?? "YouTube won't play this video here.")
-                case "mse":
-                    throw PageError.mediaSourceStillPresent
-                default:
-                    break
-                }
-            }
-            try await Task.sleep(for: .milliseconds(400))
-        }
-        throw PageError.timedOut(last)
-    }
-
     private enum PageError: LocalizedError {
         case noWindow
         case loadFailed(String)
-        case timedOut(String)
-        case mediaSourceStillPresent
 
         var errorDescription: String? {
             switch self {
             case .noWindow: "no window to host the page"
             case .loadFailed(let why): "the page didn't load: \(why)"
-            case .timedOut(let state): "the page never offered a stream (\(state))"
-            case .mediaSourceStillPresent: "the page still plays through MSE"
             }
         }
     }
 
-    /// At document start, in the page's own world: no MSE, and nothing plays.
+    /// At document start, in the page's own world (the TV client's page): no
+    /// MSE, and nothing plays.
     private static let documentStart = """
     (function () {
       ['MediaSource', 'ManagedMediaSource', 'WebKitMediaSource'].forEach(function (name) {
@@ -470,49 +406,6 @@ enum YouTubeMobilePlayer {
         return Promise.reject(new DOMException('Playback is blocked', 'NotAllowedError'));
       };
     })();
-    """
-
-    /// One look at the page: what it says about the video, starting the player
-    /// once it exists (a second time every dozen looks, if it has no source).
-    /// Answers `{s: waiting | ready | unplayable | mse, …}` as JSON.
-    private static let pollScript = """
-    (function () {
-      function text(r) {
-        if (!r) return '';
-        if (r.simpleText) return r.simpleText;
-        return (r.runs || []).map(function (x) { return x.text; }).join('');
-      }
-      var h = window.__hypnosPage = window.__hypnosPage || { looks: 0 };
-      h.looks++;
-      var response = window.ytInitialPlayerResponse;
-      var status = response && response.playabilityStatus;
-      if (status && status.status && status.status !== 'OK') {
-        var screen = status.errorScreen && status.errorScreen.playerErrorMessageRenderer;
-        var reason = status.reason || text(screen && screen.reason) || text(screen && screen.subreason);
-        return JSON.stringify({ s: 'unplayable', reason: reason });
-      }
-      var failure = document.querySelector('.ytp-error-content-wrap-reason');
-      if (failure && failure.textContent.trim()) {
-        return JSON.stringify({ s: 'unplayable', reason: failure.textContent.trim() });
-      }
-      var player = document.getElementById('movie_player');
-      var video = document.querySelector('video');
-      var src = (video && video.currentSrc) || '';
-      if (!src && player && typeof player.playVideo === 'function' && (h.looks === 1 || h.looks % 12 === 0)) {
-        try { player.playVideo(); } catch (e) {}
-      }
-      if (/^(blob|mediasource):/.test(src)) return JSON.stringify({ s: 'mse' });
-      if (/^https?:/.test(src) && video.readyState >= 1) {
-        var details = (response && response.videoDetails) || {};
-        var live = !!details.isLive || video.duration === Infinity;
-        return JSON.stringify({
-          s: 'ready', src: src, title: details.title || '',
-          duration: isFinite(video.duration) && video.duration > 0 ? video.duration : null,
-          live: live
-        });
-      }
-      return JSON.stringify({ s: 'waiting' });
-    })()
     """
 
     // MARK: - The page
@@ -526,8 +419,6 @@ enum YouTubeMobilePlayer {
         private(set) var loadError: String?
         private var webView: WKWebView?
         private var host: Hosted?
-        /// The watch page's player can give the 360p source.
-        let hasPlayer = true
 
         init(id: YouTubeVideoID) {
             self.id = id
@@ -599,7 +490,6 @@ enum YouTubeMobilePlayer {
     private final class Page {
         let id: YouTubeVideoID
         let loadError: String? = nil
-        let hasPlayer = false
         private var webView: UIView?
         private var host: Hosted?
 
@@ -641,7 +531,7 @@ enum YouTubeMobilePlayer {
     /// The page's place in a window: full phone size inside a zero-size
     /// container that clips it, as `YouTubePageHost` does for the feed's page.
     @MainActor
-    private final class Hosted {
+    final class Hosted {
         #if canImport(UIKit)
         private let container = UIView()
 
