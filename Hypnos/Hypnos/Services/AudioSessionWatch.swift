@@ -70,6 +70,7 @@ enum AudioSessionWatch {
             MainActor.assumeIsolated {
                 record("media services were reset")
                 logger.notice("Audio media services were reset")
+                AudioSessionConfig.restoreAfterMediaServicesReset()
             }
         })
         DebugSurface.shared.register([

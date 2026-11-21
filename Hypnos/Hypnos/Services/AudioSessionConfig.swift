@@ -26,6 +26,33 @@ import RAVEVoiceEngine
 
 @MainActor
 enum AudioSessionConfig {
+    #if !os(macOS)
+    private enum PlaybackPolicy {
+        case mixed, exclusiveMusic, film
+
+        func apply(to session: AVAudioSession) throws {
+            switch self {
+            case .mixed: try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
+            case .exclusiveMusic: try session.setCategory(.playback, mode: .default)
+            case .film: try session.setCategory(.playback, mode: .moviePlayback)
+            }
+        }
+    }
+
+    private static var playbackPolicy = PlaybackPolicy.mixed
+
+    /// The media server can discard the app's category, mode, and options.
+    /// Restore the configuration here. The player waits for a playback action.
+    static func restoreAfterMediaServicesReset() {
+        guard !preserveVoiceCapture else { return }
+        do {
+            try playbackPolicy.apply(to: .sharedInstance())
+        } catch {
+            AppLogger.appModel.error("Failed to restore audio session after media reset: \(error.logCode, privacy: .public)")
+        }
+    }
+    #endif
+
     /// Configure a mixable playback session. Idempotent; safe to call repeatedly.
     ///
     /// `AVAudioSession` doesn't exist on macOS — there is no per-app audio
@@ -37,10 +64,11 @@ enum AudioSessionConfig {
         #if os(macOS)
         return
         #else
+        playbackPolicy = .mixed
         do {
             let session = AVAudioSession.sharedInstance()
             if !preserveVoiceCapture {
-                try session.setCategory(.playback, options: [.mixWithOthers])
+                try playbackPolicy.apply(to: session)
             }
         } catch {
             AppLogger.appModel.error("Failed to set mixable audio session: \(error.localizedDescription) (\(error.logCode, privacy: .public))")
@@ -55,10 +83,11 @@ enum AudioSessionConfig {
         // macOS has no per-app AVAudioSession focus category.
         return
         #else
+        playbackPolicy = .exclusiveMusic
         do {
             let session = AVAudioSession.sharedInstance()
             if !preserveVoiceCapture {
-                try session.setCategory(.playback, mode: .default)
+                try playbackPolicy.apply(to: session)
             }
             try session.setActive(true)
         } catch {
@@ -86,9 +115,10 @@ enum AudioSessionConfig {
     /// cut the film off (tvOS, 2026-09-27). `configureMixedPlayback()`
     /// restores the app-wide policy when the player closes.
     static func configureFilmPlayback() {
+        playbackPolicy = .film
         do {
             let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.playback, mode: .moviePlayback)
+            try playbackPolicy.apply(to: session)
             try session.setActive(true)
         } catch {
             AppLogger.filmPlayer.error("Failed to set film audio session: \(error.localizedDescription) (\(error.logCode, privacy: .public))")
