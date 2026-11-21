@@ -22,12 +22,13 @@ func check(_ condition: Bool, _ message: @autoclosure () -> String) {
     if !condition { print("FAIL: \(message())"); exit(1) }
 }
 
-func songFile(_ name: String) -> MusicSongFile {
+func songFile(_ name: String, download: Bool = true) -> MusicSongFile {
     let url = fixtures.appendingPathComponent(name)
     let ext = url.pathExtension
     let hint: AudioFileTypeID = ext == "flac" ? kAudioFileFLACType : ext == "mp3" ? kAudioFileMP3Type
         : ext == "wav" ? kAudioFileWAVEType : kAudioFileM4AType
     let file = MusicSongFile(itemID: name + UUID().uuidString, source: .original, remoteURL: url, typeHint: hint, directory: work)
+    guard download else { return file }
     file.start()
     for _ in 0 ..< 500 where !file.progress.complete { usleep(10_000) }
     check(file.progress.complete, "\(name) never arrived")
@@ -98,6 +99,18 @@ func rms(_ s: ArraySlice<Float>) -> Double {
         _ = slow.read(maxFrames: 4096, output: &fslow)
         check(slow.needsWholeFile, "An MPEG-4 file indexed at its end should need the whole file")
         pass("Every container decodes to its exact frames, streamed or from the file, and both agree")
+
+        // When an ALAC track starts before its file arrives, it must play before the next track.
+        let alacFile = songFile("t1-alac.m4a", download: false)
+        let alac = MusicTimeline.Song(token: UUID(), file: alacFile, gain: 1, estimatedSeconds: Double(cuts[1]) / rate)
+        let afterALAC = song("t2.flac", seconds: Double(cuts[2] - cuts[1]) / rate)
+        let alacTimeline = MusicTimeline(song: alac)
+        alacTimeline.setNext(afterALAC, transition: .gapless, after: alac.token)
+        alacFile.start()
+        let alacJoined = renderAll(alacTimeline)
+        check(alacTimeline.markers.map(\.outputFrame) == [0, Int64(cuts[1])], "ALAC must finish before the next track")
+        check(alacJoined.count / 2 == cuts[2], "ALAC playback must include every frame of both tracks")
+        pass("ALAC started while downloading plays before the next track")
 
         // B. Three FLACs cut from one recording, joined gaplessly: the recording, bit for bit.
         let parts = (1 ... 3).map { song("t\($0).flac", seconds: Double(cuts[$0] - cuts[$0 - 1]) / rate) }

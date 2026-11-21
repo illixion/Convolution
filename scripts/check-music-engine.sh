@@ -22,6 +22,7 @@ done
 ff -i "$dir/t1.flac" "$dir/t1.wav"
 ff -i "$dir/t1.flac" -c:a pcm_s24le "$dir/t1-24.wav"
 ff -i "$dir/t1.flac" -c:a aac -b:a 160k "$dir/t1-slow.m4a"          # index after the audio
+ff -i "$dir/t1.flac" -c:a alac -sample_fmt s32p -movflags +faststart "$dir/t1-alac.m4a"
 ff -f lavfi -i "sine=frequency=500:sample_rate=22050:duration=3" "$dir/mono22.wav"
 ff -f lavfi -i "sine=frequency=500:sample_rate=96000:duration=3" -ac 2 -sample_fmt s32 "$dir/hires.flac"
 ff -f lavfi -i "sine=frequency=440:sample_rate=44100:duration=6" -ac 2 "$dir/a.flac"

@@ -228,7 +228,7 @@ nonisolated final class MusicStreamDecoder: MusicDecoding {
     private var flushedParser = false
     private var ended = false
     private var output: MusicOutputFormat?
-    /// An MPEG-4 file with its index after its audio: only a complete file can be read.
+    /// The stream parser or converter couldn't start decoding. Try the whole file once it arrives.
     private(set) var needsWholeFile = false
 
     /// Starts decoding `file` from its start, discarding everything before `startSeconds`.
@@ -280,17 +280,32 @@ nonisolated final class MusicStreamDecoder: MusicDecoding {
             output = runFormat
             setUp()
         }
-        guard let codec, let pcmFormat, let resampler else { return .failed("This song's audio format can't be decoded.") }
+        guard let codec, let pcmFormat, let resampler else {
+            needsWholeFile = true
+            return .waiting
+        }
         if pendingPackets.isEmpty, pendingBytes.isEmpty, !atEnd { return .waiting }
 
         var decoded: AVAudioPCMBuffer?
         if streamFormat.mFormatID == kAudioFormatLinearPCM {
             decoded = linearPCM(pcmFormat: pcmFormat)
         } else {
-            decoded = decodePackets(codec: codec, pcmFormat: pcmFormat, end: atEnd && pendingPackets.isEmpty)
+            let result = decodeCompressedPackets(codec: codec, pcmFormat: pcmFormat, end: atEnd && pendingPackets.isEmpty)
+            if let error = result.error {
+                if emitted == 0 {
+                    needsWholeFile = true
+                    return .waiting
+                }
+                return .failed("This song's audio couldn't be decoded (\(error)).")
+            }
+            decoded = result.buffer
         }
         var samples = decoded.flatMap { trim($0) }.map { resampler.convert($0) } ?? []
         if atEnd, pendingPackets.isEmpty, pendingBytes.isEmpty, drained || streamFormat.mFormatID == kAudioFormatLinearPCM {
+            if emitted == 0 {
+                needsWholeFile = true
+                return .waiting
+            }
             ended = true
             samples += resampler.finish()
         } else if let limit = validFrames, emitted >= limit {
@@ -337,12 +352,12 @@ nonisolated final class MusicStreamDecoder: MusicDecoding {
     }
 
     /// Packets decoded through the codec.
-    private func decodePackets(codec: AVAudioConverter, pcmFormat: AVAudioFormat, end: Bool) -> AVAudioPCMBuffer? {
-        guard let sourceFormat else { return nil }
+    private func decodeCompressedPackets(codec: AVAudioConverter, pcmFormat: AVAudioFormat, end: Bool) -> (buffer: AVAudioPCMBuffer?, error: Int?) {
+        guard let sourceFormat else { return (nil, nil) }
         let count = pendingPackets.count
         let framesPerPacket = max(1, Int(streamFormat.mFramesPerPacket))
         let capacity = AVAudioFrameCount(max(count, 1) * framesPerPacket + 8192)
-        guard let out = AVAudioPCMBuffer(pcmFormat: pcmFormat, frameCapacity: capacity) else { return nil }
+        guard let out = AVAudioPCMBuffer(pcmFormat: pcmFormat, frameCapacity: capacity) else { return (nil, nil) }
         var input: AVAudioCompressedBuffer?
         if count > 0 {
             let compressed = AVAudioCompressedBuffer(format: sourceFormat, packetCapacity: AVAudioPacketCount(count),
@@ -367,8 +382,8 @@ nonisolated final class MusicStreamDecoder: MusicDecoding {
             return nil
         }
         if end && (status == .endOfStream || status == .inputRanDry || out.frameLength == 0) { drained = true }
-        if status == .error { drained = true }
-        return out.frameLength > 0 ? out : nil
+        if status == .error { return (nil, error?.code ?? -1) }
+        return (out.frameLength > 0 ? out : nil, nil)
     }
 
     /// Uncompressed packets (WAV, AIFF, CAF) through a format converter to deinterleaved Float32.
