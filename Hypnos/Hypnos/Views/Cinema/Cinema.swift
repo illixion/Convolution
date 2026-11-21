@@ -435,7 +435,8 @@ final class Cinema {
     /// HUD invisible on walking back into the room with its window (2026-11-19).
     @ObservationIgnored private var trackingEvents: Task<Void, Never>?
     @ObservationIgnored private var headPoseMissingSince: CFTimeInterval?
-    @ObservationIgnored private var lastTrackedHead: SIMD3<Float>?
+    @ObservationIgnored private var lastTrackedHead: Transform?
+    @ObservationIgnored private(set) var lastHeadPoseJump: CFTimeInterval?
     @ObservationIgnored private var trackingRestarts: [CFTimeInterval] = []
 
     private let logger = DebugLogger(subsystem: "com.illixion.hypnos", category: "Cinema")
@@ -877,7 +878,7 @@ final class Cinema {
     /// Notes when the head's pose goes missing or comes back, and how far it
     /// jumped (a relocalization moves the origin by metres); restarts tracking
     /// that stopped while the space is open, at most three times a minute.
-    private func noteHeadPose(_ head: SIMD3<Float>?, state: DataProviderState?, tracked: Bool?) {
+    private func noteHeadPose(_ head: Transform?, state: DataProviderState?, tracked: Bool?) {
         let now = CACurrentMediaTime()
         guard let head else {
             if headPoseMissingSince == nil {
@@ -896,8 +897,10 @@ final class Cinema {
             logger.notice("Cinema: head pose back after \(Int((now - since) * 1000), privacy: .public) ms")
             headPoseMissingSince = nil
         }
-        if let last = lastTrackedHead, simd_distance(last, head) > 0.75 {
-            logger.notice("Cinema: head pose jumped \(String(format: "%.2f", simd_distance(last, head)), privacy: .public) m (world origin moved?), mode \(self.mode.rawValue, privacy: .public)")
+        if let last = lastTrackedHead, CinemaHUDFollow.isPoseJump(from: last, to: head) {
+            lastHeadPoseJump = now
+            let distance = simd_distance(last.translation, head.translation)
+            logger.notice("Cinema: head pose discontinuity (\(String(format: "%.2f", distance), privacy: .public) m translation), mode \(self.mode.rawValue, privacy: .public)")
             ForearmSleeve.shared.resetPoseHistory()
         }
         lastTrackedHead = head
@@ -952,7 +955,8 @@ final class Cinema {
             return
         }
         let head = anchor.originFromAnchorTransform
-        noteHeadPose(head.columns.3.xyz, state: tracking.state, tracked: true)
+        let pose = Transform(rotation: simd_quatf(head), translation: head.columns.3.xyz)
+        noteHeadPose(pose, state: tracking.state, tracked: true)
         if headPose == nil { status = "Tracking" }
         headPose = head
         if mode == .bigScreen, screenPose == nil { placeScreen(facing: head) }
@@ -1165,6 +1169,7 @@ final class CinemaHUDFollow {
     private let verticalSeconds: Float = 0.2
     private let horizontalSeconds: Float = 0.08
     private let trackingGrace: TimeInterval = 0.25
+    private static let logger = DebugLogger(subsystem: "com.illixion.hypnos", category: "Cinema")
 
     private let head = Entity()
     private weak var liveAnchor: AnchorEntity?
@@ -1174,6 +1179,8 @@ final class CinemaHUDFollow {
     private var referencePose: Transform?
     private var smoothedPose: Transform?
     private var lastSample: (pose: Transform, time: TimeInterval)?
+    private var attachedAt: TimeInterval = 0
+    private var usesLiveAnchorAfterTrackingLoss = false
 
     init() { head.name = "cinema-hud-follow" }
 
@@ -1181,6 +1188,7 @@ final class CinemaHUDFollow {
         if liveAnchor !== anchor {
             detach()
             liveAnchor = anchor
+            attachedAt = CACurrentMediaTime()
             anchor.addChild(head)
         }
         for child in Array(head.children) where child !== screen { child.removeFromParent() }
@@ -1199,28 +1207,42 @@ final class CinemaHUDFollow {
         subscribedScene = nil
         head.removeFromParent()
         liveAnchor = nil
+        usesLiveAnchorAfterTrackingLoss = false
         clearReference()
+    }
+
+    static func isPoseJump(from previous: Transform, to current: Transform) -> Bool {
+        simd_distance(previous.translation, current.translation) > 0.75
+            || abs(simd_dot(previous.rotation.vector, current.rotation.vector)) < cos(Float.pi / 18)
     }
 
     private func step(dt: Float) {
         let cinema = Cinema.shared
         guard cinema.mode == .hud, let liveAnchor, let root = liveAnchor.parent else { return }
+        guard !usesLiveAnchorAfterTrackingLoss else { return }
+        // The Cinema loop and the renderer sample independently. Honor a jump
+        // seen by either, including while RealityKit wasn't stepping the HUD.
+        if let jump = cinema.lastHeadPoseJump, jump >= attachedAt {
+            useLiveAnchorAfterTrackingLoss()
+            return
+        }
         if cinema.hudStabilization == 0 {
             clearReference()
             return
         }
-        // Hold through a transient gap, then follow the live anchor until ARKit returns.
+        // Hold through a transient gap. A broken tracking timeline invalidates
+        // the relationship between the fixed RealityKit anchor and ARKit poses.
         let now = CACurrentMediaTime()
         guard let matrix = cinema.hudDevicePose() else {
-            if let lastSample, now - lastSample.time > trackingGrace { clearReference() }
+            if let lastSample, now - lastSample.time > trackingGrace { useLiveAnchorAfterTrackingLoss() }
             return
         }
         let target = Transform(rotation: simd_quatf(matrix), translation: matrix.columns.3.xyz)
         if let lastSample,
            now - lastSample.time > trackingGrace
-            || simd_distance(lastSample.pose.translation, target.translation) > 0.75
-            || abs(simd_dot(lastSample.pose.rotation.vector, target.rotation.vector)) < cos(Float.pi / 18) {
-            clearReference()
+            || Self.isPoseJump(from: lastSample.pose, to: target) {
+            useLiveAnchorAfterTrackingLoss()
+            return
         }
         lastSample = (target, now)
 
@@ -1231,7 +1253,7 @@ final class CinemaHUDFollow {
             return
         }
         guard fixedAnchor.isAnchored else {
-            if referencePose != nil { clearReference() }
+            if referencePose != nil { useLiveAnchorAfterTrackingLoss() }
             return
         }
         guard let referencePose, var smoothedPose else {
@@ -1256,6 +1278,15 @@ final class CinemaHUDFollow {
             rotation: referenceInverse * smoothedPose.rotation,
             translation: referenceInverse.act(smoothedPose.translation - referencePose.translation)
         )
+    }
+
+    private func useLiveAnchorAfterTrackingLoss() {
+        // A new one-shot anchor in this presentation can report anchored while
+        // the two coordinate frames still disagree. Keep the live head anchor
+        // until the next HUD presentation, which starts with a fresh reference.
+        usesLiveAnchorAfterTrackingLoss = true
+        clearReference()
+        Self.logger.notice("Cinema: HUD switched to direct head tracking for this presentation")
     }
 
     private func clearReference() {
