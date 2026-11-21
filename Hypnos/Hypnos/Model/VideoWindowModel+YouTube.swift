@@ -43,8 +43,8 @@ extension VideoWindowModel {
         }
         // A copy cut earlier this launch (a popped-out window): its master.
         let master = YouTubeRenditions.source(of: video.streamURL) ?? video.streamURL
-        // Read the master before resolving playback so Auto can be cut to a
-        // deterministic best rendition instead of letting bandwidth decide.
+        // Read the master before resolving playback so an explicit quality
+        // or the HDR variants can be selected before the first player opens.
         readYouTubeRenditions(master: master, resolvesRenderer: true)
         return true
     }
@@ -148,11 +148,11 @@ extension VideoWindowModel {
                     let limit = min(chosen, maximumHeight ?? chosen)
                     self.youTubeChosenHeight = renditions.first { $0.height <= limit }?.height ?? renditions.last?.height
                 } else {
-                    // Auto means the highest available rendition, with a
-                    // lower ceiling while AI 3D is active.
-                    self.youTubeAutoHeight = maximumHeight.map { limit in
+                    // Keep the ladder in Auto so AVPlayer can adapt to
+                    // delivery speed within the AI 3D resolution ceiling.
+                    self.youTubeAutoHeight = maximumHeight.flatMap { limit in
                         renditions.first { $0.height <= limit }?.height
-                    } ?? renditions.first?.height
+                    }
                 }
                 AppLogger.youtube.info("Renditions: \(renditions.map(\.title).joined(separator: ", "), privacy: .public); playing \(self.youTubeChosenHeight.map { "\($0)p" } ?? "Auto", privacy: .public)\(YouTubeRenditions.offersHDR(text) ? " in HDR" : "", privacy: .public)")
             } else {
@@ -189,20 +189,21 @@ extension VideoWindowModel {
     }
 
     /// Points the window at the chosen rendition's copy of the master, or
-    /// the whole master for Auto (a copy without its SDR variants for an
-    /// HDR video on a device that shows HDR). `swapping` keeps the playhead,
-    /// as a quality change does.
+    /// a copy with all resolutions for Auto. Serve the master already read
+    /// for the menu so the player can reuse it locally. `swapping` keeps the
+    /// playhead, as a quality change does.
     private func playChosenYouTubeRendition(swapping: Bool) async {
         guard let master = youTubeMaster else { return }
         var target = master.url
-        let height = youTubeChosenHeight ?? youTubeAutoHeight
+        let height = youTubeChosenHeight
         let hdr = YouTubeRenditions.prefersHDR
-        if height != nil || YouTubeRenditions.offersHDR(master.text, preferringHDR: hdr) {
+        if height != nil || master.url.host != "127.0.0.1" ||
+            YouTubeRenditions.offersHDR(master.text, preferringHDR: hdr) {
             if let copy = await YouTubeRenditions.publish(master.text, from: master.url, keepingHeight: height,
                                                           preferringHDR: hdr) {
                 target = copy
             } else {
-                AppLogger.youtube.error("Couldn't serve the \(height.map { "\($0)p" } ?? "HDR", privacy: .public) rendition; playing the whole master")
+                AppLogger.youtube.error("Couldn't serve the YouTube master on loopback; playing the source master")
             }
         }
         guard target != video.streamURL, youTubeMaster?.url == master.url else { return }
@@ -221,7 +222,7 @@ extension VideoWindowModel {
         if let size = pictureSize {
             return YouTubeRenditions.sizeClass(width: Int(size.width), height: Int(size.height))
         }
-        return youTubeAutoHeight
+        return nil
     }
 
     /// What the quality control reads: the rendition chosen, or Auto and
@@ -242,8 +243,8 @@ extension VideoWindowModel {
     /// swapped in at the playhead.
     func setYouTubeQuality(height: Int?) {
         let boundedHeight = pseudo3DEnabled ? height.map { min($0, 1080) } : height
-        let autoHeight: Int? = boundedHeight == nil
-            ? youTubeRenditions.first { !pseudo3DEnabled || $0.height <= 1080 }?.height
+        let autoHeight = boundedHeight == nil && pseudo3DEnabled
+            ? youTubeRenditions.first { $0.height <= 1080 }?.height
             : nil
         guard boundedHeight != youTubeChosenHeight || autoHeight != youTubeAutoHeight else { return }
         YouTubeQuality.preferred = boundedHeight.map(YouTubeQuality.level(height:)) ?? .auto

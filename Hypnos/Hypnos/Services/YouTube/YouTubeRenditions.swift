@@ -150,8 +150,11 @@ enum YouTubeRenditions {
     /// renditions, tags) as it is. With `preferringHDR` a class that has HDR
     /// variants keeps only those. Nil when nothing is left.
     static func master(_ master: String, keepingHeight height: Int?, preferringHDR: Bool = prefersHDR) -> String? {
+        let variants = variants(of: master)
+        guard !variants.isEmpty else { return nil }
+        let hdrClasses = preferringHDR ? Set(variants.filter(\.isHDR).map(\.height)) : []
+        if height == nil, hdrClasses.isEmpty { return master }
         let lines = master.components(separatedBy: .newlines)
-        let hdrClasses = preferringHDR ? Set(variants(of: master).filter(\.isHDR).map(\.height)) : []
         var output: [String] = []
         var kept = 0
         var index = 0
@@ -194,8 +197,8 @@ enum YouTubeRenditions {
 
     @MainActor private static var sources: [URL: URL] = [:]
 
-    /// Serves `master` cut to the `height` class (nil: every class, cut only
-    /// for HDR); nil when it has none or the loopback server can't start.
+    /// Serves `master` using the given height and HDR selection (nil height:
+    /// every class). Returns nil if the selection is empty or publishing fails.
     @MainActor
     static func publish(_ master: String, from source: URL, keepingHeight height: Int?,
                         preferringHDR: Bool = prefersHDR) async -> URL? {

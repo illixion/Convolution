@@ -1,15 +1,10 @@
 /*
  Hypnos - YouTube picture quality (sideload builds only: `HYPNOS_YOUTUBE`)
 
- The saved preference, for every video. YouTube's master playlist offers
- every rendition the video has. Auto picks the highest one deterministically,
- avoiding bandwidth-based selection above what AI 3D can convert in time.
-
- The video window lists the renditions the video actually has and plays the
- one picked (`YouTubeRenditions`); Auto opens at the highest available, or
- the highest at or below 1080p while AI 3D is enabled. An explicit preference
- is honored subject to that same AI 3D ceiling. tvOS and the Mac's system
- players cap the player item at it instead (`preferredMaximumResolution`).
+ The saved preference for every video. Auto lets the HLS player adapt
+ among the available resolutions. The video window applies a resolution
+ ceiling when it opens in AI 3D or when 3D cannot keep up. An explicit
+ quality choice plays the selected rendition (`YouTubeRenditions`).
  */
 
 #if HYPNOS_YOUTUBE
