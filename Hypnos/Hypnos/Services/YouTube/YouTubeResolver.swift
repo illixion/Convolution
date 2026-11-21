@@ -16,10 +16,13 @@
     loopback (`YouTubeAdaptiveStreams`), for what the visionOS client refuses
     (made-for-kids videos).
  3. **The backend's `/stream`** for what neither plays (some age-gated videos).
- 4. **YouTube's own mobile player** (`YouTubeMobilePlayer`): the watch page of
-    the mobile site in a hidden web view, signed in as the app's account, for
-    what no API client plays (age-restricted, private) and whenever the API
-    clients break. One 360p muxed stream, so it ranks last; tvOS has none.
+ 4. **The account's own page** (`YouTubeMobilePlayer`): the mobile site in a
+    hidden page signed in as the app's account asks the TV client for what
+    the signed-out clients refuse (age-restricted, private), at full quality
+    (AV1 up to 4K60 HDR where the chip decodes it, else VP9 through the
+    Matroska remux); when
+    that fails too, the page's own player's 360p stream. tvOS has the first
+    half only.
  5. Otherwise the page's or the player API's own reason, shown to the viewer.
 
  YouTube's HLS URLs expire after about six hours, and loopback URLs die with
@@ -65,11 +68,9 @@ enum YouTubeResolver {
         // turn into a request elsewhere.
         try YouTubeConsent.require()
         let backend = YouTubeBackend.shared
-        #if canImport(WebKit)
         if YouTubeMobilePlayer.isForced, case .playable(let resolution) = await YouTubeMobilePlayer.resolve(id) {
             return resolution
         }
-        #endif
 
         let info: YouTubePlayerInfo?
         do {
@@ -108,10 +109,10 @@ enum YouTubeResolver {
         // a video behind the account. Its reason is YouTube's word on it for
         // that account, so it comes before the signed-out client's.
         var pageReason: String?
-        #if canImport(WebKit)
         switch await YouTubeMobilePlayer.resolve(id) {
         case .playable(let resolution):
-            AppLogger.youtube.info("Device client refused (\(status, privacy: .public)); using the mobile page's player")
+            AppLogger.youtube.info("Device client refused (\(status, privacy: .public)); using the account's page")
+            YouTubeLiveStreams.note(id, isLive: resolution.isLive)
             return resolution
         case .refused(let reason):
             pageReason = reason
@@ -119,7 +120,6 @@ enum YouTubeResolver {
             break
         }
         try Task.checkCancellation()
-        #endif
         AppLogger.youtube.info("Unplayable on device (\(status, privacy: .public)) and no backend configured")
         throw YouTubeResolveError.unplayable(
             pageReason ?? info?.reason ?? "YouTube didn't offer a stream this device can play. Set up a YouTube backend in Settings to play more videos."

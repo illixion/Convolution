@@ -15,8 +15,9 @@
  Playback uses none of this, with one exception: `YouTubeInnertube.player`
  asks as YouTube's visionOS app, signed out, from its own ephemeral session,
  and only when that and the other clients can't play a video does
- `YouTubeMobilePlayer` load its watch page in this account (age-restricted and
- private videos need the account). It never starts the page's player, so
+ `YouTubeMobilePlayer` open a page in this account (age-restricted and private
+ videos need the account) and ask the player API from inside it, so the
+ cookies still never leave the engine. It never plays the page's player, so
  nothing is watched on the account's behalf.
  */
 

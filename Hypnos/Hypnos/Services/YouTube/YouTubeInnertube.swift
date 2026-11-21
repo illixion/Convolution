@@ -88,10 +88,15 @@ struct YouTubeAdaptiveFormat: Sendable {
     var trackName: String?
     var isDefaultTrack: Bool
     var isDRC: Bool
+    /// HLS's VIDEO-RANGE for the picture: "SDR", "PQ" or "HLG".
+    var videoRange: String
+    /// A WebM file (VP9), which HLS can't name as it is: only the Matroska
+    /// remux plays it (`YouTubeAdaptiveStreams`).
+    var isWebM: Bool
 
     init?(_ json: [String: Any]) {
         guard let itag = json["itag"] as? Int, let mime = json["mimeType"] as? String,
-              mime.hasPrefix("video/mp4") || mime.hasPrefix("audio/mp4"),
+              mime.hasPrefix("video/mp4") || mime.hasPrefix("audio/mp4") || mime.hasPrefix("video/webm"),
               let codecs = mime.firstMatch(of: #/codecs="([^"]+)"/#).map({ String($0.1) }),
               let urlString = json["url"] as? String, let url = URL(string: urlString) else { return nil }
         func range(_ key: String) -> ClosedRange<Int>? {
@@ -117,6 +122,12 @@ struct YouTubeAdaptiveFormat: Sendable {
         trackName = track?["displayName"] as? String
         isDefaultTrack = track.map { $0["audioIsDefault"] as? Bool ?? false } ?? true
         isDRC = json["isDrc"] as? Bool ?? false
+        isWebM = mime.hasPrefix("video/webm")
+        videoRange = switch (json["colorInfo"] as? [String: Any])?["transferCharacteristics"] as? String {
+        case "COLOR_TRANSFER_CHARACTERISTICS_SMPTEST2084": "PQ"
+        case "COLOR_TRANSFER_CHARACTERISTICS_ARIB_STD_B67": "HLG"
+        default: "SDR"
+        }
     }
 }
 
@@ -288,7 +299,7 @@ actor YouTubeInnertube {
     private static let webClientVersion = "2.20260708.00.00"
     // A Samsung TV's app, as yt-dlp 2026.10.21 presents its `tv_samsung` client.
     private static let tvAgent = "Mozilla/5.0 (SMART-TV; Linux; Tizen 2.4.0) AppleWebKit/538.1 (KHTML, like Gecko) Version/2.4.0 TV Safari/538.1"
-    private static let tvClientVersion = "5.20260707"
+    static let tvClientVersion = "5.20260707"
 
     private let session: URLSession = {
         let config = URLSessionConfiguration.ephemeral
@@ -308,7 +319,7 @@ actor YouTubeInnertube {
 
     func player(_ id: YouTubeVideoID) async throws -> YouTubePlayerInfo {
         let json = try await visionPlayer(id)
-        return playerInfo(id, json)
+        return Self.playerInfo(id, json)
     }
 
     /// The iOS client's formats for a video the visionOS client refuses (a
@@ -331,7 +342,7 @@ actor YouTubeInnertube {
             "racyCheckOk": true,
         ], headers: headers)
         let adaptive = ((json["streamingData"] as? [String: Any])?["adaptiveFormats"] as? [[String: Any]]) ?? []
-        return YouTubeAdaptiveInfo(info: playerInfo(id, json), formats: adaptive.compactMap(YouTubeAdaptiveFormat.init))
+        return YouTubeAdaptiveInfo(info: Self.playerInfo(id, json), formats: adaptive.compactMap(YouTubeAdaptiveFormat.init))
     }
 
     /// What comes after a video: the autoplay candidate and the related
@@ -464,7 +475,7 @@ actor YouTubeInnertube {
         ], headers: headers)
     }
 
-    private func playerInfo(_ id: YouTubeVideoID, _ json: [String: Any]) -> YouTubePlayerInfo {
+    nonisolated static func playerInfo(_ id: YouTubeVideoID, _ json: [String: Any]) -> YouTubePlayerInfo {
         let playability = json["playabilityStatus"] as? [String: Any]
         let streaming = json["streamingData"] as? [String: Any]
         let details = json["videoDetails"] as? [String: Any]
@@ -520,7 +531,7 @@ actor YouTubeInnertube {
     /// before the video, for its skip offset when it has one, else its
     /// length. googlevideo answers 403 until then (yt-dlp's
     /// `_get_available_at_timestamp`).
-    private static func preRollSeconds(_ json: [String: Any]) -> TimeInterval {
+    nonisolated static func preRollSeconds(_ json: [String: Any]) -> TimeInterval {
         var renderers: [[String: Any]] = []
         for placement in (json["adPlacements"] as? [[String: Any]]) ?? [] {
             guard let renderer = placement["adPlacementRenderer"] as? [String: Any],
