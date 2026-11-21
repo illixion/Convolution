@@ -85,6 +85,9 @@ struct HypnosApp: App {
         #if DEBUG && os(macOS)
         RemuxHarness.runIfRequested()
         #endif
+        #if DEBUG && os(macOS) && HYPNOS_YOUTUBE
+        YouTubeHarness.runIfRequested()
+        #endif
     }
 
     var body: some Scene {

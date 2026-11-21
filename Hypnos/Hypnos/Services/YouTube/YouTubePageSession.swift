@@ -73,6 +73,16 @@ final class YouTubePageSession: NSObject {
         evaluateWithoutUserGesture(YouTubePageScript.loadMore)
     }
 
+    /// Uses the page's own menu to tell YouTube not to recommend the channel of `videoID`
+    /// (see `YouTubePageScript.dontRecommend`); how it went arrives as a payload `action`.
+    func dontRecommend(videoID: String) {
+        evaluateWithoutUserGesture(YouTubePageScript.dontRecommend(videoID: videoID))
+    }
+
+    func undoDontRecommend(videoID: String) {
+        evaluateWithoutUserGesture(YouTubePageScript.undoDontRecommend(videoID: videoID))
+    }
+
     /// `evaluateJavaScript` counts as a tap, which lets the page autoplay;
     /// WebKit's SPI for running a script without one doesn't. Falls back to
     /// the public call (the script's guard still pauses what starts) if a
@@ -212,6 +222,14 @@ final class YouTubePageSession: NSObject {
 
     func loadMore() {
         evaluate(YouTubePageScript.loadMore)
+    }
+
+    func dontRecommend(videoID: String) {
+        evaluate(YouTubePageScript.dontRecommend(videoID: videoID))
+    }
+
+    func undoDontRecommend(videoID: String) {
+        evaluate(YouTubePageScript.undoDontRecommend(videoID: videoID))
     }
 
     /// Every call injects the reader first, in the same evaluation, and the

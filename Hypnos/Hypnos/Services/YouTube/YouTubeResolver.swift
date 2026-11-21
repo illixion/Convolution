@@ -10,14 +10,17 @@
     depth pipeline (fake 3D), and there are no ads: those are separate
     entries in the player response, which nothing here plays. Its audio is
     stereo; the video window adds the 5.1 track once YouTube lets it play
-    (`YouTubeSurround`), so nothing here waits for it.
- 2. **The backend's `/stream`** for what the visionOS client refuses
-    (made-for-kids, live, some age-gated videos).
- 3. **YouTube's own mobile player** (`YouTubeMobilePlayer`): the watch page of
+    (`YouTubeSurround`), so nothing here waits for it. A live stream is
+    answered the same way, with a DVR manifest (`isLive`).
+ 2. **The iOS client's adaptive formats**, composed into an HLS master on
+    loopback (`YouTubeAdaptiveStreams`), for what the visionOS client refuses
+    (made-for-kids videos).
+ 3. **The backend's `/stream`** for what neither plays (some age-gated videos).
+ 4. **YouTube's own mobile player** (`YouTubeMobilePlayer`): the watch page of
     the mobile site in a hidden web view, signed in as the app's account, for
     what no API client plays (age-restricted, private) and whenever the API
     clients break. One 360p muxed stream, so it ranks last; tvOS has none.
- 4. Otherwise the page's or the player API's own reason, shown to the viewer.
+ 5. Otherwise the page's or the player API's own reason, shown to the viewer.
 
  YouTube's HLS URLs expire after about six hours, and loopback URLs die with
  the process, so a restored window resolves again (`needsRefresh`).
@@ -31,6 +34,8 @@ import Foundation
 struct YouTubeResolution: Sendable {
     enum Source: String, Sendable {
         case device
+        /// Composed from the iOS client's adaptive formats (made for kids).
+        case adaptive
         case backend
         /// YouTube's mobile player, read from its page (`YouTubeMobilePlayer`).
         case page
@@ -38,6 +43,8 @@ struct YouTubeResolution: Sendable {
 
     var video: GalleryVideo
     var source: Source
+    /// A live stream: no length, nothing to resume or record.
+    var isLive = false
 }
 
 enum YouTubeResolveError: LocalizedError {
@@ -73,11 +80,26 @@ enum YouTubeResolver {
         }
 
         if let info, info.isPlayable, let hls = info.hlsURL {
-            AppLogger.youtube.info("Resolved on device")
-            return YouTubeResolution(video: makeVideo(id: id, info: info, streamURL: hls), source: .device)
+            AppLogger.youtube.info("Resolved on device\(info.isLive ? " (live)" : "", privacy: .public)")
+            YouTubeLiveStreams.note(id, isLive: info.isLive)
+            YouTubeVideoFacts.shared.note(info)
+            return YouTubeResolution(video: makeVideo(id: id, info: info, streamURL: hls), source: .device, isLive: info.isLive)
         }
 
         let status = info.map { "\($0.status)\($0.isLive ? " live" : "")" } ?? "no answer"
+        // What the visionOS client refuses (made for kids) the iOS client
+        // lists as adaptive formats, composed into a master on loopback.
+        do {
+            let adaptive = try await YouTubeInnertube.shared.adaptiveStreams(id)
+            if adaptive.info.status == "OK", let master = await YouTubeAdaptiveStreams.resolve(adaptive) {
+                AppLogger.youtube.info("Device client refused (\(status, privacy: .public)); composed the iOS client's formats")
+                YouTubeLiveStreams.note(id, isLive: false)
+                YouTubeVideoFacts.shared.note(adaptive.info)
+                return YouTubeResolution(video: makeVideo(id: id, info: adaptive.info, streamURL: master), source: .adaptive)
+            }
+        } catch {
+            AppLogger.youtube.error("iOS client failed: \(error.localizedDescription) (\(error.logCode, privacy: .public))")
+        }
         if let fallback = backend.fallbackStreamURL(for: id) {
             AppLogger.youtube.info("Device client refused (\(status, privacy: .public)); using the backend stream")
             return YouTubeResolution(video: makeVideo(id: id, info: info, streamURL: fallback), source: .backend)
@@ -99,9 +121,6 @@ enum YouTubeResolver {
         try Task.checkCancellation()
         #endif
         AppLogger.youtube.info("Unplayable on device (\(status, privacy: .public)) and no backend configured")
-        if info?.isLive == true {
-            throw YouTubeResolveError.unplayable("Live streams can't be played on this device yet. Set up a YouTube backend in Settings to play them.")
-        }
         throw YouTubeResolveError.unplayable(
             pageReason ?? info?.reason ?? "YouTube didn't offer a stream this device can play. Set up a YouTube backend in Settings to play more videos."
         )
@@ -113,7 +132,8 @@ enum YouTubeResolver {
             thumbnailURL: YouTubeInnertube.thumbnailURL(for: id),
             streamURL: streamURL,
             title: info?.title,
-            duration: info?.lengthSeconds,
+            // A live stream has no length (YouTube says "0").
+            duration: info?.isLive == true ? nil : info?.lengthSeconds,
             fileName: info?.title
         )
     }
@@ -142,7 +162,8 @@ enum YouTubeResolver {
     /// The surround master, or a copy of it cut to one rendition; a copy of
     /// YouTube's own master is served on loopback too, and isn't.
     static func isSurroundStream(_ url: URL) -> Bool {
-        (YouTubeRenditions.source(of: url) ?? url).host == "127.0.0.1"
+        let master = YouTubeRenditions.source(of: url) ?? url
+        return master.host == "127.0.0.1" && !YouTubeAdaptiveStreams.isComposed(master)
     }
 }
 

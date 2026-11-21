@@ -122,6 +122,8 @@ final class MediaSegmentSkipper {
         autoSkipped = []
         sponsorBlockAll = []
         videoLength = 0
+        // A live broadcast has no segments to mark (and no length to check them against).
+        guard !YouTubeLiveStreams.contains(id) else { return }
         let loaded = await SponsorBlock.segments(for: id)
         guard loadedItemId == key else { return }
         sponsorBlockAll = loaded

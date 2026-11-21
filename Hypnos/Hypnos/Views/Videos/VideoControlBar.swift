@@ -31,7 +31,16 @@ struct VideoControlBar<Accessories: View>: View {
     private var readoutInPanel: Bool { false }
     #else
     @AppStorage(PlaybackInfoVisibility.key, store: HypnosDefaults.store) private var playbackInfoVisibility = PlaybackInfoVisibility.always
+    #if os(visionOS)
+    /// Set when this strip is the HUD's, in the immersive space: the info panel hangs
+    /// on the window's corner, which the HUD doesn't have, so the readout stays here.
+    @Environment(\.raveImmersivePlayerPresentation) private var immersivePresentation
+    private var readoutInPanel: Bool {
+        immersivePresentation == nil && windowModel.playbackInfo.isShown(playbackInfoVisibility)
+    }
+    #else
     private var readoutInPanel: Bool { windowModel.playbackInfo.isShown(playbackInfoVisibility) }
+    #endif
     #endif
 
     /// The bar's state now. The body leaves the playhead out (`withTime`
@@ -61,6 +70,20 @@ struct VideoControlBar<Accessories: View>: View {
     /// Previous and next video beside the transport, when the window browses
     /// a list (a lone Library film has nowhere to go).
     private var navigation: RAVEPlayerNavigation? {
+        #if HYPNOS_YOUTUBE
+        // A YouTube video has no list to browse, but it has an Up Next: the
+        // next button plays it (or the video this window went on from).
+        if windowModel.youTubeID != nil, windowModel.hasNextVideo || windowModel.youTubeUpNext != nil || windowModel.hasPreviousVideo {
+            let next: (() -> Void)? = windowModel.hasNextVideo ? { windowModel.nextVideo() }
+                : windowModel.youTubeUpNext != nil ? { windowModel.playYouTubeUpNext() } : nil
+            return RAVEPlayerNavigation(
+                previous: windowModel.hasPreviousVideo ? { windowModel.previousVideo() } : nil,
+                next: next,
+                previousTitle: "Previous Video",
+                nextTitle: windowModel.hasNextVideo ? "Next Video" : "Up Next: \(windowModel.youTubeUpNext?.title ?? "")"
+            )
+        }
+        #endif
         guard windowModel.videoCount > 1 else { return nil }
         let position = "\(windowModel.currentVideoPosition) of \(windowModel.videoCount)"
         return RAVEPlayerNavigation(

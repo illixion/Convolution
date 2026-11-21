@@ -27,6 +27,8 @@ struct YouTubeSettingsSection: View {
     @State private var browser: YouTubeBrowserPurpose?
     @AppStorage(YouTubeConsent.defaultsKey, store: HypnosDefaults.store) private var consentGranted = false
     @State private var surround = YouTubeSurround.isEnabled
+    @AppStorage(YouTubeAutoplay.key, store: HypnosDefaults.store) private var autoplayNext = true
+    @State private var blocked = YouTubeBlockedChannels.shared
 
     var body: some View {
         if consentGranted {
@@ -76,6 +78,7 @@ struct YouTubeSettingsSection: View {
             }
             Toggle("Surround Sound", isOn: $surround)
                 .onChange(of: surround) { _, on in YouTubeSurround.isEnabled = on }
+            Toggle("Autoplay Next Video", isOn: $autoplayNext)
             #if os(tvOS)
             // tvOS: checkmarked rows, never a Picker (see TVSettingsView).
             ForEach(YouTubeQuality.allCases) { level in
@@ -99,7 +102,23 @@ struct YouTubeSettingsSection: View {
         } header: {
             Text("YouTube")
         } footer: {
-            Text("Videos play from YouTube directly on this device. Surround Sound switches a video to its 5.1 track where YouTube has one, a few seconds after it starts. A web-yt-dlp backend is optional: it plays videos the device can't, such as ones made for kids or age-restricted, and keeps your watch history. Picture Quality is what a video opens at, or the nearest below it the video has; the player's Quality menu lists each video's own. Auto takes the best the connection allows and lowers it if 3D can't keep up.")
+            Text("Videos play from YouTube directly on this device. Surround Sound switches a video to its 5.1 track where YouTube has one, a few seconds after it starts. Videos made for kids and live streams play on the device too. Autoplay Next Video starts YouTube's Up Next suggestion five seconds after a video ends, behind a card that cancels it. A web-yt-dlp backend is optional: it plays videos the device can't, such as age-restricted ones, and keeps your watch history. Picture Quality is what a video opens at, or the nearest below it the video has; the player's Quality menu lists each video's own. Auto takes the best the connection allows and lowers it if 3D can't keep up.")
+        }
+
+        if !blocked.channels.isEmpty {
+            Section {
+                ForEach(blocked.channels) { channel in
+                    HStack {
+                        Text(channel.name)
+                        Spacer()
+                        Button("Unhide") { blocked.unblock(channel) }
+                    }
+                }
+            } header: {
+                Text("Hidden Channels")
+            } footer: {
+                Text("Videos from these channels are left out of Home, Up Next and autoplay on this device. \"Don't Recommend Channel\" on a Home video tells YouTube too, which Unhide can't take back after its short Undo.")
+            }
         }
 
         Section {

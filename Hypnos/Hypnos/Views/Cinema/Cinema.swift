@@ -129,6 +129,8 @@ struct CinemaPromptKey: Equatable {
     var undo: UUID?
     /// The rate-it bar after an undo, with the vote on it.
     var feedback: String? = nil
+    /// A YouTube video's Up Next card and its countdown.
+    var upNext: String? = nil
 }
 
 /// Which player the space is serving.

@@ -22,6 +22,9 @@ import SwiftUI
 enum PlayerDetailsSource: Hashable {
     case library(itemId: String)
     case stash(sceneId: String)
+    #if HYPNOS_YOUTUBE
+    case youTube(id: YouTubeVideoID)
+    #endif
     case none
 
     @MainActor init(video: GalleryVideo) {
@@ -32,6 +35,9 @@ enum PlayerDetailsSource: Hashable {
         } else {
             self = .none
         }
+        #if HYPNOS_YOUTUBE
+        if let id = YouTubeVideoID(videoIdentity: video.identity) { self = .youTube(id: id) }
+        #endif
     }
 }
 
@@ -50,6 +56,9 @@ struct PlayerDetails: Hashable {
     /// One line of short facts: year, runtime, ratings, picture size.
     var facts: [String] = []
     var overview: String?
+    /// The overview with its links and timestamps tappable (a YouTube
+    /// description); shown instead of `overview` when present.
+    var overviewAttributed: AttributedString?
     var rows: [Row] = []
     /// A Library title's art comes through the library's image routes.
     var libraryItem: LibraryItem?
@@ -129,6 +138,11 @@ extension PlayerDetails {
         case .stash(let sceneId):
             guard let stash, let video, let scene = try? await stash.fetchSceneDetail(id: sceneId) else { return nil }
             return PlayerDetails(scene: scene, video: video)
+        #if HYPNOS_YOUTUBE
+        case .youTube(let id):
+            guard let video else { return nil }
+            return await PlayerDetails.youTube(id, video: video)
+        #endif
         case .none:
             return nil
         }
@@ -184,18 +198,22 @@ struct PlayerTitleButton: View {
     /// Bumped by the host to close the details (a tap on the picture).
     var dismissal = 0
     var onOpenChanged: (Bool) -> Void = { _ in }
+    /// Jumps the video to a time a YouTube description names.
+    var onSeek: ((Double) -> Void)?
 
     @Environment(AppModel.self) private var appModel
     @State private var loader: PlayerDetailsLoader
     @State private var showsDetails = false
 
     init(source: PlayerDetailsSource, fallback: PlayerDetails, video: GalleryVideo? = nil,
-         dismissal: Int = 0, onOpenChanged: @escaping (Bool) -> Void = { _ in }) {
+         dismissal: Int = 0, onOpenChanged: @escaping (Bool) -> Void = { _ in },
+         onSeek: ((Double) -> Void)? = nil) {
         self.source = source
         self.fallback = fallback
         self.video = video
         self.dismissal = dismissal
         self.onOpenChanged = onOpenChanged
+        self.onSeek = onSeek
         _loader = State(initialValue: PlayerDetailsLoader(fallback: fallback))
     }
 
@@ -220,7 +238,7 @@ struct PlayerTitleButton: View {
             }
             #else
             .ravePlayerPopover(isPresented: $showsDetails, arrowEdge: .top) {
-                PlayerDetailsView(details: details)
+                PlayerDetailsView(details: details, onSeek: onSeek)
                     .frame(idealWidth: 460, maxWidth: 520, maxHeight: 640)
                     .presentationCompactAdaptation(.sheet)
                     .presentationDetents([.medium, .large])
@@ -271,6 +289,8 @@ struct PlayerTitleButton: View {
 /// The details themselves.
 struct PlayerDetailsView: View {
     let details: PlayerDetails
+    /// Jumps the video to a time (a timestamp in a YouTube description).
+    var onSeek: ((Double) -> Void)?
 
     var body: some View {
         ScrollView {
@@ -295,7 +315,14 @@ struct PlayerDetailsView: View {
                         .font(.footnote.monospacedDigit())
                         .foregroundStyle(.secondary)
                 }
-                if let overview = details.overview {
+                if let attributed = details.overviewAttributed {
+                    Text(attributed)
+                        .font(.body)
+                        .fixedSize(horizontal: false, vertical: true)
+                        #if !os(tvOS)
+                        .textSelection(.enabled)
+                        #endif
+                } else if let overview = details.overview {
                     Text(overview)
                         .font(.body)
                         .fixedSize(horizontal: false, vertical: true)
@@ -321,6 +348,13 @@ struct PlayerDetailsView: View {
             .padding(20)
         }
         .accessibilityIdentifier("player.details")
+        #if HYPNOS_YOUTUBE
+        .environment(\.openURL, OpenURLAction { url in
+            guard let seconds = YouTubeDescription.seekSeconds(url) else { return .systemAction }
+            onSeek?(seconds)
+            return .handled
+        })
+        #endif
     }
 
     @ViewBuilder private var artwork: some View {

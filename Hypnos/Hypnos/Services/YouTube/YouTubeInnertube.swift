@@ -10,9 +10,9 @@
    reach the depth pipeline (spike: `TVLab/FilmLabTV/YouTubeLab.swift`,
    measured 4K60 HDR10 on an Apple TV). The one extra step is a visitor id
    from a watch page; without it the API answers "Sign in to confirm you're
-   not a bot". Its audio is stereo AAC only. Made-for-kids videos and live
-   streams come back unplayable from this client and fall through to the
-   backend.
+   not a bot". Its audio is stereo AAC only. A live stream comes back as a
+   DVR manifest; a made-for-kids video comes back unplayable and goes to the
+   iOS client below.
  - **player** again, as a Samsung TV's YouTube app (TVHTML5, yt-dlp's
    `tv_samsung`), for **surround**: of the clients measured signed out on
    2026-10-25, the TV one lists the 5.1 EC-3 and AC-3 tracks (itags 328, 380)
@@ -26,6 +26,18 @@
    (`publishDate`). Without a PO token that client won't play anything, but
    its answer still carries the video's `microformat` (~3 KB), which the
    visionOS client's lacks. The feeds and search only say "3 days ago".
+
+ - **player** once more, as the iOS app, for what the visionOS client
+   refuses: made-for-kids videos. Its answer has no HLS manifest, only the
+   adaptive formats (fragmented MP4 with a `sidx`, plain URLs with no `n`
+   challenge, H.264 and AAC), which `YouTubeAdaptiveStreams` turns into a
+   master playlist on loopback. Live streams need none of this: the visionOS
+   client answers a live stream with a DVR HLS manifest.
+ - **browse**, as the web client, for a channel: its header (name, handle,
+   subscribers, description) and its Videos tab, which the sort chips
+   (Latest, Popular, Oldest) re-request as a continuation.
+ - **next**, as the web client, for what plays after (`watchNext`): the
+   autoplay candidate and the related list.
 
  These shapes are YouTube's private API and change without notice; every
  parse is defensive and a missing field degrades to nil rather than failing
@@ -47,8 +59,77 @@ struct YouTubePlayerInfo: Sendable {
     /// `OK`, `UNPLAYABLE`, `LOGIN_REQUIRED`, `ERROR`, …
     var status: String
     var reason: String?
+    var channelID: String?
+    var viewCount: Int?
+    /// The description as the uploader wrote it (YouTube names it `shortDescription`; it is whole).
+    var description: String?
+    var keywords: [String] = []
 
-    var isPlayable: Bool { status == "OK" && hlsURL != nil && !isLive }
+    /// A live stream is playable too: its manifest is a DVR playlist.
+    var isPlayable: Bool { status == "OK" && hlsURL != nil }
+}
+
+/// One adaptive format from the iOS client: a fragmented MP4 file with a
+/// `sidx`, served as a plain URL.
+struct YouTubeAdaptiveFormat: Sendable {
+    var itag: Int
+    var codecs: String
+    var isVideo: Bool
+    var width: Int?
+    var height: Int?
+    var framesPerSecond: Int?
+    var bitrate: Int
+    var url: URL
+    var initRange: ClosedRange<Int>
+    var indexRange: ClosedRange<Int>
+    var channels: Int?
+    /// The audio track's id ("en.4", "es-419.3"), when the video has several.
+    var trackID: String?
+    var trackName: String?
+    var isDefaultTrack: Bool
+    var isDRC: Bool
+
+    init?(_ json: [String: Any]) {
+        guard let itag = json["itag"] as? Int, let mime = json["mimeType"] as? String,
+              mime.hasPrefix("video/mp4") || mime.hasPrefix("audio/mp4"),
+              let codecs = mime.firstMatch(of: #/codecs="([^"]+)"/#).map({ String($0.1) }),
+              let urlString = json["url"] as? String, let url = URL(string: urlString) else { return nil }
+        func range(_ key: String) -> ClosedRange<Int>? {
+            guard let object = json[key] as? [String: Any],
+                  let start = (object["start"] as? String).flatMap(Int.init),
+                  let end = (object["end"] as? String).flatMap(Int.init), start <= end else { return nil }
+            return start...end
+        }
+        guard let initRange = range("initRange"), let indexRange = range("indexRange") else { return nil }
+        let track = json["audioTrack"] as? [String: Any]
+        self.itag = itag
+        self.codecs = codecs
+        isVideo = mime.hasPrefix("video/")
+        width = json["width"] as? Int
+        height = json["height"] as? Int
+        framesPerSecond = json["fps"] as? Int
+        bitrate = json["bitrate"] as? Int ?? json["averageBitrate"] as? Int ?? 0
+        self.url = url
+        self.initRange = initRange
+        self.indexRange = indexRange
+        channels = json["audioChannels"] as? Int
+        trackID = track?["id"] as? String
+        trackName = track?["displayName"] as? String
+        isDefaultTrack = track.map { $0["audioIsDefault"] as? Bool ?? false } ?? true
+        isDRC = json["isDrc"] as? Bool ?? false
+    }
+}
+
+/// What the iOS client said: the player facts and the formats it lists.
+struct YouTubeAdaptiveInfo: Sendable {
+    var info: YouTubePlayerInfo
+    var formats: [YouTubeAdaptiveFormat]
+}
+
+/// What `next` says about a video: the autoplay candidate and the related list.
+struct YouTubeWatchNext: Sendable {
+    var autoplay: YouTubeVideoID?
+    var related: [YouTubeVideoSummary]
 }
 
 /// The TV client's audio formats for one video (`YouTubeInnertube.tvAudioFormats`).
@@ -114,6 +195,9 @@ struct YouTubeVideoSummary: Identifiable, Hashable, Codable, Sendable {
     /// How far YouTube's own history says it was watched, 0–1, from a
     /// signed-in page's red bar.
     var watchedFraction: Double?
+    /// The channel's id ("UC…") when the source said it; nil on the feeds,
+    /// whose cards name the channel but don't link it.
+    var channelID: String?
 
     var thumbnailURL: URL { YouTubeInnertube.thumbnailURL(for: id) }
 
@@ -139,6 +223,34 @@ struct YouTubeVideoSummary: Identifiable, Hashable, Codable, Sendable {
 
 struct YouTubeSearchPage: Sendable {
     var results: [YouTubeVideoSummary]
+    var continuation: String?
+    /// Channels the search found, on its first page only.
+    var channels: [YouTubeChannelSummary] = []
+}
+
+/// A channel as a search lists it, or as a video says who made it.
+struct YouTubeChannelSummary: Identifiable, Hashable, Codable, Sendable {
+    /// "UC…"
+    var id: String
+    var name: String
+    var handle: String?
+    var subscriberText: String?
+    var avatarURL: URL?
+}
+
+/// A channel's page: who it is, its sort options and a page of its videos.
+struct YouTubeChannelPage: Sendable {
+    struct Sort: Hashable, Sendable {
+        var title: String
+        var token: String
+    }
+
+    var channel: YouTubeChannelSummary
+    var description: String?
+    var videoCountText: String?
+    /// Latest, Popular, Oldest, as the page offers them (the first is what `videos` is).
+    var sorts: [Sort]
+    var videos: [YouTubeVideoSummary]
     var continuation: String?
 }
 
@@ -166,6 +278,13 @@ actor YouTubeInnertube {
         "deviceModel": "RealityDevice17,1", "userAgent": visionAgent,
         "osName": "visionOS", "osVersion": "26.5.23O471", "hl": "en", "gl": "US",
     ]
+    // The iOS app, as it answered on 2026-11-21 (yt-dlp's `ios` client values).
+    private static let iosAgent = "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)"
+    private static let iosClient: [String: String] = [
+        "clientName": "IOS", "clientVersion": "20.10.4", "deviceMake": "Apple",
+        "deviceModel": "iPhone16,2", "userAgent": iosAgent,
+        "osName": "iPhone", "osVersion": "18.3.2.22D82", "hl": "en", "gl": "US",
+    ]
     private static let webClientVersion = "2.20260708.00.00"
     // A Samsung TV's app, as yt-dlp 2026.10.21 presents its `tv_samsung` client.
     private static let tvAgent = "Mozilla/5.0 (SMART-TV; Linux; Tizen 2.4.0) AppleWebKit/538.1 (KHTML, like Gecko) Version/2.4.0 TV Safari/538.1"
@@ -190,6 +309,120 @@ actor YouTubeInnertube {
     func player(_ id: YouTubeVideoID) async throws -> YouTubePlayerInfo {
         let json = try await visionPlayer(id)
         return playerInfo(id, json)
+    }
+
+    /// The iOS client's formats for a video the visionOS client refuses (a
+    /// made-for-kids video). Nothing here plays by itself: no HLS manifest,
+    /// only the adaptive formats.
+    func adaptiveStreams(_ id: YouTubeVideoID) async throws -> YouTubeAdaptiveInfo {
+        let visitor = try? await visitorID(for: id)
+        var context = Self.iosClient
+        if let visitor { context["visitorData"] = visitor }
+        var headers = [
+            "User-Agent": Self.iosAgent,
+            "X-YouTube-Client-Name": "5",
+            "X-YouTube-Client-Version": Self.iosClient["clientVersion"] ?? "",
+        ]
+        if let visitor { headers["X-Goog-Visitor-Id"] = visitor }
+        let json = try await post("player", body: [
+            "context": ["client": context],
+            "videoId": id.rawValue,
+            "contentCheckOk": true,
+            "racyCheckOk": true,
+        ], headers: headers)
+        let adaptive = ((json["streamingData"] as? [String: Any])?["adaptiveFormats"] as? [[String: Any]]) ?? []
+        return YouTubeAdaptiveInfo(info: playerInfo(id, json), formats: adaptive.compactMap(YouTubeAdaptiveFormat.init))
+    }
+
+    /// What comes after a video: the autoplay candidate and the related
+    /// list, as the web client's `next` lists them (signed out). Only videos
+    /// are kept (no Shorts, playlists or mixes).
+    func watchNext(_ id: YouTubeVideoID) async throws -> YouTubeWatchNext {
+        let json = try await post("next", body: [
+            "context": ["client": ["clientName": "WEB", "clientVersion": Self.webClientVersion,
+                                   "hl": "en", "gl": "US"]],
+            "videoId": id.rawValue,
+        ], headers: [
+            "User-Agent": Self.visionAgent,
+            "X-YouTube-Client-Name": "1",
+            "X-YouTube-Client-Version": Self.webClientVersion,
+        ])
+        var autoplay: YouTubeVideoID?
+        var related: [YouTubeVideoSummary] = []
+        var seen: Set<YouTubeVideoID> = [id]
+        Self.walk(json) { key, value in
+            if key == "autoplayVideo", autoplay == nil, let object = value as? [String: Any],
+               let raw = (object["watchEndpoint"] as? [String: Any])?["videoId"] as? String {
+                autoplay = YouTubeVideoID(raw)
+            } else if key == "lockupViewModel", let lockup = value as? [String: Any],
+                      let summary = Self.summary(lockup: lockup), seen.insert(summary.id).inserted {
+                related.append(summary)
+            } else if key == "compactVideoRenderer", let renderer = value as? [String: Any],
+                      let summary = Self.summary(renderer), seen.insert(summary.id).inserted {
+                related.append(summary)
+            }
+        }
+        return YouTubeWatchNext(autoplay: autoplay, related: related)
+    }
+
+    /// One video as a list entry, from its player answer: for the autoplay
+    /// candidate, which `next` names by id only.
+    func summary(of id: YouTubeVideoID) async throws -> YouTubeVideoSummary? {
+        let info = try await player(id)
+        guard info.status == "OK", let title = info.title else { return nil }
+        var summary = YouTubeVideoSummary(
+            id: id, title: title, author: info.author,
+            lengthText: nil, lengthSeconds: info.isLive ? nil : info.lengthSeconds,
+            viewCountText: info.viewCount.map { $0.formatted(.number.notation(.compactName)) + (info.isLive ? " watching" : " views") },
+            publishedText: info.isLive ? "LIVE" : nil
+        )
+        summary.channelID = info.channelID
+        return summary
+    }
+
+    /// A `lockupViewModel` (the web's newer card) as a summary; nil unless it is a video.
+    static func summary(lockup: [String: Any]) -> YouTubeVideoSummary? {
+        guard lockup["contentType"] as? String == "LOCKUP_CONTENT_TYPE_VIDEO",
+              let raw = lockup["contentId"] as? String, let id = YouTubeVideoID(raw),
+              let metadata = (lockup["metadata"] as? [String: Any])?["lockupMetadataViewModel"] as? [String: Any],
+              let title = (metadata["title"] as? [String: Any])?["content"] as? String else { return nil }
+        let rows = ((metadata["metadata"] as? [String: Any])?["contentMetadataViewModel"] as? [String: Any])?["metadataRows"]
+            as? [[String: Any]] ?? []
+        let parts: [[String]] = rows.map { row in
+            ((row["metadataParts"] as? [[String: Any]]) ?? []).compactMap { ($0["text"] as? [String: Any])?["content"] as? String }
+        }
+        // Rows are [channel] then [views, age]; a stream's second row may be empty.
+        // The new cards say "209M" where the old ones said "209M views".
+        let flat = parts.flatMap { $0 }
+        // The first row is the channel, except on a channel's own page where it is the views.
+        func isStat(_ text: String) -> Bool {
+            YouTubeVideoSummary.isViewCount(text) || YouTubeVideoSummary.isAge(text)
+                || text.range(of: #"^\s*[\d.,]+\s*[KMB]?\s*$"#, options: [.regularExpression, .caseInsensitive]) != nil
+        }
+        let channel = parts.first?.first.flatMap { isStat($0) ? nil : $0 }
+        var views = flat.first(where: YouTubeVideoSummary.isViewCount)
+        if views == nil, let bare = flat.dropFirst().first(where: { $0.range(of: #"^\s*[\d.,]+\s*[KMB]?\s*$"#, options: [.regularExpression, .caseInsensitive]) != nil }) {
+            views = bare.trimmingCharacters(in: .whitespaces) + " views"
+        }
+        let age = flat.first(where: YouTubeVideoSummary.isAge)
+        var length: String?
+        Self.walk(lockup["contentImage"] ?? [:]) { key, value in
+            if key == "thumbnailBadgeViewModel", length == nil, let badge = value as? [String: Any],
+               let text = badge["text"] as? String, text.range(of: #"^(?:\d+:)?\d{1,2}:\d{2}$"#, options: .regularExpression) != nil {
+                length = text
+            }
+        }
+        var summary = YouTubeVideoSummary(
+            id: id, title: title, author: channel, lengthText: length,
+            lengthSeconds: length.flatMap(seconds(fromClock:)),
+            viewCountText: views, publishedText: age
+        )
+        var channelID: String?
+        Self.walk(lockup["metadata"] ?? [:]) { key, value in
+            if key == "browseId", channelID == nil, let browse = value as? String, browse.hasPrefix("UC") { channelID = browse }
+        }
+        summary.channelID = channelID
+        return summary
     }
 
     /// The video's caption tracks as the visionOS client lists them: signed
@@ -243,7 +476,11 @@ actor YouTubeInnertube {
             lengthSeconds: (details?["lengthSeconds"] as? String).flatMap(Double.init),
             isLive: (details?["isLive"] as? Bool) ?? false,
             status: playability?["status"] as? String ?? "ERROR",
-            reason: playability?["reason"] as? String
+            reason: playability?["reason"] as? String,
+            channelID: details?["channelId"] as? String,
+            viewCount: (details?["viewCount"] as? String).flatMap(Int.init),
+            description: details?["shortDescription"] as? String,
+            keywords: details?["keywords"] as? [String] ?? []
         )
     }
 
@@ -366,6 +603,97 @@ actor YouTubeInnertube {
         return try? Date(stamp + "T12:00:00Z", strategy: .iso8601)
     }
 
+    // MARK: - Channels
+
+    /// A channel's Videos tab (newest first) with its header.
+    func channel(_ id: String) async throws -> YouTubeChannelPage {
+        let json = try await browse(["browseId": id, "params": "EgZ2aWRlb3PyBgQKAjoA"])
+        var metadata: [String: Any]?
+        Self.walk(json) { key, value in
+            if key == "channelMetadataRenderer", metadata == nil { metadata = value as? [String: Any] }
+        }
+        guard let metadata, let title = metadata["title"] as? String else { throw YouTubeInnertubeError.unreadable }
+        let handle = (metadata["vanityChannelUrl"] as? String).flatMap { $0.split(separator: "/").last.map(String.init) }
+        let avatar = ((metadata["avatar"] as? [String: Any])?["thumbnails"] as? [[String: Any]])?
+            .last?["url"] as? String
+        // The header's own rows: handle, subscribers, video count.
+        var rows: [String] = []
+        Self.walk(json["header"] ?? [:]) { key, value in
+            guard key == "metadataParts", let parts = value as? [[String: Any]] else { return }
+            for part in parts {
+                if let content = (part["text"] as? [String: Any])?["content"] as? String { rows.append(content) }
+            }
+        }
+        let subscribers = rows.first { $0.range(of: #"subscribers?$"#, options: [.regularExpression, .caseInsensitive]) != nil }
+        let videoCount = rows.first { $0.range(of: #"videos?$"#, options: [.regularExpression, .caseInsensitive]) != nil }
+        let channel = YouTubeChannelSummary(
+            id: (metadata["externalId"] as? String) ?? id, name: title, handle: handle,
+            subscriberText: subscribers, avatarURL: avatar.flatMap(URL.init(string:))
+        )
+        var sorts: [YouTubeChannelPage.Sort] = []
+        Self.walk(json) { key, value in
+            guard key == "chipViewModel", let chip = value as? [String: Any], let text = chip["text"] as? String else { return }
+            var token: String?
+            Self.walk(chip) { key, value in
+                if key == "token", token == nil { token = value as? String }
+            }
+            if let token { sorts.append(.init(title: text, token: token)) }
+        }
+        let page = Self.channelVideos(in: json, channel: channel)
+        return YouTubeChannelPage(
+            channel: channel, description: (metadata["description"] as? String)?.nilIfBlank,
+            videoCountText: videoCount, sorts: sorts, videos: page.videos, continuation: page.continuation
+        )
+    }
+
+    /// The next page of a channel's videos, or one of its sorts (a sort chip's token).
+    func channelVideos(continuation token: String, channel: YouTubeChannelSummary) async throws -> (videos: [YouTubeVideoSummary], continuation: String?) {
+        let json = try await browse(["continuation": token])
+        return Self.channelVideos(in: json, channel: channel)
+    }
+
+    private static func channelVideos(in json: [String: Any], channel: YouTubeChannelSummary) -> (videos: [YouTubeVideoSummary], continuation: String?) {
+        var videos: [YouTubeVideoSummary] = []
+        var seen = Set<YouTubeVideoID>()
+        var next: String?
+        walk(json) { key, value in
+            if key == "lockupViewModel", let lockup = value as? [String: Any], var summary = summary(lockup: lockup),
+               seen.insert(summary.id).inserted {
+                // A channel's own cards carry views and age, never the channel.
+                summary.author = summary.author ?? channel.name
+                summary.channelID = summary.channelID ?? channel.id
+                videos.append(summary)
+            } else if key == "videoRenderer" || key == "gridVideoRenderer", let renderer = value as? [String: Any],
+                      var summary = summary(renderer), seen.insert(summary.id).inserted {
+                summary.author = summary.author ?? channel.name
+                summary.channelID = summary.channelID ?? channel.id
+                videos.append(summary)
+            } else if key == "continuationItemRenderer", next == nil, let renderer = value as? [String: Any] {
+                walk(renderer) { key, value in
+                    if key == "token", next == nil { next = value as? String }
+                }
+            }
+        }
+        return (videos, next)
+    }
+
+    /// The channel that made a video, from its player answer.
+    func channelSummary(forVideo id: YouTubeVideoID) async throws -> YouTubeChannelSummary? {
+        let info = try await player(id)
+        guard let channelID = info.channelID else { return nil }
+        return YouTubeChannelSummary(id: channelID, name: info.author ?? "Channel")
+    }
+
+    private func browse(_ extra: [String: Any]) async throws -> [String: Any] {
+        var body = extra
+        body["context"] = ["client": ["clientName": "WEB", "clientVersion": Self.webClientVersion, "hl": "en", "gl": "US"]]
+        return try await post("browse", body: body, headers: [
+            "User-Agent": Self.visionAgent,
+            "X-YouTube-Client-Name": "1",
+            "X-YouTube-Client-Version": Self.webClientVersion,
+        ])
+    }
+
     // MARK: - Search
 
     func search(_ query: String, continuation: String? = nil) async throws -> YouTubeSearchPage {
@@ -380,33 +708,55 @@ actor YouTubeInnertube {
             "X-YouTube-Client-Version": Self.webClientVersion,
         ])
         var results: [YouTubeVideoSummary] = []
+        var channels: [YouTubeChannelSummary] = []
         var seen = Set<YouTubeVideoID>()
         var token: String?
         Self.walk(json) { key, value in
             if key == "videoRenderer", let renderer = value as? [String: Any],
                let summary = Self.summary(renderer), seen.insert(summary.id).inserted {
                 results.append(summary)
+            } else if key == "channelRenderer", continuation == nil, let renderer = value as? [String: Any],
+                      let channel = Self.channelSummary(renderer), !channels.contains(where: { $0.id == channel.id }) {
+                channels.append(channel)
             } else if key == "continuationCommand", token == nil,
                       let command = value as? [String: Any] {
                 token = command["token"] as? String
             }
         }
-        return YouTubeSearchPage(results: results, continuation: token)
+        return YouTubeSearchPage(results: results, continuation: token, channels: channels)
+    }
+
+    /// A `channelRenderer` from search.
+    private static func channelSummary(_ r: [String: Any]) -> YouTubeChannelSummary? {
+        guard let id = r["channelId"] as? String, id.hasPrefix("UC"), let name = text(r["title"]) else { return nil }
+        // Search puts the handle where the subscriber count used to be, and the count in the video-count slot.
+        let first = text(r["subscriberCountText"]), second = text(r["videoCountText"])
+        let handle = [first, second].compactMap { $0 }.first { $0.hasPrefix("@") }
+        let subscribers = [first, second].compactMap { $0 }.first { $0.lowercased().contains("subscriber") }
+        var avatar = ((r["thumbnail"] as? [String: Any])?["thumbnails"] as? [[String: Any]])?.last?["url"] as? String
+        if avatar?.hasPrefix("//") == true { avatar = "https:" + avatar! }
+        return YouTubeChannelSummary(id: id, name: name, handle: handle, subscriberText: subscribers,
+                                     avatarURL: avatar.flatMap(URL.init(string:)))
     }
 
     private static func summary(_ r: [String: Any]) -> YouTubeVideoSummary? {
         guard let raw = r["videoId"] as? String, let id = YouTubeVideoID(raw),
               let title = text(r["title"]) else { return nil }
         let length = text(r["lengthText"])
-        return YouTubeVideoSummary(
+        var summary = YouTubeVideoSummary(
             id: id,
             title: title,
-            author: text(r["ownerText"]) ?? text(r["longBylineText"]),
+            author: text(r["ownerText"]) ?? text(r["longBylineText"]) ?? text(r["shortBylineText"]),
             lengthText: length,
             lengthSeconds: length.flatMap(seconds(fromClock:)),
             viewCountText: text(r["shortViewCountText"]) ?? text(r["viewCountText"]),
             publishedText: text(r["publishedTimeText"])
         )
+        let owner = ((r["ownerText"] ?? r["longBylineText"] ?? r["shortBylineText"]) as? [String: Any])?["runs"] as? [[String: Any]]
+        summary.channelID = (owner?.first?["navigationEndpoint"] as? [String: Any]).flatMap {
+            ($0["browseEndpoint"] as? [String: Any])?["browseId"] as? String
+        }
+        return summary
     }
 
     /// `simpleText` or the joined `runs` of a YouTube text object.
@@ -458,6 +808,13 @@ actor YouTubeInnertube {
             throw YouTubeInnertubeError.unreadable
         }
         return json
+    }
+}
+
+private extension String {
+    var nilIfBlank: String? {
+        let trimmed = trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
     }
 }
 

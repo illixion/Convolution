@@ -727,6 +727,11 @@ struct VideoWindowView: View {
         .task(id: video.identity) {
             await windowModel.loadLibrarySource()
         }
+        #if HYPNOS_YOUTUBE
+        .task(id: video.identity) {
+            await windowModel.loadYouTubeNext()
+        }
+        #endif
         .task(id: video.identity) {
             let reported = video
             await applyStartPositionIfNeeded()
@@ -752,7 +757,7 @@ struct VideoWindowView: View {
     /// A YouTube video's progress, to the watch history on the YouTube
     /// backend (`YouTubeWatchHistory`); never to YouTube.
     private func followYouTubeProgress(_ reported: GalleryVideo) async {
-        guard let reporter = YouTubeWatchReporter(video: reported) else { return }
+        guard let reporter = YouTubeWatchReporter(video: reported), !windowModel.isYouTubeLive else { return }
         defer { reporter.finish() }
         while !Task.isCancelled, windowModel.video.identity == reported.identity {
             reporter.update(position: windowModel.currentTime, duration: windowModel.duration,
@@ -801,12 +806,27 @@ struct VideoWindowView: View {
         let undo = undoSkipButton
         let feedback = skipFeedbackBar
         let compare = formatCompareBar
-        guard notice != nil || skip != nil || undo != nil || feedback != nil || compare != nil else { return nil }
+        #if HYPNOS_YOUTUBE && !os(tvOS)
+        let upNext = youTubeUpNextCard
+        #else
+        let upNext: EmptyView? = nil
+        #endif
+        guard notice != nil || skip != nil || undo != nil || feedback != nil || compare != nil || upNext != nil else { return nil }
         return AnyView(HStack(spacing: 12) {
             notice.map { StreamQualityNotice(text: $0) }
-            if let compare { compare } else if let skip { skip } else if let undo { undo } else { feedback }
+            if let upNext { upNext } else if let compare { compare } else if let skip { skip } else if let undo { undo } else { feedback }
         })
     }
+
+    #if HYPNOS_YOUTUBE && !os(tvOS)
+    /// The card that starts the next YouTube video once this one has ended.
+    private var youTubeUpNextCard: YouTubeUpNextCard? {
+        guard let seconds = windowModel.youTubeAutoplayCountdown, let up = windowModel.youTubeUpNext else { return nil }
+        return YouTubeUpNextCard(video: up, seconds: seconds,
+                                 playNow: { windowModel.playYouTubeUpNext() },
+                                 cancel: { windowModel.cancelYouTubeAutoplay() })
+    }
+    #endif
 
     /// The VR guesses side by side (`VideoWindowModel.formatCompare`).
     private var formatCompareBar: FormatCompareBar? {
@@ -828,7 +848,20 @@ struct VideoWindowView: View {
                             "\($0.id)|\(windowModel.segmentSkipper.votes[$0.segmentID].map(String.init) ?? "-")"
                         } ?? windowModel.segmentSkipper.undo?.segmentID.map {
                             "u|\(windowModel.segmentSkipper.votes[$0].map(String.init) ?? "-")"
-                        })
+                        },
+                        upNext: youTubeUpNextKey)
+    }
+    #endif
+
+    #if os(visionOS)
+    /// The Up Next card's identity and countdown, so the HUD redraws it each second.
+    private var youTubeUpNextKey: String? {
+        #if HYPNOS_YOUTUBE
+        guard let seconds = windowModel.youTubeAutoplayCountdown, let up = windowModel.youTubeUpNext else { return nil }
+        return "\(up.id.rawValue)|\(seconds)"
+        #else
+        return nil
+        #endif
     }
     #endif
 
@@ -846,7 +879,7 @@ struct VideoWindowView: View {
         // none), long behind where the last 10 s reports left the video.
         if !appliedStartPosition, !windowModel.restoredInitialPlayback,
            video.identity == windowValue.video.identity,
-           let id = YouTubeVideoID(videoIdentity: video.identity) {
+           let id = YouTubeVideoID(videoIdentity: video.identity), !YouTubeLiveStreams.contains(id) {
             appliedStartPosition = true
             guard let start = await YouTubeWatchHistory.shared.resumePosition(for: id), !Task.isCancelled,
                   windowModel.video.identity == windowValue.video.identity else { return }
@@ -892,7 +925,8 @@ struct VideoWindowView: View {
     private var titleButton: some View {
         PlayerTitleButton(source: PlayerDetailsSource(video: video), fallback: PlayerDetails(video: video),
                           video: video, dismissal: windowModel.menuDismissals,
-                          onOpenChanged: { windowModel.ornamentMenu("Details", opened: $0) })
+                          onOpenChanged: { windowModel.ornamentMenu("Details", opened: $0) },
+                          onSeek: { windowModel.endScrub(at: $0) })
     }
 
     // MARK: - Load Status

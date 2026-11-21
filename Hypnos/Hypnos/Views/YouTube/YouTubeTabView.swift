@@ -39,6 +39,10 @@ struct YouTubeTabView: View {
     @State private var playError: String?
     @State private var account = YouTubeAccount.shared
     @State private var feedModel = YouTubeFeedModel()
+    /// The channel pages pushed on the tab (a tile's Go to Channel, a search result's channel).
+    @State private var channelPath: [YouTubeChannelSummary] = []
+    @State private var searchChannels: [YouTubeChannelSummary] = []
+    @State private var blocked = YouTubeBlockedChannels.shared
     /// nil until the account has been looked at, which picks the first one.
     @State private var shelf: Shelf?
     @State private var browser: YouTubeBrowserPurpose?
@@ -79,7 +83,7 @@ struct YouTubeTabView: View {
     }
 
     private var enabledBody: some View {
-        NavigationStack {
+        NavigationStack(path: $channelPath) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
                     #if os(tvOS)
@@ -95,6 +99,9 @@ struct YouTubeTabView: View {
             }
             .navigationTitle("YouTube")
             .moreTabBackButton()
+            .navigationDestination(for: YouTubeChannelSummary.self) { channel in
+                YouTubeChannelView(channel: channel, play: { play($0) })
+            }
             #if os(iOS) || os(macOS)
             // The header button: visionOS has it in the tab-bar ornament and
             // tvOS inline (no navigation bar to put it in).
@@ -133,6 +140,8 @@ struct YouTubeTabView: View {
             }
         }
         .task { autoPlayIfRequested() }
+        .task { autoSearchIfRequested() }
+        .task { autoChannelIfRequested() }
         .onChange(of: offersHideWatched, initial: true) { _, offered in
             YouTubeFilterOffer.shared.offersHideWatched = offered
         }
@@ -160,6 +169,14 @@ struct YouTubeTabView: View {
                     .background(.regularMaterial, in: .rect(cornerRadius: 16))
             }
         }
+        .overlay(alignment: .bottom) {
+            if let notice = feedModel.hideNotice {
+                hideBanner(notice)
+                    .padding(.bottom, 24)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(.easeInOut(duration: 0.25), value: feedModel.hideNotice)
         .alert("Can't Play This Video", isPresented: Binding(get: { playError != nil }, set: { if !$0 { playError = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -191,6 +208,7 @@ struct YouTubeTabView: View {
                 #if os(tvOS)
                 HStack { hideWatchedButton; Spacer() }
                 #endif
+                YouTubeChannelStrip(channels: searchChannels) { channelPath.append($0) }
                 grid(results, removable: false, filtersWatched: true)
                 if continuation != nil {
                     ProgressView()
@@ -269,7 +287,7 @@ struct YouTubeTabView: View {
         case .idle, .loading:
             ProgressView().frame(maxWidth: .infinity).padding(.top, 60)
         case .loaded:
-            grid(feedModel.videos, removable: false, filtersWatched: feed != .history)
+            grid(feedModel.videos, removable: false, filtersWatched: feed != .history, recommends: feed == .home)
             if feedModel.hasMore {
                 ProgressView()
                     .frame(maxWidth: .infinity)
@@ -440,7 +458,10 @@ struct YouTubeTabView: View {
     /// `filtersWatched`: this list is one Hide Watched applies to (search and
     /// the feeds that aren't YouTube's History), not a record of what was watched.
     @ViewBuilder
-    private func grid(_ videos: [YouTubeVideoSummary], removable: Bool, filtersWatched: Bool = false) -> some View {
+    private func grid(_ videos: [YouTubeVideoSummary], removable: Bool, filtersWatched: Bool = false,
+                      recommends: Bool = false) -> some View {
+        // Channels hidden from recommendations drop out of a list YouTube recommends.
+        let videos = recommends ? blocked.filtered(videos) : videos
         // The grid, its filter and its menus' Mark as Watched / Unwatched
         // read the watch history without observing it: a playing video's
         // reports would re-run every tile. This revision changes only when
@@ -454,20 +475,21 @@ struct YouTubeTabView: View {
                     .frame(maxWidth: .infinity)
                     .padding(.top, 40)
             } else {
-                videoGrid(visible, removable: removable)
+                videoGrid(visible, removable: removable, recommends: recommends)
             }
             // Asks the server about every video now, not as each tile
             // scrolls in, so watched ones are never shown first.
             Color.clear.frame(height: 0)
                 .task(id: videos.count) { for video in videos { watchHistory.want(video.id) } }
         } else {
-            videoGrid(videos, removable: removable)
+            videoGrid(videos, removable: removable, recommends: recommends)
         }
     }
 
-    private func videoGrid(_ videos: [YouTubeVideoSummary], removable: Bool) -> some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: cardMinimumWidth), spacing: gridSpacing, alignment: .top)],
-                  spacing: gridSpacing) {
+    private func videoGrid(_ videos: [YouTubeVideoSummary], removable: Bool, recommends: Bool = false) -> some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: YouTubeGridMetrics.cardMinimumWidth),
+                                     spacing: YouTubeGridMetrics.spacing, alignment: .top)],
+                  spacing: YouTubeGridMetrics.spacing) {
             ForEach(videos) { video in
                 Button { play(video) } label: { YouTubeVideoCard(video: video) }
                     #if os(tvOS)
@@ -477,6 +499,16 @@ struct YouTubeTabView: View {
                     #endif
                     .contextMenu {
                         Button("Play", systemImage: "play") { play(video) }
+                        if video.author != nil {
+                            Button("Go to Channel", systemImage: "person.crop.square") { openChannel(of: video) }
+                        }
+                        // YouTube's own "Don't recommend channel", on this page's card and on
+                        // this device; the other lists are what was asked for, never recommended.
+                        if recommends, video.author != nil {
+                            Button("Don't Recommend Channel", systemImage: "hand.raised") {
+                                feedModel.hideChannel(of: video, onYouTube: true)
+                            }
+                        }
                         #if !os(tvOS)
                         Button("Copy Link", systemImage: "link") {
                             UIPasteboard.general.string = video.id.watchURL.absoluteString
@@ -529,12 +561,14 @@ struct YouTubeTabView: View {
                 let page = try await YouTubeInnertube.shared.search(text)
                 guard submittedQuery == text else { return }
                 results = page.results
+                searchChannels = page.channels
                 continuation = page.continuation
             } catch {
                 guard submittedQuery == text else { return }
                 AppLogger.youtube.error("Search failed: \(error.localizedDescription) (\(error.logCode, privacy: .public))")
                 searchError = error.localizedDescription
                 results = []
+                searchChannels = []
                 continuation = nil
             }
         }
@@ -561,6 +595,7 @@ struct YouTubeTabView: View {
     private func clearSearch() {
         submittedQuery = ""
         results = []
+        searchChannels = []
         continuation = nil
         searchError = nil
     }
@@ -583,6 +618,28 @@ struct YouTubeTabView: View {
         #endif
     }
 
+    /// DEBUG-only: `-UITestDefault youTubeAutoSearch=<words>` searches for them
+    /// when the tab first shows, once, to look at the results without typing.
+    private func autoSearchIfRequested() {
+        #if DEBUG
+        let key = "youTubeAutoSearch"
+        guard let text = HypnosDefaults.store.string(forKey: key), !text.isEmpty else { return }
+        HypnosDefaults.store.removeObject(forKey: key)
+        query = text
+        submit()
+        #endif
+    }
+
+    /// DEBUG-only: `-UITestDefault youTubeAutoChannel=<UC id>` opens that channel's page.
+    private func autoChannelIfRequested() {
+        #if DEBUG
+        let key = "youTubeAutoChannel"
+        guard let id = HypnosDefaults.store.string(forKey: key), !id.isEmpty else { return }
+        HypnosDefaults.store.removeObject(forKey: key)
+        channelPath.append(YouTubeChannelSummary(id: id, name: "Channel"))
+        #endif
+    }
+
     private func play(_ summary: YouTubeVideoSummary) {
         guard resolvingID == nil else { return }
         resolvingID = summary.id
@@ -595,7 +652,7 @@ struct YouTubeTabView: View {
                 if recorded.lengthSeconds == nil { recorded.lengthSeconds = resolution.video.duration }
                 history.record(recorded)
                 watchHistory.noteOpening(recorded)
-                let start = await watchHistory.resumePosition(for: summary.id)
+                let start = resolution.isLive ? nil : await watchHistory.resumePosition(for: summary.id)
                 present(resolution.video, startingAt: start)
             } catch {
                 playError = error.localizedDescription
@@ -607,7 +664,9 @@ struct YouTubeTabView: View {
     private func present(_ video: GalleryVideo, startingAt start: Double?) {
         #if os(tvOS)
         presentedStart = start
-        tvReporter = YouTubeWatchReporter(video: video)
+        // A live stream has no position to remember.
+        tvReporter = YouTubeVideoID(videoIdentity: video.identity).map(YouTubeLiveStreams.contains) == true
+            ? nil : YouTubeWatchReporter(video: video)
         presentedVideo = video
         #else
         var value = VideoWindowValue(video: video, galleryVideos: [video])
@@ -644,28 +703,59 @@ struct YouTubeTabView: View {
 
     // MARK: - Metrics
 
-    private var cardMinimumWidth: CGFloat {
-        #if os(tvOS)
-        400
-        #else
-        260
-        #endif
+    private var horizontalPadding: CGFloat { YouTubeGridMetrics.horizontalPadding }
+
+    // MARK: - Channels
+
+    /// A tile's channel page. Feed cards name their channel without linking it, so
+    /// the channel is asked of the video's own player answer then.
+    private func openChannel(of video: YouTubeVideoSummary) {
+        if let id = video.channelID, let name = video.author {
+            channelPath.append(YouTubeChannelSummary(id: id, name: name))
+            return
+        }
+        Task {
+            do {
+                if let channel = try await YouTubeInnertube.shared.channelSummary(forVideo: video.id) {
+                    channelPath.append(channel)
+                } else {
+                    playError = "YouTube didn't say which channel made this video."
+                }
+            } catch {
+                playError = error.localizedDescription
+            }
+        }
     }
 
-    private var gridSpacing: CGFloat {
-        #if os(tvOS)
-        48
-        #else
-        20
-        #endif
-    }
-
-    private var horizontalPadding: CGFloat {
-        #if os(tvOS)
-        60
-        #else
-        20
-        #endif
+    /// What was hidden, with Undo, over the bottom of the tab.
+    private func hideBanner(_ notice: YouTubeFeedModel.HideNotice) -> some View {
+        HStack(spacing: 12) {
+            if notice.stage == .asking { ProgressView() }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(notice.stage == .asking ? "Hiding \(notice.channel)…" : "\(notice.channel) won't be recommended")
+                    .font(.callout.weight(.semibold))
+                switch notice.stage {
+                case .asking: EmptyView()
+                case .onYouTube: Text("Hidden here and on YouTube").font(.caption).foregroundStyle(.secondary)
+                case .onDevice(let reason):
+                    Text(reason.map { "Hidden here only: \($0)" } ?? "Hidden on this device")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            if notice.stage != .asking {
+                Button("Undo") { feedModel.undoHide() }
+                Button { feedModel.dismissHideNotice() } label: { Image(systemName: "xmark") }
+                    .accessibilityLabel("Dismiss")
+            }
+        }
+        .padding(.horizontal, 18)
+        .padding(.vertical, 12)
+        .background(.regularMaterial, in: Capsule())
+        .task(id: notice) {
+            guard notice.stage != .asking else { return }
+            try? await Task.sleep(for: .seconds(10))
+            if feedModel.hideNotice == notice { feedModel.dismissHideNotice() }
+        }
     }
 }
 

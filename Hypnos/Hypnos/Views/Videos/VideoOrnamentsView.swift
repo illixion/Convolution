@@ -131,6 +131,9 @@ struct VideoOrnamentsView: View {
             // dropdown and dropping taps.
             ConversionStatusRow(videoIdentity: video.identity)
         }
+        #if HYPNOS_YOUTUBE && !os(tvOS)
+        if room >= 1 { youTubeDetailsMenu }
+        #endif
         if room >= 2 {
             LoopControls(windowModel: windowModel)
             // Info (rating & metadata) is Stash-only: the sheet fetches
@@ -169,6 +172,7 @@ struct VideoOrnamentsView: View {
         }
 
 #if HYPNOS_YOUTUBE && !os(tvOS)
+        if room < 1 { youTubeDetailsMenu }
         if windowModel.youTubeID != nil, windowModel.playbackRenderer == .nativeMetal,
            !windowModel.shouldUsePseudo3D, !windowModel.shouldUse3DMode {
             PlayerPopoverSectionHeader("Find")
@@ -208,6 +212,18 @@ struct VideoOrnamentsView: View {
     }
 
 #if HYPNOS_YOUTUBE && !os(tvOS)
+    /// A YouTube video's Up Next list and description. On the strip (and so
+    /// in the HUD, which has no title corner to open the details from).
+    @ViewBuilder private var youTubeDetailsMenu: some View {
+        if windowModel.youTubeID != nil {
+            PlayerChoiceMenu(title: "Description & Up Next", systemImage: "text.alignleft",
+                             help: "Up Next and the description", onOpenChanged: { chromeMenu("YouTube Details", opened: $0) }) { close in
+                YouTubeWatchPanel(windowModel: windowModel, close: close)
+            }
+            .accessibilityIdentifier("player.youtubeDetails")
+        }
+    }
+
     private var flashbackButton: some View {
         Button {
             windowModel.scanFlashbacks()

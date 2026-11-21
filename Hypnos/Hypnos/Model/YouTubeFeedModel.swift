@@ -77,6 +77,24 @@ final class YouTubeFeedModel {
     /// Created on the first load; the tab hosts its page while it exists.
     private(set) var session: YouTubePageSession?
 
+    /// What was last done to hide a channel, for the tab's banner (with its Undo).
+    struct HideNotice: Equatable {
+        enum Stage: Equatable {
+            /// Waiting for YouTube's own menu to answer.
+            case asking
+            /// Hidden on this device and on YouTube.
+            case onYouTube
+            /// Hidden on this device only; `reason` says why not on YouTube.
+            case onDevice(reason: String?)
+        }
+
+        var channel: String
+        var videoID: String
+        var stage: Stage
+    }
+
+    private(set) var hideNotice: HideNotice?
+
     @ObservationIgnored private var positions: [YouTubeVideoID: Int] = [:]
     @ObservationIgnored private var emptyCheck: Task<Void, Never>?
     @ObservationIgnored private var lastReload = Date.distantPast
@@ -118,6 +136,58 @@ final class YouTubeFeedModel {
         session?.loadMore()
     }
 
+    /// Hides `video`'s channel from every recommendation: on this device
+    /// always (`YouTubeBlockedChannels`), and on YouTube too when `video` is a card on the page now
+    /// showing (its own "Don't recommend channel", so Home stops offering it for the account).
+    func hideChannel(of video: YouTubeVideoSummary, onYouTube: Bool) {
+        guard let name = video.author else { return }
+        YouTubeBlockedChannels.shared.block(channelID: video.channelID, name: name)
+        let id = video.id.rawValue
+        guard onYouTube, phase == .loaded, let session else {
+            hideNotice = HideNotice(channel: name, videoID: id, stage: .onDevice(reason: nil))
+            return
+        }
+        hideNotice = HideNotice(channel: name, videoID: id, stage: .asking)
+        session.dontRecommend(videoID: id)
+        // The page answers through its payloads; if it never does, say so.
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(8))
+            guard let self, self.hideNotice?.videoID == id, self.hideNotice?.stage == .asking else { return }
+            self.hideNotice?.stage = .onDevice(reason: "YouTube's menu didn't answer")
+        }
+    }
+
+    /// Takes back the last hide: on this device, and on YouTube if its menu took it.
+    func undoHide() {
+        guard let notice = hideNotice else { return }
+        if let channel = YouTubeBlockedChannels.shared.channels.first(where: { $0.name.lowercased() == notice.channel.lowercased() }) {
+            YouTubeBlockedChannels.shared.unblock(channel)
+        }
+        if notice.stage == .onYouTube {
+            session?.undoDontRecommend(videoID: notice.videoID)
+        }
+        hideNotice = nil
+    }
+
+    func dismissHideNotice() { hideNotice = nil }
+
+    private func handleAction(_ action: String) {
+        let parts = action.split(separator: ":", maxSplits: 2).map(String.init)
+        guard parts.count >= 2, var notice = hideNotice, notice.videoID == parts[1] else { return }
+        switch parts[0] {
+        case "done":
+            notice.stage = .onYouTube
+        case "failed":
+            notice.stage = .onDevice(reason: parts.count > 2 ? "YouTube's menu has no such item here" : nil)
+        case "undone":
+            hideNotice = nil
+            return
+        default:
+            return
+        }
+        hideNotice = notice
+    }
+
     private func clear() {
         emptyCheck?.cancel()
         videos = []
@@ -143,6 +213,7 @@ final class YouTubeFeedModel {
             return
         }
         if let hasMore = payload.hasMore { self.hasMore = hasMore }
+        if let action = payload.action { handleAction(action) }
         for card in payload.cards {
             guard let summary = card.summary else { continue }
             if let position = positions[summary.id] {

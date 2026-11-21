@@ -23,6 +23,17 @@
  native code to drain, and `play()` itself refuses, because every script
  call there counts as a tap and HTML5 video is what crashes it.
 
+ **The cards changed (2026-11-21)**: a feed card is now a `yt-lockup-view-model`
+ inside `ytm-rich-item-renderer`: the title in `.ytLockupMetadataViewModelTitle`,
+ the byline as rows of `.ytContentMetadataViewModelMetadataText` spans
+ (channel, then views and age), the channel again as the avatar's
+ `aria-label` ("Go to channel X"), the length in `.ytBadgeShapeText` and a
+ `button[aria-label="More actions"]` whose bottom sheet lists "Don't
+ recommend channel". The old byline selectors matched none of it, so a
+ card's channel and views were missing and, where the card text was used as
+ the title, glued to it. Checked signed in on 2026-11-21 (the mobile layout
+ is forced with `?app=m`).
+
  Measured against m.youtube.com on 2026-10-16: `ytm-video-with-context-
  renderer` cards whose byline is [channel, views, age]; the page scrolls
  `body`, not the window; an open dialog (the EU cookie consent, for one)
@@ -63,6 +74,9 @@ enum YouTubePageScript {
         var hasMore: Bool?
         /// Whether a dialog is open over the page, waiting for an answer.
         var dialog: Bool?
+        /// How the last `dontRecommend` / `undoDontRecommend` ended:
+        /// "done:<id>", "undone:<id>" or "failed:<id>:<why>".
+        var action: String?
     }
 
     static func source(_ transport: Transport) -> String {
@@ -118,13 +132,14 @@ enum YouTubePageScript {
               'ytm-thumbnail-overlay-time-status-renderer',
               '.video-time',
               '.thumbnail-overlay-badge-shape .badge-shape-wiz__text',
+              '.ytBadgeShapeText',
               '.yt-badge-shape__text',
               'badge-shape'
             ].join(','))).map(text).find(isLength)
               || (card.innerText || '').split('\\n').map((s) => s.trim()).find(isLength)
               || null;
 
-            let title = text(card.querySelector('.media-item-headline, ytm-media-item h3, h3'))
+            let title = text(card.querySelector('.ytLockupMetadataViewModelTitle, .media-item-headline, ytm-media-item h3, h3'))
               || (text(card) || '').split('•')[0] || null;
             // A card read before its badge settled leads with the length.
             const leading = title?.match(/^((?:\\d+:)?\\d{1,2}:\\d{2})\\s+(\\S.*)/);
@@ -139,7 +154,17 @@ enum YouTubePageScript {
             )).map(text).filter((s) => s && s !== title);
             let metadata = byline;
             let channel = text(card.querySelector('.media-channel, .ytm-channel-name'));
-            if (byline.length) {
+            // The lockup card: rows of spans (channel, then views and age).
+            const lockupRows = Array.from(card.querySelectorAll('.ytContentMetadataViewModelMetadataRow'))
+              .map((row) => Array.from(row.querySelectorAll('.ytContentMetadataViewModelMetadataText')).map(text).filter(Boolean))
+              .filter((row) => row.length);
+            if (lockupRows.length) {
+              const flat = lockupRows.flat();
+              const avatar = card.querySelector('[aria-label^="Go to channel "]');
+              const named = avatar ? avatar.getAttribute('aria-label').replace(/^Go to channel /, '').trim() : null;
+              channel = named || (/(views?|watching|ago)\\s*$/i.test(flat[0]) ? null : flat[0]);
+              metadata = flat.filter((s) => s !== channel);
+            } else if (byline.length) {
               if (!channel) channel = metadata.shift() || null;
             } else {
               const element = card.querySelector('.media-item-metadata, .video-item-byline');
@@ -201,7 +226,8 @@ enum YouTubePageScript {
             const state = {
               loggedIn: loggedIn(),
               hasMore: !!document.querySelector('ytm-continuation-item-renderer'),
-              dialog: !!document.querySelector('.dialog-scrollable-content, ytm-consent-bump-v2-renderer')
+              dialog: !!document.querySelector('.dialog-scrollable-content, ytm-consent-bump-v2-renderer'),
+              action: document.documentElement.dataset.hypnosAction || null
             };
             const stateKey = JSON.stringify(state);
             if (cards.length || stateKey !== sentState) {
@@ -220,7 +246,10 @@ enum YouTubePageScript {
               rescan = null;
               publish();
             }, 400);
-          }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+          }).observe(document.documentElement, {
+            childList: true, subtree: true, characterData: true,
+            attributes: true, attributeFilter: ['data-hypnos-action']
+          });
         })();
         """
     }
@@ -347,6 +376,61 @@ enum YouTubePageScript {
     /// Polling transport only: returns and clears what has queued, as JSON
     /// (`[]` when nothing has).
     static let drain = "JSON.stringify((window.__hypnosQueue || []).splice(0))"
+
+    /// Asks YouTube not to recommend the channel of video `id`, through the
+    /// page's own menu on that card: "More actions", then "Don't recommend
+    /// channel" in the bottom sheet that opens. Runs in the page (it only
+    /// clicks what a tap would), and says how it went in the page's
+    /// `data-hypnos-action`, which the reader delivers as the payload's
+    /// `action` ("done:<id>" or "failed:<id>:<why>"). Verified against the
+    /// signed-in mobile site on 2026-11-21: the card turns into "We won't
+    /// recommend videos from this channel to you again · Undo".
+    static func dontRecommend(videoID: String) -> String {
+        let id = videoID.replacingOccurrences(of: "'", with: "")
+        return """
+        (() => {
+          const id = '\(id)';
+          const set = (value) => { document.documentElement.dataset.hypnosAction = value; };
+          const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+          (async () => {
+            const link = Array.from(document.querySelectorAll('a[href*="/watch?"]')).find((a) => {
+              try { return new URL(a.getAttribute('href'), location.origin).searchParams.get('v') === id; } catch (e) { return false; }
+            });
+            const card = link && link.closest('ytm-rich-item-renderer, ytm-video-with-context-renderer, ytm-compact-video-renderer, ytm-media-item');
+            if (!card) return set('failed:' + id + ':no card');
+            const button = card.querySelector('button[aria-label="More actions"], button[aria-label="Action menu"], ytm-menu button, .ytLockupViewModelMenuButton button');
+            if (!button) return set('failed:' + id + ':no menu');
+            button.click();
+            for (let i = 0; i < 30; i++) {
+              await wait(150);
+              const item = Array.from(document.querySelectorAll('button[role="menuitem"], ytm-menu-service-item-renderer, ytm-menu-item'))
+                .find((e) => /don.t recommend (this )?channel/i.test(e.innerText || ''));
+              if (item) {
+                (item.matches('button') ? item : (item.querySelector('button') || item)).click();
+                await wait(400);
+                return set('done:' + id);
+              }
+            }
+            // Not offered on this card (only the Home feed's menus have it): put the sheet away.
+            if (/^#(menu|bottom-sheet)/.test(location.hash)) history.back();
+            set('failed:' + id + ':no item');
+          })();
+        })();
+        """
+    }
+
+    /// Presses the Undo on the "We won't recommend videos from this channel"
+    /// card `dontRecommend` left, if it is still there ("undone:<id>").
+    static func undoDontRecommend(videoID: String) -> String {
+        let id = videoID.replacingOccurrences(of: "'", with: "")
+        return """
+        (() => {
+          const undo = Array.from(document.querySelectorAll('ytm-notification-multi-action-renderer button, button'))
+            .find((b) => (b.innerText || '').trim() === 'Undo');
+          document.documentElement.dataset.hypnosAction = undo ? (undo.click(), 'undone:\(id)') : 'failed:\(id):no undo';
+        })();
+        """
+    }
 
     /// Brings the page's "load more" marker into view, which is what makes
     /// the page fetch its next batch. Scrolling the window does nothing: the

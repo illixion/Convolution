@@ -29,9 +29,13 @@
 
 import DebugTrace
 import Foundation
+import RAVEMediaCore
 
 extension VideoWindowModel {
     var youTubeID: YouTubeVideoID? { YouTubeVideoID(videoIdentity: video.identity) }
+
+    /// A live broadcast: no length, no resume, no SponsorBlock, no history.
+    var isYouTubeLive: Bool { youTubeID.map(YouTubeLiveStreams.contains) ?? false }
 
     /// Called by `start()`; true when it has taken over resolving the
     /// renderer (a stream to resolve again, or a rendition to cut first).
@@ -39,6 +43,12 @@ extension VideoWindowModel {
         guard let id = youTubeID else { return false }
         if YouTubeResolver.needsRefresh(video.streamURL) {
             reopenYouTube(id, reason: "the stream URL expired")
+            return true
+        }
+        // A restored window's live manifest: this launch never saw the video
+        // resolved, so it doesn't know it is live (no length, no history).
+        if YouTubeLiveStreams.isLiveManifest(video.streamURL), !YouTubeLiveStreams.contains(id) {
+            reopenYouTube(id, reason: "a restored live stream")
             return true
         }
         // A copy cut earlier this launch (a popped-out window): its master.
@@ -114,7 +124,7 @@ extension VideoWindowModel {
             do {
                 let resolution = try await YouTubeResolver.resolve(id)
                 guard let self, !Task.isCancelled, self.youTubeID == id else { return }
-                if self.currentTime > 1 {
+                if self.currentTime > 1, !self.isYouTubeLive {
                     self.carryPositionToNextRenderer(reason: "YouTube stream reopened")
                     self.streamSwitchStart = self.currentTime
                 }
@@ -172,7 +182,7 @@ extension VideoWindowModel {
     /// master with it spliced in at the playhead. Only from YouTube's own
     /// master, not one already spliced or the backend's stream.
     private func startYouTubeSurround() {
-        guard YouTubeSurround.isEnabled, !youTubeSurroundRefused, let id = youTubeID,
+        guard YouTubeSurround.isEnabled, !youTubeSurroundRefused, let id = youTubeID, !isYouTubeLive,
               let master = youTubeMaster, master.url.host != "127.0.0.1" else { return }
         youTubeSurroundTask?.cancel()
         youTubeSurroundTask = Task { [weak self] in
@@ -207,7 +217,9 @@ extension VideoWindowModel {
             }
         }
         guard target != video.streamURL, youTubeMaster?.url == master.url else { return }
-        if swapping, currentTime > 1 {
+        // A live stream rejoins at its live edge: its clock starts over with
+        // each master, so there is no playhead to carry.
+        if swapping, currentTime > 1, !isYouTubeLive {
             carryPositionToNextRenderer(reason: "YouTube quality change")
             streamSwitchStart = currentTime
         }
@@ -216,6 +228,14 @@ extension VideoWindowModel {
     }
 
     // MARK: Quality
+
+    /// The frame rate the master states for the rendition a `size` picture
+    /// belongs to; nil when it states none or the master isn't read.
+    func youTubeRenditionFrameRate(forPicture size: CGSize) -> Double? {
+        guard youTubeID != nil, !youTubeRenditions.isEmpty else { return nil }
+        let height = YouTubeRenditions.sizeClass(width: Int(size.width), height: Int(size.height))
+        return youTubeRenditions.first { $0.height == height }?.framesPerSecond.map(VideoPictureFormat.snapped)
+    }
 
     /// The size playing under Auto, as the menu names it ("1080p").
     private var youTubePlayingHeight: Int? {
@@ -280,7 +300,7 @@ extension VideoWindowModel {
     /// the undo button under the window says so.
     func autoSkipYouTubeSegmentIfNeeded() {
         segmentSkipper.noteVideoDuration(duration)
-        guard youTubeID != nil, !isScrubbing,
+        guard youTubeID != nil, !isYouTubeLive, !isScrubbing,
               let hit = segmentSkipper.autoSkip(at: currentTime) else { return }
         skip(hit.segment, name: hit.label)
     }

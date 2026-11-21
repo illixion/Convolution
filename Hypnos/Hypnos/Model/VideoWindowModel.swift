@@ -714,7 +714,7 @@ final class VideoWindowModel {
     /// The ornament "menus" that are popovers: the control strip's More,
     /// Cinema, the title's Details and the bar's choices (view mode,
     /// quality, subtitles, speed, equalizer).
-    static let popoverMenuNames: Set<String> = ["More", "Cinema", "Sound & Cinema", "Details", "Playback Info", "View Mode", "Quality", "Subtitles", "Audio", "Speed", "Equalizer"]
+    static let popoverMenuNames: Set<String> = ["More", "Cinema", "Sound & Cinema", "Details", "Playback Info", "View Mode", "Quality", "Subtitles", "Audio", "Speed", "Equalizer", "YouTube Details"]
 
     /// Only popovers are open: they keep the gaze even with the stereo
     /// picture tappable, so a tap on the picture can close them. A real menu
@@ -788,6 +788,19 @@ final class VideoWindowModel {
     /// fails on a stream older than a moment resolves the video again
     /// (`recoverYouTubeStream`) instead of falling back to WebKit.
     @ObservationIgnored var youTubeStreamReadAt: Date?
+    /// What comes after this video: YouTube's autoplay candidate and its
+    /// related list, minus hidden channels (`VideoWindowModel+YouTubeNext`).
+    var youTubeNext: YouTubeWatchNext?
+    /// The seconds left on the "Up Next" card shown when the video ends;
+    /// nil while there is no card.
+    var youTubeAutoplayCountdown: Int?
+    @ObservationIgnored var youTubeNextTask: Task<Void, Never>?
+    @ObservationIgnored var youTubeAutoplayTask: Task<Void, Never>?
+    @ObservationIgnored var youTubePlayTask: Task<Void, Never>?
+    /// The video `youTubeNext` was asked for.
+    @ObservationIgnored var youTubeNextFor: YouTubeVideoID?
+    /// A related video is being resolved to play.
+    var youTubeIsOpeningNext = false
     #endif
 
     // MARK: - Initialization (side-effect-free)
@@ -985,6 +998,9 @@ final class VideoWindowModel {
             // start is called off, and the end can be seen again later.
             endHandled = false
             nextEpisodeTask?.cancel()
+            #if HYPNOS_YOUTUBE
+            cancelYouTubeAutoplay()
+            #endif
         }
     }
 
@@ -1018,6 +1034,9 @@ final class VideoWindowModel {
             endHandled = false
             endedVideo = nil
             nextEpisodeTask?.cancel()
+            #if HYPNOS_YOUTUBE
+            cancelYouTubeAutoplay()
+            #endif
         }
         guard !endHandled, paused, !isScrubbing,
               currentTime >= duration - Self.endTolerance else { return }
@@ -1026,6 +1045,9 @@ final class VideoWindowModel {
         revealChrome()
         AppLogger.videoWindow.info("[\(self.videoDisplayName, privacy: .private(mask: .hash))] Library title ended")
         nextEpisodeTask = Task { [weak self] in await self?.playNextEpisode() }
+        #if HYPNOS_YOUTUBE
+        youTubeVideoEnded()
+        #endif
     }
 
     /// Autoplays the next episode in this window, the way the tvOS player
@@ -1131,16 +1153,22 @@ final class VideoWindowModel {
     /// Smooth Motion doubles it.
     var pictureDetails: String? {
         guard let size = pictureSize else { return nil }
+        var rate = pictureFrameRate
+        #if HYPNOS_YOUTUBE
+        // A stream's rate is measured over a couple of seconds (and not at
+        // all while the window is occluded); YouTube's master states it.
+        if rate == nil { rate = youTubeRenditionFrameRate(forPicture: size) }
+        #endif
         let format = VideoPictureFormat(width: Int(size.width.rounded()), height: Int(size.height.rounded()),
-                                        framesPerSecond: pictureFrameRate)
+                                        framesPerSecond: rate)
         let upscaled = upscaledPictureSize.map { " → \(Int($0.width.rounded()))×\(Int($0.height.rounded()))" } ?? ""
         let sizeText = "\(format.width)×\(format.height)\(upscaled)"
         // Smooth Motion shows twice the frames: "24 → 48 fps".
-        guard smoothMotionDoubling, let rate = pictureFrameRate,
+        guard smoothMotionDoubling, let rate,
               let from = VideoPictureFormat.rateLabel(rate), let to = VideoPictureFormat.rateLabel(rate * 2)
         else {
             guard !upscaled.isEmpty else { return format.summary }
-            return pictureFrameRate.flatMap(VideoPictureFormat.rateLabel).map { "\(sizeText) · \($0) fps" } ?? sizeText
+            return rate.flatMap(VideoPictureFormat.rateLabel).map { "\(sizeText) · \($0) fps" } ?? sizeText
         }
         return "\(sizeText) · \(from) → \(to) fps"
     }
@@ -1294,6 +1322,9 @@ final class VideoWindowModel {
         youTubeRenditionTask?.cancel()
         youTubeSwapTask?.cancel()
         youTubeSurroundTask?.cancel()
+        youTubeNextTask?.cancel()
+        youTubeAutoplayTask?.cancel()
+        youTubePlayTask?.cancel()
         #endif
         loopController.reset()
         subtitles.reset()
@@ -1367,6 +1398,11 @@ final class VideoWindowModel {
         subtitles.load(SubtitleSource.forVideo(newVideo))
         loadSharedFields()
         endHandled = false
+        #if HYPNOS_YOUTUBE
+        cancelYouTubeAutoplay()
+        youTubeNext = nil
+        youTubeNextFor = nil
+        #endif
         pictureSize = nil
         pictureFrameRate = nil
         smartConditions = nil
@@ -2441,14 +2477,21 @@ final class VideoWindowModel {
                             waiting: Bool = false) {
         noteBuffering(waiting)
         guard !isScrubbing, !streamRenewalPending else { return }
-        if duration > 0 { self.duration = duration }
+        // A live broadcast has no length: the controls read an infinite one
+        // as "Live" (a finite 0 is only a player still loading).
+        #if HYPNOS_YOUTUBE
+        let live = isYouTubeLive
+        #else
+        let live = false
+        #endif
+        if live { if self.duration != .infinity { self.duration = .infinity } } else if duration > 0 { self.duration = duration }
         // Until the new player is at the carried position, the playhead (and
         // the progress reports read from it) stays where the user was.
         if resumeCarriedPosition(reportedTime: currentTime, duration: duration) { return }
         // A player whose item is gone (a scene torn down) reads NaN; the
         // playhead keeps the last real time rather than taking it.
         if currentTime.isFinite { self.currentTime = currentTime }
-        if duration > 0 { self.duration = duration }
+        if live { if self.duration != .infinity { self.duration = .infinity } } else if duration > 0 { self.duration = duration }
         #if HYPNOS_YOUTUBE
         autoSkipYouTubeSegmentIfNeeded()
         #endif
