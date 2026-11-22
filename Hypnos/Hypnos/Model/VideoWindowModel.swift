@@ -942,8 +942,17 @@ final class VideoWindowModel {
               let itemId = libraryItemId else { return }
         let identity = video.identity
         depthTrackTask = Task { [weak self] in
-            let track = await SmoothMotionTracks.depthTrack(id: itemId, startSeconds: self?.pseudo3DEngageResumeTime ?? 0)
-            guard !Task.isCancelled, let self, self.video.identity == identity, let track else { return }
+            let found = await SmoothMotionTracks.depthTrack(id: itemId, startSeconds: self?.pseudo3DEngageResumeTime ?? 0)
+            guard !Task.isCancelled, let self, self.video.identity == identity, var track = found else { return }
+            // Playback outran the worker: the device's model makes the depth from
+            // here on (switching back and forth would make the depth jump), and
+            // the viewer is told why the server's depth stopped.
+            track.onFallingBehind = { [weak self] in
+                Task { @MainActor in
+                    guard let self, self.video.identity == identity else { return }
+                    self.showQualityNotice("Compute Assistance can't keep up with AI 3D here, so this device is making the depth.")
+                }
+            }
             self.depthTrack = track
             self.depthTrackID += 1
         }
