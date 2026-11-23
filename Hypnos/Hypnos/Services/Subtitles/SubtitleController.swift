@@ -743,10 +743,10 @@ final class SubtitleController {
 
     /// How a streamed run ended.
     private enum RunEnd {
-        /// It reached the end of the file (or the server sent the whole track).
+        /// The window was read (`wholeTrack` false), or the server sent the whole track.
         case finished(wholeTrack: Bool)
         /// The playhead left what the run covers; start again there.
-        case moved(to: Double)
+        case moved
         /// The source can't stream this track (no plugin route): fetch it whole.
         case unsupported
     }
@@ -758,41 +758,86 @@ final class SubtitleController {
         time < 90 ? 0 : time - 30
     }
 
+    /// How much of the film one request asks the server for (`durationSeconds`).
+    /// An embedded stream sits among the picture's bytes, so extracting it
+    /// reads all the video in between: a run to the end of a UHD remux held
+    /// the server's disk for ten minutes and stalled the film's own picture
+    /// (device, 2026-11-23). A run covers this much from where it starts;
+    /// the next is asked for as the playhead nears the end of what's here.
+    nonisolated static let streamWindow: Double = 150
+    /// A new window is requested when the playhead is this close to the end of the covered stretch.
+    private static let streamLookahead: Double = 45
+    /// A window starts this far before the end of the last one, for a cue already showing.
+    private static let streamOverlap: Double = 30
+
+    /// `range` added to `ranges`, overlapping ones joined.
+    private static func covering(_ ranges: [ClosedRange<Double>], adding range: ClosedRange<Double>) -> [ClosedRange<Double>] {
+        var all = (ranges + [range]).sorted { $0.lowerBound < $1.lowerBound }
+        var joined: [ClosedRange<Double>] = []
+        while !all.isEmpty {
+            var current = all.removeFirst()
+            while let next = all.first, next.lowerBound <= current.upperBound {
+                current = current.lowerBound...max(current.upperBound, next.upperBound)
+                all.removeFirst()
+            }
+            joined.append(current)
+        }
+        return joined
+    }
+
     private func stream(_ track: LibrarySubtitleTrack,
                         progressive: @escaping @Sendable (LibrarySubtitleTrack, Double) -> AsyncThrowingStream<SubtitleStreamChunk, Error>?,
                         fallback source: SubtitleSource) async {
         let began = Date.now
         var have: [RAVESubtitleCue] = []
-        var start = Self.runStart(at: playhead())
-        var tailStart = start
+        var covered: [ClosedRange<Double>] = []
+        var failures = 0
         do {
-            // From the playhead to the end of the file, restarting on a seek.
-            runs: while true {
+            // A window at a time, ahead of the playhead for as long as the
+            // track is chosen, and again after a seek outside what is here.
+            while !Task.isCancelled, selected == track {
+                let time = playhead()
+                var start = Self.runStart(at: time)
+                if let range = covered.first(where: { $0.contains(time) }) {
+                    guard range.upperBound - time <= Self.streamLookahead else {
+                        try await Task.sleep(for: .seconds(1))
+                        continue
+                    }
+                    start = max(0, range.upperBound - Self.streamOverlap)
+                }
                 guard let run = progressive(track, start) else {
                     return fetchWhole(track, from: source)
                 }
-                switch try await consume(run, of: track, from: start, merging: &have, began: began) {
-                case .unsupported:
-                    AppLogger.subtitles.info("Subtitle track \(track.id, privacy: .public): no streaming route, fetching it whole")
-                    return fetchWhole(track, from: source)
-                case .moved(let time):
-                    start = Self.runStart(at: time)
-                    AppLogger.subtitles.info("Subtitle track \(track.id, privacy: .public): seek outside what has arrived, streaming from \(start, format: .fixed(precision: 0), privacy: .public) s")
-                case .finished(let wholeTrack):
-                    tailStart = wholeTrack ? 0 : start
-                    break runs
+                do {
+                    switch try await consume(run, of: track, from: start, merging: &have, began: began) {
+                    case .unsupported:
+                        AppLogger.subtitles.info("Subtitle track \(track.id, privacy: .public): no streaming route, fetching it whole")
+                        return fetchWhole(track, from: source)
+                    case .moved:
+                        AppLogger.subtitles.info("Subtitle track \(track.id, privacy: .public): seek outside the window, streaming from \(Self.runStart(at: playhead()), format: .fixed(precision: 0), privacy: .public) s")
+                    case .finished(let wholeTrack):
+                        failures = 0
+                        guard !Task.isCancelled, selected == track else { return }
+                        if wholeTrack {
+                            // The server kept the whole track from an earlier run.
+                            let complete = RAVESubtitleTrack(cues: have)
+                            parsed[track.id] = complete
+                            cues = complete
+                            isFetching = false
+                            AppLogger.subtitles.info("Subtitle track \(track.id, privacy: .public): \(have.count, privacy: .public) cues, whole track in \(Date.now.timeIntervalSince(began), format: .fixed(precision: 1), privacy: .public) s")
+                            return
+                        }
+                        covered = Self.covering(covered, adding: start...(start + Self.streamWindow))
+                        cues = RAVESubtitleTrack(cues: have)
+                        isFetching = false
+                    }
+                } catch where !(error is CancellationError) && failures < 3 && !have.isEmpty {
+                    // One window failing (a busy server) shouldn't end the track's cues.
+                    failures += 1
+                    AppLogger.subtitles.error("Subtitle track \(track.id, privacy: .public): window at \(start, format: .fixed(precision: 0), privacy: .public) s failed (\(error.logCode, privacy: .public)), retrying")
+                    try await Task.sleep(for: .seconds(5))
                 }
             }
-            // The stretch before the run that reached the end.
-            if tailStart > 0, let head = progressive(track, 0) {
-                _ = try await consume(head, of: track, from: 0, until: tailStart, merging: &have, began: began)
-            }
-            guard !Task.isCancelled, selected == track else { return }
-            let complete = RAVESubtitleTrack(cues: have)
-            parsed[track.id] = complete
-            cues = complete
-            isFetching = false
-            AppLogger.subtitles.info("Subtitle track \(track.id, privacy: .public): \(have.count, privacy: .public) cues, whole track in \(Date.now.timeIntervalSince(began), format: .fixed(precision: 1), privacy: .public) s")
         } catch {
             guard !Task.isCancelled, selected == track else { return }
             if have.isEmpty {
@@ -803,11 +848,12 @@ final class SubtitleController {
         }
     }
 
-    /// Reads one run into `have`, showing the cues as they come. With
-    /// `until`, stops once the run reaches it (the head before a tail);
-    /// otherwise stops early when the playhead leaves what the run covers.
+    /// Reads one run (a window from `start`) into `have`, showing the cues
+    /// as they come. Stops early when the playhead leaves the window, and
+    /// once the cues pass its end (a server from before windows sends on to
+    /// the end of the file, which costs it every byte of the film).
     private func consume(_ run: AsyncThrowingStream<SubtitleStreamChunk, Error>, of track: LibrarySubtitleTrack,
-                         from start: Double, until: Double? = nil,
+                         from start: Double,
                          merging have: inout [RAVESubtitleCue], began: Date) async throws -> RunEnd {
         do {
             for try await chunk in run {
@@ -821,8 +867,7 @@ final class SubtitleController {
                     return parsed?.cues ?? []
                 }.value
                 let reached = received.last?.start ?? start
-                let kept = until.map { limit in received.filter { $0.start < limit } } ?? received
-                have = Self.merged(have, kept)
+                have = Self.merged(have, received)
                 if !have.isEmpty {
                     if isFetching {
                         AppLogger.subtitles.info("Subtitle track \(track.id, privacy: .public): first cues after \(Date.now.timeIntervalSince(began), format: .fixed(precision: 1), privacy: .public) s")
@@ -832,13 +877,10 @@ final class SubtitleController {
                 }
                 if chunk.isFinished { return .finished(wholeTrack: chunk.isWholeTrack) }
                 if chunk.isWholeTrack { continue }
-                if let until {
-                    if reached >= until { return .finished(wholeTrack: false) }
-                    continue
-                }
-                // A seek ahead of what has arrived, or behind where the run began.
+                if reached >= start + Self.streamWindow { return .finished(wholeTrack: false) }
+                // A seek past the window, or behind where it began.
                 let time = playhead()
-                if time > reached + 120 || time < start - 5 { return .moved(to: time) }
+                if time > start + Self.streamWindow + 10 || time < start - 5 { return .moved }
             }
             return .finished(wholeTrack: false)
         } catch JellyfinLibraryError.http(_, 404) {

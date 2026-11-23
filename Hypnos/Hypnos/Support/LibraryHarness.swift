@@ -314,8 +314,14 @@ enum LibraryHarness {
                 return
             }
             let data = try await library.subtitleData(itemId: movie.id, track: track)
-            let whole = try (pgs ? PGSSupFile.track(from: data, trackID: track.id) : RAVESubtitleTrack(data: data)).cues.count
+            let wholeTrack = try (pgs ? PGSSupFile.track(from: data, trackID: track.id) : RAVESubtitleTrack(data: data))
+            // A run covers a window from where it starts (a little before
+            // the playhead, or the top near the beginning), not the whole
+            // track: what must be there is the window's cues.
             for (label, playhead) in [("resumed", 300.0), ("fromStart", 0.0), ("resumedAgain", 300.0)] {
+                let windowStart = playhead < 90 ? 0 : playhead - 30
+                let window = windowStart..<(windowStart + SubtitleController.streamWindow)
+                let whole = wholeTrack.cues.filter { window.contains($0.start) }.count
                 let controller = SubtitleController()
                 controller.playhead = { playhead }
                 let itemId = movie.id
@@ -333,10 +339,10 @@ enum LibraryHarness {
                        cues.cues.contains(where: { $0.start >= playhead && $0.start < playhead + 10 }) {
                         firstAtPlayhead = Date.now.timeIntervalSince(began)
                     }
-                    if !controller.isFetching, controller.cues?.cues.count == whole { break }
+                    if !controller.isFetching, controller.cues?.cues.filter({ window.contains($0.start) }).count == whole { break }
                     try await Task.sleep(for: .milliseconds(20))
                 }
-                let count = controller.cues?.cues.count ?? 0
+                let count = controller.cues?.cues.filter { window.contains($0.start) }.count ?? 0
                 log("streamedSubtitles(\(movie.title), \(kind))[\(label) @\(Int(playhead))s]: cue at playhead after \(firstAtPlayhead.map { String(format: "%.2f s", $0) } ?? "never"), \(count)/\(whole) cues after \(String(format: "%.2f", Date.now.timeIntervalSince(began))) s \(count == whole && firstAtPlayhead != nil ? "OK" : "FAIL") error=\(controller.error ?? "nil")")
             }
         } catch {

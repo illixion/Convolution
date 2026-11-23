@@ -233,7 +233,7 @@ other value is a 400, and a tier the index doesn't offer for the item a 404.
 | `GET /Spatial/{itemId}` | Whether the item is spatial video, and its side-by-side stream: `{spatial, reason, width, height, eyeWidth, eyeHeight, video3DFormat, hdr, durationSeconds, segmentSeconds, segments, bitsPerSecond, playlist}` (see [Spatial video](#spatial-video)) |
 | `GET /Spatial/{itemId}/main.m3u8` | HLS media playlist of the side-by-side stream |
 | `GET /Spatial/{itemId}/init.mp4`, `/Segments/{n}.m4s` | Its init segment and segment `n`, converted on request |
-| `GET /FilmSubtitles/{itemId}/{streamIndex}.vtt?startSeconds=T` | An embedded text subtitle stream as WebVTT from `T` (default 0) on, written as the file is read (see [Subtitles](#subtitles)). `X-Subtitles-Complete: 1` when it is the whole track, kept from an earlier run. 404 for external files and image subtitles |
+| `GET /FilmSubtitles/{itemId}/{streamIndex}.vtt?startSeconds=T&durationSeconds=D` | An embedded text subtitle stream as WebVTT from `T` (default 0) on, to `T + D` when `durationSeconds` is given (else to the end), written as the file is read (see [Subtitles](#subtitles)). `X-Subtitles-Complete: 1` when it is the whole track, kept from an earlier run. 404 for external files and image subtitles |
 
 A segment request waits until that segment has been decoded, up to 45 s. It
 starts a decode at that segment unless one is already running just before
@@ -630,10 +630,24 @@ reaches the end is kept under the cache folder as
 `v2/{item}/subtitles/{index}-{file mtime ticks}.vtt` and served whole to any
 later request; a replaced file gets a new name, and older versions are
 deleted when the new one is kept. The client starts a run 30 s before its
-playhead (from 0 in the first 90 s), shows cues as they arrive, starts
-again on a seek outside what has arrived, and once a run reaches the end
-fetches the stretch before it from 0 (`SubtitleController` in the app).
-Jellyfin's web player and other clients keep Jellyfin's own route.
+playhead (from 0 in the first 90 s), shows cues as they arrive, and asks for
+the next window as the playhead nears the end of what it has
+(`SubtitleController` in the app). Jellyfin's web player and other clients
+keep Jellyfin's own route.
+
+**A run is a window, not the rest of the file** (`durationSeconds=D`, the app
+sends 150; 2026-11-23). A subtitle stream is interleaved with the picture, so
+ffmpeg reading it from `T` to the end reads every byte of the video in
+between. On a 25.7 GB UHD remux that held the pool's disk at 85 MB/s for over
+ten minutes and starved the film's own picture segments, which stalled the
+movie. With `durationSeconds` ffmpeg stops at `T + D` (`-to`, an output
+option on the file's own timeline: an input `-t` is ignored with `-copyts`) and
+reads at twice the film's speed after a 45 s burst (`-readrate 2
+-readrate_initial_burst 45`), so the cues around the playhead still go out
+at once but the disk is not saturated. Such a run is never kept, so a request
+with the parameter is served whole only when an earlier unbounded run left the
+track on disk; a client without the parameter gets the old unbounded run
+(and the cache).
 
 An embedded **PGS** stream (a UHD remux's usual subtitles) comes the same way
 from `FilmSubtitles/{id}/{index}.sup`: ffmpeg copies the stream as a `.sup`

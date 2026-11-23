@@ -66,7 +66,15 @@ public sealed class SubtitleStreamService
         Sup
     }
 
-    private static PluginConfiguration Config => Plugin.Instance?.Configuration ?? new PluginConfiguration();
+    /// <summary>The shortest and longest stretch one request may ask for.</summary>
+    public const double MinWindowSeconds = 10;
+    public const double MaxWindowSeconds = 600;
+
+    /// <summary>How fast a bounded run reads, in film seconds per second, and how much it reads at once first.</summary>
+    public const double PacedReadRate = 2;
+    public const double PacedBurstSeconds = 45;
+
+    private static PluginConfiguration Config =>Plugin.Instance?.Configuration ?? new PluginConfiguration();
 
     private static bool IsPgs(MediaStream stream) =>
         stream.Codec is { } codec
@@ -123,7 +131,7 @@ public sealed class SubtitleStreamService
     /// when ffmpeg fails without writing anything. Returns ffmpeg's error
     /// then, else null.
     /// </summary>
-    public async Task<string?> StreamAsync(Source source, double startSeconds, Stream output, Func<Task> begin, CancellationToken ct)
+    public async Task<string?> StreamAsync(Source source, double startSeconds, double? windowSeconds, Stream output, Func<Task> begin, CancellationToken ct)
     {
         var args = new List<string> { "-hide_banner", "-loglevel", "error", "-nostdin" };
         if (startSeconds > 0)
@@ -131,14 +139,41 @@ public sealed class SubtitleStreamService
             args.AddRange(["-ss", startSeconds.ToString("0.###", CultureInfo.InvariantCulture)]);
         }
 
+        // A bounded run: ffmpeg stops at the end of the window, and reads
+        // the file at a pace instead of as fast as the disk allows. A
+        // subtitle stream is interleaved with the picture, so extracting it
+        // means reading every byte of the video in between: an unbounded run
+        // over a UHD remux held its disk at 85 MB/s for ten minutes and
+        // starved the film's own picture segments (the film stalled, device
+        // 2026-11-23). The burst puts the cues around the playhead out at
+        // once; after it the read runs at twice the film's speed, which stays
+        // ahead of the playhead and costs about twice the picture's own
+        // bitrate.
+        var window = windowSeconds is { } w ? Math.Clamp(w, MinWindowSeconds, MaxWindowSeconds) : (double?)null;
+        if (window is not null)
+        {
+            args.AddRange(["-readrate", PacedReadRate.ToString("0.###", CultureInfo.InvariantCulture),
+                           "-readrate_initial_burst", PacedBurstSeconds.ToString("0.###", CultureInfo.InvariantCulture)]);
+        }
+
         args.AddRange(["-copyts", "-start_at_zero", "-i", source.MediaPath, "-map", $"0:s:{source.SubtitleOrdinal}"]);
         // PGS is copied: its segments are the bitmaps, which only a player decodes.
         args.AddRange(source.Format == SubtitleFormat.Sup
-            ? ["-c:s", "copy", "-flush_packets", "1", "-f", "sup", "pipe:1"]
-            : ["-c:s", "webvtt", "-flush_packets", "1", "-f", "webvtt", "pipe:1"]);
+            ? ["-c:s", "copy"]
+            : ["-c:s", "webvtt"]);
+        if (window is not null)
+        {
+            // An output limit, on the file's own timeline (with -copyts an
+            // input -t is not honoured).
+            args.AddRange(["-to", (startSeconds + window.Value).ToString("0.###", CultureInfo.InvariantCulture)]);
+        }
 
-        // Only a run over the whole file is worth keeping.
-        var keep = startSeconds <= 0;
+        args.AddRange(source.Format == SubtitleFormat.Sup
+            ? ["-flush_packets", "1", "-f", "sup", "pipe:1"]
+            : ["-flush_packets", "1", "-f", "webvtt", "pipe:1"]);
+
+        // Only an unbounded run over the whole file is worth keeping.
+        var keep = startSeconds <= 0 && window is null;
         var temp = keep ? $"{source.CachePath}.{Guid.NewGuid():N}.part" : null;
         if (temp is not null)
         {

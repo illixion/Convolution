@@ -1189,6 +1189,11 @@ actor JellyfinLibrary: MediaServerLibrary {
         if startSeconds > 0 {
             url.append(queryItems: [URLQueryItem(name: "startSeconds", value: String(format: "%.3f", startSeconds))])
         }
+        // Only a window of the film: the stream sits among the picture's
+        // bytes, and a run to the end reads all of them (see
+        // `SubtitleController.streamWindow`). A plugin from before the
+        // parameter ignores it and the controller stops reading at the window.
+        url.append(queryItems: [URLQueryItem(name: "durationSeconds", value: String(format: "%.0f", SubtitleController.streamWindow))])
         var request = URLRequest(url: url)
         request.setValue(JellyfinClientIdentity.authorizationHeader(token: authHeaderToken), forHTTPHeaderField: "Authorization")
         request.timeoutInterval = 600
