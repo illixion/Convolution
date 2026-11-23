@@ -768,10 +768,22 @@ actor JellyfinLibrary: MediaServerLibrary {
         // too: only the film player's decoder (Vergence) shows its second
         // eye. Asked alongside the plugin, so an ordinary file waits for
         // neither in turn.
+        if Self.objectFilmsInVideoWindow {
+            // The video window plays it, with the plugin's objects beside the
+            // picture when it has any (`VideoWindowModel+ObjectAudio`); noted
+            // here so the window holds the picture from its first frame.
+            async let stereo = stereoPicture(itemId: item.id)
+            async let objects = hasAtmosObjects(itemId: item.id)
+            let (mvc, hasObjects) = await (stereo, objects)
+            if mvc != nil { return .atmosFilmPlayer }
+            Self.noteObjectAudio(itemID: item.id, hasObjects)
+            return .genericPlayer(try await streamPlan(itemId: item.id, quality: quality,
+                                                       resumeSeconds: item.userData.resumeSeconds))
+        }
         async let stereo = stereoPicture(itemId: item.id)
         async let served = filmPlayerServes(itemId: item.id)
         let (mvc, serves) = await (stereo, served)
-        if mvc != nil || (serves && !Self.objectFilmsInVideoWindow) {
+        if mvc != nil || serves {
             return .atmosFilmPlayer
         }
         return .genericPlayer(try await streamPlan(itemId: item.id, quality: quality,
@@ -785,16 +797,31 @@ actor JellyfinLibrary: MediaServerLibrary {
     }
 
     /// Whether an object-audio file opens in the video window rather than the
-    /// film player. Off: the video window plays the file's own soundtrack
-    /// (Jellyfin's remux), so a film loses its objects there, and a DTS:X
-    /// 7.1 file fell to its stereo AC-3. The owner's rule (2026-11-23):
-    /// always the full object audio, never a channel step-down. So object
-    /// films stay in the film player, judder and all (Baby Driver judders
-    /// there and plays smoothly in the video window, headset, 2026-11-23),
-    /// until the film engine plays beside the window
-    /// (`docs/plans/film-in-video-window.md`, phases 2-3); then this turns on.
-    /// The debug `filmRoute` command switches it for the run (not saved).
+    /// film player. The window plays the plugin's objects beside its picture
+    /// (`VideoWindowModel+ObjectAudio`: the film engine follows the window's
+    /// player), so a film keeps its full object audio (the owner's rule,
+    /// 2026-11-23: never a channel step-down) and gets the window's smooth
+    /// picture (Baby Driver judders in the film player and plays smoothly in
+    /// the window, headset, 2026-11-23). Discs, MVC 3D and offline film
+    /// packages keep the film player: nothing else decodes them. tvOS keeps it
+    /// too (its video player is AVKit's, with no sound stage beside it). The
+    /// debug `filmRoute` command switches this for the run (not saved).
+    #if os(tvOS)
     private static let videoWindowOverride = OSAllocatedUnfairLock(initialState: false)
+    #else
+    private static let videoWindowOverride = OSAllocatedUnfairLock(initialState: true)
+    #endif
+    private static let objectAudioItems = OSAllocatedUnfairLock(initialState: [String: Bool]())
+
+    /// Whether `itemID` has object audio, as routing last found; nil when it
+    /// hasn't been asked this run (a restored window asks the plugin itself).
+    nonisolated static func knownObjectAudio(itemID: String) -> Bool? {
+        objectAudioItems.withLock { $0[itemID] }
+    }
+
+    nonisolated static func noteObjectAudio(itemID: String, _ hasObjects: Bool) {
+        objectAudioItems.withLock { $0[itemID] = hasObjects }
+    }
     nonisolated static var objectFilmsInVideoWindow: Bool {
         get { videoWindowOverride.withLock { $0 } }
         set { videoWindowOverride.withLock { $0 = newValue } }

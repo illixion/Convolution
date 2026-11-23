@@ -430,6 +430,9 @@ struct VideoWindowView: View {
                 Spacer()
                     .frame(height: ornamentBottomPadding)
             }
+            // A film's object audio, beside the picture (outside the flip and
+            // zoom, which would mirror the stage).
+            .background { WindowObjectAudioStage(windowModel: windowModel) }
             #if os(visionOS)
             // Debug: this window's stream through Apple's renderers
             // (the `videoCompare` debug command).

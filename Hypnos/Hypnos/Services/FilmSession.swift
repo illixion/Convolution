@@ -502,6 +502,17 @@ final class FilmSession {
         await player.load(picture: picture, audio: await ownSound())
     }
 
+    /// The plugin's object audio for `itemID`, as the film player fetches it
+    /// (quality and edition applied), for a video window's film; nil without
+    /// a signed-in server.
+    func objectAudioClient(itemID: String) -> FilmServerClient? {
+        guard let serverURL, let token = effectiveToken else { return nil }
+        var client = FilmServerClient(baseURL: serverURL, token: token, itemID: itemID)
+        ObjectAudioQuality.preferred.apply(to: &client)
+        client.applyEdition()
+        return client
+    }
+
     func load(itemId: String, name: String, productionYear: Int?, picture: FilmDecodedPicture? = nil) async -> Bool {
         await load(FilmLibraryItem(id: itemId, name: name, productionYear: productionYear), picture: picture)
     }

@@ -57,9 +57,9 @@ enum FilmDebugEndpoints {
                 return cinemaReply()
             },
             .command("filmRoute", "Where the next object-audio Library film opens: videoWindow plays it in the "
-                     + "usual video window (Jellyfin's remux, its own sound, no object audio), "
-                     + "filmPlayer in the film player (the default). Discs and MVC 3D always use the film player. For comparing "
-                     + "the two players on one film; not saved, a relaunch goes back to filmPlayer.",
+                     + "video window (its picture, with the plugin's objects following its player; the default), "
+                     + "filmPlayer in the film player. Discs and MVC 3D always use the film player. For comparing "
+                     + "the two players on one film; not saved, a relaunch goes back to videoWindow.",
                      parameters: [.string("player", "videoWindow or filmPlayer", required: true,
                                           choices: ["videoWindow", "filmPlayer"])]) { args in
                 JellyfinLibrary.objectFilmsInVideoWindow = args.string("player") == "videoWindow"
@@ -82,6 +82,23 @@ enum FilmDebugEndpoints {
                         "automatic": model.smoothMotionIsAutomatic ? "yes" : "no",
                         "doubling": model.smoothMotionDoubling ? "yes" : "no",
                         "frameRate": model.pictureFrameRate.map { String(format: "%.3f", $0) } ?? "unknown"]
+            },
+            .command("videoTransport", "Plays, pauses or seeks the first video window with a native player, through "
+                     + "its own controls' path (so a film's object audio follows as it would a person's tap). "
+                     + "Returns the window's position and whether object audio plays beside it.",
+                     parameters: [.string("action", "play, pause or seek", required: true, choices: ["play", "pause", "seek"]),
+                                  .number("seconds", "where to seek to")]) { args in
+                guard let model = VideoWindowModel.withNativePlayers.allObjects.first(where: { $0.audioPlayer != nil }) else {
+                    return ["window": "none"]
+                }
+                switch args.string("action") {
+                case "play": if model.isPaused { model.togglePlayPause() }
+                case "pause": if !model.isPaused { model.togglePlayPause() }
+                default: model.endScrub(at: args.double("seconds") ?? model.currentTime)
+                }
+                try? await Task.sleep(for: .seconds(1))
+                return ["seconds": String(format: "%.2f", model.currentTime), "paused": model.isPaused ? "yes" : "no",
+                        "objectAudio": model.objectAudioActive ? "yes" : "no"]
             },
             .command("filmDiscAudio", "For a Blu-ray disc: switch from the plugin's object audio to the disc's own AC-3 "
                      + "5.1, decoded on the device, keeping the position. Returns the film state after the switch.") { _ in

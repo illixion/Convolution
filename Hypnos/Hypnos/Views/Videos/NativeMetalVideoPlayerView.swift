@@ -325,8 +325,11 @@ struct NativeMetalVideoPlayerView {
             }
             #endif
             coordinator.onPlayerChanged = { [weak playbackModel, weak coordinator] player in
-                playbackModel?.subtitles.bindAnalysisPlayer(player, buffering: { [weak coordinator] held in
-                    coordinator?.setAnalysisBuffering(held)
+                // Every hold on this player (captions, object audio) goes
+                // through the window, which combines them.
+                playbackModel?.bindPlaybackHold { [weak coordinator] held in coordinator?.setAnalysisBuffering(held) }
+                playbackModel?.subtitles.bindAnalysisPlayer(player, buffering: { [weak playbackModel] held in
+                    playbackModel?.setPlaybackHold(.captions, held)
                 })
                 playbackModel?.noteNativePlayer(player)
             }

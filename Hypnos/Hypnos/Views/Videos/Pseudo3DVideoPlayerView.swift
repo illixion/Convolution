@@ -378,8 +378,9 @@ extension Pseudo3DStereoEngine {
                     return
                 }
                 last.player = player
-                playbackModel?.subtitles.bindAnalysisPlayer(player, buffering: { [weak self] held in
-                    self?.setAnalysisBuffering(held)
+                playbackModel?.bindPlaybackHold { [weak self] held in self?.setAnalysisBuffering(held) }
+                playbackModel?.subtitles.bindAnalysisPlayer(player, buffering: { [weak playbackModel] held in
+                    playbackModel?.setPlaybackHold(.captions, held)
                 })
                 playbackModel?.noteStereoAudioPlayer(player)
             }

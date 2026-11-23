@@ -16,6 +16,7 @@ import AVFoundation
 import DebugTrace
 import Foundation
 import MatroskaRemux
+import RAVEFilm
 import RAVEMedia
 
 /// Why a Library stream plays below its original.
@@ -82,6 +83,12 @@ extension VideoWindowModel {
             if let transcode = serverTranscode, let why = transcode.reasonsText {
                 reasons.append("the server says: \(why)")
             }
+        }
+
+        if objectAudioActive {
+            let film = objectAudioPlayer
+            let quality = film.audioQuality.isEmpty ? "" : " (\(film.audioQuality))"
+            reasons.append("its sound is the server's object audio, \(film.elements.count) sources\(quality), not the file's own")
         }
 
         let displaysHDR = AVPlayer.eligibleForHDRPlayback

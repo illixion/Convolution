@@ -350,6 +350,7 @@ enum VideoPlayerDebugEndpoints {
         let source = switch track.id {
         case .player: "player"
         case .server: "server"
+        case .objects: "objects"
         }
         let label = track.title.components(separatedBy: " · ")[0]
         let labeledBy = label.hasPrefix("Track ") ? "number" : label.contains(", ") ? "two parts" : "one part"

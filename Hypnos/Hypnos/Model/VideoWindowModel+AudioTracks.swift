@@ -27,6 +27,7 @@ import AVFoundation
 import DebugTrace
 import Foundation
 import MatroskaRemux
+import RAVEFilm
 
 /// One entry of the Audio menu.
 struct VideoAudioTrack: Identifiable, Hashable {
@@ -35,6 +36,9 @@ struct VideoAudioTrack: Identifiable, Hashable {
         case player(Int)
         /// The Library file's audio stream with this index.
         case server(Int)
+        /// The plugin's object-audio track with this stream index, playing
+        /// through the film engine beside the picture (`+ObjectAudio`).
+        case objects(Int)
     }
 
     let id: ID
@@ -45,6 +49,14 @@ extension VideoWindowModel {
     /// Lists the tracks again: the player or the stream changed.
     func refreshAudioTracks() {
         audioTracksTask?.cancel()
+        if objectAudioActive {
+            // What is heard is the objects; the player's own sound is silent.
+            let film = objectAudioPlayer
+            let tracks = film.audioTracks.map { VideoAudioTrack(id: .objects($0.index), title: $0.title) }
+            stableAudioPairs = [:]
+            setAudioTracks(tracks.count > 1 ? tracks : [], selected: film.audioStream.map { .objects($0) })
+            return
+        }
         let player = audioPlayer
         let itemId = libraryItemId
         // What plays, not what the window was opened with: the server's
@@ -206,6 +218,10 @@ extension VideoWindowModel {
             libraryAudioStreamIndex = (itemId, index)
             AppLogger.videoWindow.info("Library audio stream \(index, privacy: .public) chosen")
             switchStream(to: streamLevel, reason: "audio track")
+        case .objects(let index):
+            selectedAudioTrack = track.id
+            AppLogger.videoWindow.info("Object audio track \(index, privacy: .public) chosen")
+            Task { await objectAudioPlayer.selectAudioTrack(index) }
         }
     }
 

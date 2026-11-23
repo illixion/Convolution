@@ -1,21 +1,44 @@
 # One player: object-audio films in the video window
 
-Status (2026-11-23): phase 1 done; phases 2-3 next; object films stay in the film player until then.
+Status (2026-11-23): phases 2-4 done (built on all four platforms, checked on the Mac against the dev Jellyfin),
+waiting on the headset. Phase 5 (removing what the window covers from the film player) not started.
+
 - **Phase 1 result** (owner, headset): Baby Driver opened in the video window plays without judder, with Smooth
   Motion on and off, and the controls are flush. So the judder and the floating controls belong to the film
   player's picture path. The Smooth Motion hypothesis below was wrong as stated: the video window doesn't
   interpolate a 4K 24 fps picture in 2D either (VideoToolbox's interpolator stops at 1080p), and it is smooth.
-- **Route switched, then switched back the same day.** The owner first asked to drop the film player
-  ("delete the other player so this doesn't occur accidentally"), and object-audio files went to the video
-  window. Then came the rule that outranks it: "full support across all object audio codecs WITH full object
-  audio, never stepping down to 5.1/7.1". The window plays only Jellyfin's remux with the file's own sound (no
-  objects; a DTS:X 7.1 file got its stereo AC-3). So `objectFilmsInVideoWindow` defaults to false again
-  (debug `filmRoute player=videoWindow` for one run), and **phases 2-3 are what lets films leave the film
-  player**: the window has to play the objects before it gets the films.
-- **Object audio, codec by codec (2026-11-23).** Through the plugin: TrueHD Atmos (truehdd), DTS:X (harletty,
-  sideload builds list `dtsx`), E-AC-3 JOC. A disc's own sound on the device: DTS-HD MA lossless in its own
-  layout (sideload), TrueHD only as its AC-3 core (5.1; the open gap), AC-3/E-AC-3 through AudioToolbox. Plain
-  DTS-HD MA (not DTS:X) is not served by the plugin, so an App Store build plays such a disc silent.
+- **The owner's rule, same day:** "full support across all object audio codecs WITH full object audio, never
+  stepping down to 5.1/7.1". The window first played object films with the file's own soundtrack (a DTS:X 7.1
+  file fell to its stereo AC-3), so it had to play the objects before it could have the films.
+- **Phases 2-3 as built, with the clock the other way round.** The window's `AVPlayer` keeps the transport and
+  the object audio follows it, rather than the window following the film clock as the design below said: every
+  window path (HLS stalls, quality switches, the background renewal, renderer rebuilds, handoffs, AI 3D's own
+  player, Big Screen) then works unchanged, and nothing in the 2.8k-line model's transport changed.
+  - RAVEFilm: `FilmVideoPlayer.loadClock` (a picture that is only a clock), `FilmPlayer.loadFollowing` /
+    `follow(filmTime:atHostTime:rate:)` / `followPaused(at:)` / `onFollowHold`, and `FilmAVPlayerFollower`, which
+    reads the item's timebase on every rate change and time jump, runs the player on the host clock, keeps its
+    volume at 0, and holds it (through the host's hold) while a segment is missing.
+  - App: `VideoWindowModel+ObjectAudio` (attaches to the window's player, the shared `FilmSession.player` so Sound
+    and Picture, the room, the EQ and audio quality apply), `WindowObjectAudioStage` (the stage behind the
+    picture), the Audio menu listing the object tracks, the playback info saying so, and `PlaybackHold` (captions
+    and object audio hold the renderer separately). Routing notes which items have objects
+    (`JellyfinLibrary.noteObjectAudio`) so the window holds from its first frame and the file's own sound is
+    never heard.
+  - **Mac check (dev Jellyfin, an E-AC-3 object item, 4K Dolby Vision remuxed on the device):** 16 sources
+    rendering at 48 kHz, 0 underruns, 0 re-anchors, scheduled skew 12-22 ms (one render buffer) steady over
+    minutes, through seeks while playing and paused, pause, play and a long jump; each start held until its
+    segment was in. A scratch AVPlayer check also kept the clocks 0 ms apart at 2x.
+  - **A hang found and fixed on the way:** the timebase notifications were observed on `.main`; CoreMedia posts
+    them synchronously holding the timebase's lock, so the main thread (reading the item's time in AVKit)
+    deadlocked. Observers now take them on the posting thread and hop to the main actor.
+- **Route (phase 4):** object films open in the video window again (`objectFilmsInVideoWindow` true, except tvOS,
+  whose player is AVKit's); discs, MVC 3D and offline film packages keep the film player.
+- **Object audio, codec by codec:** through the plugin TrueHD Atmos (truehdd), DTS:X (harletty, sideload builds
+  list `dtsx`), E-AC-3 JOC; a disc's own sound on the device DTS-HD MA lossless in its own layout (sideload),
+  TrueHD only as its AC-3 core (the open gap), AC-3/E-AC-3 through AudioToolbox. Plain DTS-HD MA isn't served by
+  the plugin, so an App Store build plays such a disc silent.
+- **Not seen yet:** the headset (head tracking, the room in front of the window, Big Screen and Head-Locked
+  Sound with a following film, AI 3D's player as the clock), a DTS:X or TrueHD film this way, a 30-minute run.
 
 Original plan text follows. Decided with the owner on 2026-11-05 ("replace the film
 player with the video window"), asked for again 2026-11-23 after Baby Driver (4K HDR10, Atmos) judders and its

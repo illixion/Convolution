@@ -14,12 +14,13 @@ paths:
 Moved out of `CLAUDE.md`.
 
 **The owner's rule (2026-11-23): every film plays its full object audio, never a 5.1/7.1 step-down of it.**
-So object-audio Library files still open here, although the film player judders on Baby Driver and its
-controls float in front of the picture while the video window plays the same file smoothly and flush. The
-video window plays only the file's own soundtrack (Jellyfin's remux: no objects, and a DTS:X 7.1 file fell to
-its stereo AC-3), so routing films there (tried the same day) was a step-down. They move once the film engine
-plays beside the window: `docs/plans/film-in-video-window.md`, phases 2-3. Debug `filmRoute
-player=videoWindow` routes a file to the video window for one run.
+Object-audio Library files open in the **video window**, with the plugin's objects following its player
+(`VideoWindowModel+ObjectAudio`, RAVEFilm's `FilmAVPlayerFollower`; the film engine is `FilmSession.player` in
+follow mode, its picture a clock only), because the film player judders on Baby Driver and its controls float in
+front of the picture. The film player opens for discs, MVC 3D and offline film packages (and every object film on
+tvOS). Debug `filmRoute player=filmPlayer` routes a file here again for one run; `videoTransport` plays, pauses
+and seeks the window. Design and the Mac check: `docs/plans/film-in-video-window.md`. Never observe a CMTimebase
+notification on `.main`: CoreMedia posts it holding the timebase's lock (a deadlock, Mac, 2026-11-23).
 
 A disc's own sound (`DiscAudioSource`) is the track whole in the sideload edition's DTS path: DTS-HD MA
 lossless in its own layout (`FFmpegDiscAudioDecoder`), never the core. TrueHD on the device still plays its

@@ -255,10 +255,39 @@ final class VideoWindowModel {
     }
     /// Seeded from AppModel.videoAutoplayMuted in init (autoplay defaults to
     /// muted unless the setting says otherwise); toggled via the control bar.
-    var isMuted: Bool = true
+    var isMuted: Bool = true {
+        didSet { if isMuted != oldValue { syncObjectAudioVolume() } }
+    }
     /// 0…1, shared by every player and remembered between launches
     /// (`PlayerVolume`); mute sits on top of it.
-    var volume: Double = PlayerVolume.saved
+    var volume: Double = PlayerVolume.saved {
+        didSet { if volume != oldValue { syncObjectAudioVolume() } }
+    }
+    /// A film's object audio plays beside the picture through the film engine
+    /// (`VideoWindowModel+ObjectAudio`); the view hosts its sound stage.
+    var objectAudioActive = false
+    @ObservationIgnored var objectAudio: WindowObjectAudio?
+
+    /// What holds the picture still while it means to play: AI Captions or
+    /// On-Screen Text waiting for their analysis, a film's object audio
+    /// waiting for a segment. Each releases only its own hold.
+    enum PlaybackHold: Hashable { case captions, objectAudio }
+    @ObservationIgnored private var playbackHolds: Set<PlaybackHold> = []
+    @ObservationIgnored private var playbackHoldCommand: ((Bool) -> Void)?
+
+    /// The renderer's hold, which a new renderer starts with as it stands.
+    func bindPlaybackHold(_ command: @escaping (Bool) -> Void) {
+        playbackHoldCommand = command
+        if !playbackHolds.isEmpty { command(true) }
+    }
+
+    func setPlaybackHold(_ hold: PlaybackHold, _ held: Bool) {
+        let was = !playbackHolds.isEmpty
+        if held { playbackHolds.insert(hold) } else { playbackHolds.remove(hold) }
+        let now = !playbackHolds.isEmpty
+        // Captions report each change; the renderer is told what is in force.
+        if now != was || hold == .captions { playbackHoldCommand?(now) }
+    }
     /// End of the last buffered range (seconds).
     var bufferedEnd: Double = 0
     /// The Audio menu's tracks and the one playing (see
@@ -460,6 +489,7 @@ final class VideoWindowModel {
         // A restored window can be disconnected before its player exists.
         if sceneDisconnected { Self.silence(player) }
         refreshAudioTracks()
+        if !sceneDisconnected { refreshObjectAudio() }
     }
 
     /// Keep the live model and coordinator through a pushed-to-pop-out move.
@@ -528,6 +558,7 @@ final class VideoWindowModel {
         stereoAudioPlayer = player
         Self.withNativePlayers.add(self)
         refreshAudioTracks()
+        if !sceneDisconnected { refreshObjectAudio() }
     }
 
     @ObservationIgnored private var sceneDisconnected = false
@@ -1306,6 +1337,7 @@ final class VideoWindowModel {
         #if os(iOS) || os(tvOS)
         IdleTimerHold.set(false, for: self)
         #endif
+        stopObjectAudio()
         AI3DWarmup.shared.clearIntent(self)
         nextEpisodeTask?.cancel()
         audioTracksTask?.cancel()
@@ -1473,6 +1505,7 @@ final class VideoWindowModel {
         isLoadStalled = false
         playbackFailure = nil
         armLoadStallWatch()
+        refreshObjectAudio()
         resetStreamQualityState()
         armStartupQualityWatch()
     }
