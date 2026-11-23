@@ -1174,6 +1174,16 @@ struct FilmTransport: View {
                     PlayerChoiceRow("Smooth Motion", isChecked: smoothMotion)
                 }
             }
+            #if os(visionOS)
+            // A flat film's AI 3D runs on a real-time depth model, the video
+            // window's choice (changing it reloads the model under a playing
+            // 3D picture, `realtimeDepthModelName`). A 3D film has both eyes
+            // and needs none.
+            if !isStereoFilm {
+                DepthModelPickerRows(role: .realtime, close: close)
+                DepthModelDownloadRows()
+            }
+            #endif
         }
         .accessibilityIdentifier("player.viewMode")
     }

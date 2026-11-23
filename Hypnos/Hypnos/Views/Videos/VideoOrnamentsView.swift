@@ -36,7 +36,6 @@ struct VideoOrnamentsView: View {
     @OpenWindowProxy private var openWindow
     @DismissWindowProxy private var dismissWindow
     @Environment(\.openURL) private var openURL
-    @State private var depthModels = DepthModelManager.shared
     @State private var showsAdjustmentsPopover = false
     #if os(visionOS)
     /// Set when the controls are the HUD's, in the immersive space: a new window
@@ -730,15 +729,9 @@ struct VideoOrnamentsView: View {
                 // flow's cache lookup) use — changing it here means the next
                 // Convert to 3D offers a fresh conversion with that model.
                 if windowModel.pseudo3DAvailable {
-                    depthModelRows(
-                        "Depth Model (Real-Time)",
-                        preference: appModel.realtimeDepthModelName, close: close
-                    ) { appModel.realtimeDepthModelName = $0 }
-                    depthModelRows(
-                        "Depth Model (Pre-Process)",
-                        preference: appModel.preprocessDepthModelName, close: close
-                    ) { appModel.preprocessDepthModelName = $0 }
-                    depthModelDownloadRows
+                    DepthModelPickerRows(role: .realtime, close: close)
+                    DepthModelPickerRows(role: .preprocess, close: close)
+                    DepthModelDownloadRows()
                 }
             }
         }
@@ -810,59 +803,6 @@ struct VideoOrnamentsView: View {
                     if let subtitle { Text(subtitle).font(.caption).foregroundStyle(.secondary) }
                 }
             }
-        }
-    }
-
-    /// Effective model shown as selected for a role: the explicit preference
-    /// if it's installed, otherwise the first installed model (what
-    /// findModelURL loads).
-    private func effectiveDepthModelName(preference: String) -> String {
-        if !preference.isEmpty, depthModels.installedNames.contains(preference) { return preference }
-        return depthModels.installedNames.first ?? ""
-    }
-
-    /// Depth-model rows for one role: pick among the installed models.
-    @ViewBuilder
-    private func depthModelRows(
-        _ title: String,
-        preference: String,
-        close: @escaping () -> Void,
-        onSelect: @escaping (String) -> Void
-    ) -> some View {
-        Divider()
-        PlayerPopoverSectionHeader(title)
-        ForEach(depthModels.installedNames, id: \.self) { name in
-            Button {
-                close()
-                onSelect(name)
-            } label: {
-                PlayerChoiceRow(DepthModelManager.displayName(for: name),
-                                isChecked: effectiveDepthModelName(preference: preference) == name)
-            }
-        }
-    }
-
-    /// The offered variants not installed yet, once for both roles (each
-    /// role's section used to list them all again).
-    @ViewBuilder
-    private var depthModelDownloadRows: some View {
-        let missing = DepthModelManager.variants.filter { !depthModels.isInstalled($0) }
-        if !missing.isEmpty {
-            Divider()
-            PlayerPopoverSectionHeader("More Depth Models")
-        }
-        ForEach(missing) { variant in
-            Button {
-                Task { await depthModels.download(variant) }
-            } label: {
-                Label(
-                    depthModels.isDownloading(variant)
-                        ? "Downloading \(variant.displayName)…"
-                        : "Download \(variant.displayName)",
-                    systemImage: "arrow.down.circle"
-                )
-            }
-            .disabled(depthModels.isDownloading(variant))
         }
     }
 }
