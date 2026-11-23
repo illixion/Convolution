@@ -56,6 +56,33 @@ enum FilmDebugEndpoints {
                 #endif
                 return cinemaReply()
             },
+            .command("filmRoute", "Where the next object-audio Library film opens: videoWindow plays it in the "
+                     + "usual video window (Jellyfin's remux, its own sound, no object audio), filmPlayer in the "
+                     + "film player (the default). Discs and MVC 3D always use the film player. For comparing the "
+                     + "two players on one film; not saved, a relaunch goes back to filmPlayer.",
+                     parameters: [.string("player", "videoWindow or filmPlayer", required: true,
+                                          choices: ["videoWindow", "filmPlayer"])]) { args in
+                JellyfinLibrary.objectFilmsInVideoWindow = args.string("player") == "videoWindow"
+                return ["player": JellyfinLibrary.objectFilmsInVideoWindow ? "videoWindow" : "filmPlayer"]
+            },
+            .command("videoSmoothMotion", "Sets Smooth Motion for the first video window with a native player, as "
+                     + "its View Mode row does: on, off, or auto (back to Settings and Smart Activation). Returns "
+                     + "what is in force and whether the picture is being doubled.",
+                     parameters: [.string("mode", "on, off or auto", required: true, choices: ["on", "off", "auto"])]) { args in
+                guard let model = VideoWindowModel.withNativePlayers.allObjects.first(where: { $0.nativePlayer != nil }) else {
+                    return ["window": "none"]
+                }
+                switch args.string("mode") {
+                case "on": model.smoothMotionOverride = true
+                case "off": model.smoothMotionOverride = false
+                default: model.smoothMotionOverride = nil
+                }
+                try? await Task.sleep(for: .seconds(3))
+                return ["smoothMotion": model.smoothMotion ? "on" : "off",
+                        "automatic": model.smoothMotionIsAutomatic ? "yes" : "no",
+                        "doubling": model.smoothMotionDoubling ? "yes" : "no",
+                        "frameRate": model.pictureFrameRate.map { String(format: "%.3f", $0) } ?? "unknown"]
+            },
             .command("filmDiscAudio", "For a Blu-ray disc: switch from the plugin's object audio to the disc's own AC-3 "
                      + "5.1, decoded on the device, keeping the position. Returns the film state after the switch.") { _ in
                 _ = await FilmSession.shared.switchToDiscAudio()

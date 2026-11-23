@@ -771,7 +771,7 @@ actor JellyfinLibrary: MediaServerLibrary {
         async let stereo = stereoPicture(itemId: item.id)
         async let served = filmPlayerServes(itemId: item.id)
         let (mvc, serves) = await (stereo, served)
-        if mvc != nil || serves {
+        if mvc != nil || (serves && !Self.objectFilmsInVideoWindow) {
             return .atmosFilmPlayer
         }
         return .genericPlayer(try await streamPlan(itemId: item.id, quality: quality,
@@ -782,6 +782,17 @@ actor JellyfinLibrary: MediaServerLibrary {
     func decodedPicture(for item: LibraryItem) async -> FilmDecodedPicture? {
         if item.isBlurayDisc { return .disc }
         return await stereoPicture(itemId: item.id)
+    }
+
+    /// Debug only (`filmRoute`, not saved): an object-audio file plays in the
+    /// video window, with the server's remux and its own sound, instead of the
+    /// film player. Phase 1 of `docs/plans/film-in-video-window.md`: the same
+    /// film through both players, to see whether the film player's judder and
+    /// floating controls are its own. Discs and MVC 3D keep the film player.
+    private static let videoWindowOverride = OSAllocatedUnfairLock(initialState: false)
+    nonisolated static var objectFilmsInVideoWindow: Bool {
+        get { videoWindowOverride.withLock { $0 } }
+        set { videoWindowOverride.withLock { $0 = newValue } }
     }
 
     /// Answers by item id, for this run of the app.
