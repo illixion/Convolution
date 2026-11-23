@@ -1,15 +1,21 @@
 # One player: object-audio films in the video window
 
-Status (2026-11-23): phase 1 done, the route of phase 4 taken early, phases 2-3 next.
+Status (2026-11-23): phase 1 done; phases 2-3 next; object films stay in the film player until then.
 - **Phase 1 result** (owner, headset): Baby Driver opened in the video window plays without judder, with Smooth
   Motion on and off, and the controls are flush. So the judder and the floating controls belong to the film
   player's picture path. The Smooth Motion hypothesis below was wrong as stated: the video window doesn't
   interpolate a 4K 24 fps picture in 2D either (VideoToolbox's interpolator stops at 1080p), and it is smooth.
-- **Route switched** (owner's call, "delete the other player so this doesn't occur accidentally"): an
-  object-audio *file* now opens in the video window (`JellyfinLibrary.objectFilmsInVideoWindow`, default true;
-  debug `filmRoute player=filmPlayer` brings the film player back for one run). Until phases 2-3 such a film
-  plays Jellyfin's remux with its own soundtrack, without objects. Discs, MVC 3D and offline film packages
-  still open the film player.
+- **Route switched, then switched back the same day.** The owner first asked to drop the film player
+  ("delete the other player so this doesn't occur accidentally"), and object-audio files went to the video
+  window. Then came the rule that outranks it: "full support across all object audio codecs WITH full object
+  audio, never stepping down to 5.1/7.1". The window plays only Jellyfin's remux with the file's own sound (no
+  objects; a DTS:X 7.1 file got its stereo AC-3). So `objectFilmsInVideoWindow` defaults to false again
+  (debug `filmRoute player=videoWindow` for one run), and **phases 2-3 are what lets films leave the film
+  player**: the window has to play the objects before it gets the films.
+- **Object audio, codec by codec (2026-11-23).** Through the plugin: TrueHD Atmos (truehdd), DTS:X (harletty,
+  sideload builds list `dtsx`), E-AC-3 JOC. A disc's own sound on the device: DTS-HD MA lossless in its own
+  layout (sideload), TrueHD only as its AC-3 core (5.1; the open gap), AC-3/E-AC-3 through AudioToolbox. Plain
+  DTS-HD MA (not DTS:X) is not served by the plugin, so an App Store build plays such a disc silent.
 
 Original plan text follows. Decided with the owner on 2026-11-05 ("replace the film
 player with the video window"), asked for again 2026-11-23 after Baby Driver (4K HDR10, Atmos) judders and its

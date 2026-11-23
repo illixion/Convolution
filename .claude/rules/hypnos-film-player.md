@@ -13,11 +13,17 @@ paths:
 
 Moved out of `CLAUDE.md`.
 
-**Since 2026-11-23 an object-audio Library *file* opens in the video window, not here** (owner: the film
-player juddered on Baby Driver and its controls floated in front of the picture; the video window played it
-smoothly and flush). It plays Jellyfin's remux with its own soundtrack, no objects, until the film engine
-follows the window: `docs/plans/film-in-video-window.md`. The film player now opens only for Blu-ray discs, MVC
-3D remuxes and offline film packages. Debug `filmRoute player=filmPlayer` routes files here again for one run.
+**The owner's rule (2026-11-23): every film plays its full object audio, never a 5.1/7.1 step-down of it.**
+So object-audio Library files still open here, although the film player judders on Baby Driver and its
+controls float in front of the picture while the video window plays the same file smoothly and flush. The
+video window plays only the file's own soundtrack (Jellyfin's remux: no objects, and a DTS:X 7.1 file fell to
+its stereo AC-3), so routing films there (tried the same day) was a step-down. They move once the film engine
+plays beside the window: `docs/plans/film-in-video-window.md`, phases 2-3. Debug `filmRoute
+player=videoWindow` routes a file to the video window for one run.
+
+A disc's own sound (`DiscAudioSource`) is the track whole in the sideload edition's DTS path: DTS-HD MA
+lossless in its own layout (`FFmpegDiscAudioDecoder`), never the core. TrueHD on the device still plays its
+AC-3 core (5.1) and an Atmos disc's objects come only from the plugin; see the gaps in the plan.
 
 ## Shared player controls and Atmos films
 
