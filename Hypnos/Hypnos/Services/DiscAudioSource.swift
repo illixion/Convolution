@@ -4,12 +4,13 @@
  For a disc the Atmos plugin can't serve (no plugin, a disc without TrueHD,
  or a disc on the device itself), the film player plays the disc's AC-3:
  a plain AC-3 or E-AC-3 track, or the AC-3 core every Blu-ray TrueHD track
- carries; in the sideload edition also a DTS track's core (DTS-HD MA is most
- 3D discs' only sound; `FFmpegDiscAudioDecoder`). Vergence reads and decodes
- it (`PlaylistAudioReader`, through Apple's decoder or FFmpeg's) into 5.1,
- which plays as five sources pinned at the speaker
- positions plus an LFE bed: the same stage, clock and head tracking as
- object audio.
+ carries; in the sideload edition also a DTS track whole: DTS-HD MA lossless,
+ with every channel it has (DTS-HD MA is most 3D discs' only sound;
+ `FFmpegDiscAudioDecoder`). Vergence reads and decodes it
+ (`PlaylistAudioReader`, through Apple's decoder or FFmpeg's) into one plane
+ per channel of the track's own layout (5.1, 7.1, heights, wides), which plays
+ as sources pinned at those speaker positions plus an LFE bed: the same stage,
+ clock and head tracking as object audio.
 
  Segments are read on demand from their own reader of the disc, apart from
  the picture's, so the sound can be ready ahead of where the picture has
@@ -41,6 +42,7 @@ final class DiscAudioSource: FilmAudioSource, @unchecked Sendable {
         let originSeconds: Double
         let lock = NSLock()
         var readers: [UInt16: PlaylistAudioReader] = [:]
+        var layouts: [UInt16: [DiscSpeaker]] = [:]
         private var checked: [BlurayPlaylist.Stream]?
 
         init(disc: any ClipSource, playlist: BlurayPlaylist, originSeconds: Double) {
@@ -78,16 +80,40 @@ final class DiscAudioSource: FilmAudioSource, @unchecked Sendable {
     static let segmentSeconds = 4
     static let sampleRate = PlaylistAudioReader.sampleRate
 
-    /// L R C LFE Ls Rs at the speaker positions of a 5.1 room (DAMF: x right,
-    /// y front, z up), the surrounds a little behind the listener.
-    private static let speakers: [(kind: String, bed: String?, position: [Double]?)] = [
-        ("object", nil, [-1, 1, 0]),
-        ("object", nil, [1, 1, 0]),
-        ("object", nil, [0, 1, 0]),
-        ("bed", "LFE", nil),
-        ("object", nil, [-1, -0.35, 0]),
-        ("object", nil, [1, -0.35, 0]),
-    ]
+    /// Where each of a layout's channels plays (DAMF: x right, y front, z up):
+    /// the LFE as a bed, the rest as sources at the speaker positions. A 5.1
+    /// track's surrounds sit a little behind the listener; with back
+    /// surrounds as well they move level with the listener.
+    private static func stage(_ layout: [DiscSpeaker]) -> [(kind: String, bed: String?, position: [Double]?)] {
+        let hasBacks = layout.contains(.backLeft) || layout.contains(.backRight)
+        return layout.map { speaker in
+            let position: [Double] = switch speaker {
+            case .lfe, .lfe2: []
+            case .left: [-1, 1, 0]
+            case .right: [1, 1, 0]
+            case .center: [0, 1, 0]
+            case .leftOfCenter: [-0.5, 1, 0]
+            case .rightOfCenter: [0.5, 1, 0]
+            case .wideLeft: [-1, 0.5, 0]
+            case .wideRight: [1, 0.5, 0]
+            case .sideLeft: hasBacks ? [-1, 0, 0] : [-1, -0.35, 0]
+            case .sideRight: hasBacks ? [1, 0, 0] : [1, -0.35, 0]
+            case .backLeft: [-0.7, -1, 0]
+            case .backRight: [0.7, -1, 0]
+            case .backCenter: [0, -1, 0]
+            case .topFrontLeft: [-1, 1, 1]
+            case .topFrontCenter: [0, 1, 1]
+            case .topFrontRight: [1, 1, 1]
+            case .topSideLeft: [-1, 0, 1]
+            case .topSideRight: [1, 0, 1]
+            case .topCenter: [0, 0, 1]
+            case .topBackLeft: [-1, -1, 1]
+            case .topBackCenter: [0, -1, 1]
+            case .topBackRight: [1, -1, 1]
+            }
+            return position.isEmpty ? ("bed", "LFE", nil) : ("object", nil, position)
+        }
+    }
 
     init(itemID: String, disc: any ClipSource, playlist: BlurayPlaylist, originSeconds: Double) {
         self.itemID = itemID
@@ -116,7 +142,8 @@ final class DiscAudioSource: FilmAudioSource, @unchecked Sendable {
             case 0x82: "DTS"
             case 0x83: "AC-3 (from TrueHD)"
             case 0x84: "E-AC-3"
-            case 0x85, 0x86: "DTS (from DTS-HD)"
+            case 0x85: "DTS-HD HR"
+            case 0x86: "DTS-HD MA"
             default: "AC-3"
             }
             return FilmAudioTrack(index: Int(track.pid), codec: track.codecName, language: track.language,
@@ -126,25 +153,28 @@ final class DiscAudioSource: FilmAudioSource, @unchecked Sendable {
     }
 
     func audioScene(startSeconds: Double) async throws -> AtmosScene? {
-        guard await track() != nil else { return nil }
+        guard let track = await track() else { return nil }
+        let speakers = Self.stage(try await layout(of: track))
+        guard !speakers.isEmpty else { return nil }
         let frames = Int(shared.playlist.duration * Double(Self.sampleRate))
         let segmentFrames = Self.segmentSeconds * Self.sampleRate
         return AtmosScene(
             sampleRate: Self.sampleRate,
-            elements: Self.speakers.enumerated().map { index, speaker in
+            elements: speakers.enumerated().map { index, speaker in
                 AtmosScene.Element(id: index, channel: index, kind: speaker.kind, bedChannel: speaker.bed)
             },
             frameCount: frames,
             segmentFrames: segmentFrames,
             segmentCount: (frames + segmentFrames - 1) / segmentFrames,
-            groups: [Array(Self.speakers.indices)],
+            groups: [Array(speakers.indices)],
             startSeconds: shared.originSeconds)
     }
 
     func audioSegment(_ segment: Int, of scene: AtmosScene) async throws -> FilmAudioSegment {
         guard let track = await track() else { throw CocoaError(.fileReadNoSuchFile) }
+        let speakers = Self.stage(try await layout(of: track))
         let shared = self.shared
-        let planes = try await Task.detached(priority: .userInitiated) {
+        var planes = try await Task.detached(priority: .userInitiated) {
             try shared.lock.withLock {
                 let reader = try shared.readers[track.pid] ?? Self.reader(for: track, shared: shared)
                 shared.readers[track.pid] = reader
@@ -153,6 +183,10 @@ final class DiscAudioSource: FilmAudioSource, @unchecked Sendable {
                 return try reader.read(fromPTS: start, frames: max(frames, 0))
             }
         }.value
+        // The scene has one channel per speaker; a read that decoded nothing
+        // (damage, the stream's very start) is silence of that width.
+        let length = planes.first?.count ?? max(0, min(scene.segmentFrames, scene.frameCount - segment * scene.segmentFrames))
+        planes = (0 ..< speakers.count).map { $0 < planes.count ? planes[$0] : [Float](repeating: 0, count: length) }
         // More than two channels need a layout, or the format doesn't exist.
         guard let layout = AVAudioChannelLayout(layoutTag: kAudioChannelLayoutTag_DiscreteInOrder | UInt32(planes.count)),
               case let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: Double(Self.sampleRate),
@@ -164,7 +198,7 @@ final class DiscAudioSource: FilmAudioSource, @unchecked Sendable {
             plane.withUnsafeBufferPointer { destination[channel].update(from: $0.baseAddress!, count: plane.count) }
         }
         let t = segment * scene.segmentFrames
-        let events = Self.speakers.enumerated().map { index, speaker in
+        let events = speakers.enumerated().map { index, speaker in
             AtmosScene.Event(id: index, t: t, ramp: 0, gain: 0, pos: speaker.position ?? [0, 1, 0])
         }
         return FilmAudioSegment(events: events, buffers: [buffer])
@@ -180,6 +214,23 @@ final class DiscAudioSource: FilmAudioSource, @unchecked Sendable {
         }
         guard let decoder = makeDTSDecoder() else { throw CocoaError(.featureUnsupported) }
         return PlaylistAudioReader(disc: shared.disc, playlist: shared.playlist, pid: track.pid, decoder: decoder)
+    }
+
+    /// The track's channels, as its decoder reports them (read once: the
+    /// first moments of the playlist for a decoder that learns it).
+    private func layout(of track: BlurayPlaylist.Stream) async throws -> [DiscSpeaker] {
+        let shared = self.shared
+        return try await Task.detached(priority: .userInitiated) {
+            try shared.lock.withLock {
+                if let known = shared.layouts[track.pid] { return known }
+                let reader = try shared.readers[track.pid] ?? Self.reader(for: track, shared: shared)
+                shared.readers[track.pid] = reader
+                let layout = try reader.speakers()
+                if !layout.isEmpty { shared.layouts[track.pid] = layout }
+                AppLogger.filmPlayer.info("Disc audio: track layout \(layout.map(\.rawValue).joined(separator: " "), privacy: .public)")
+                return layout
+            }
+        }.value
     }
 
     private func track() async -> BlurayPlaylist.Stream? {

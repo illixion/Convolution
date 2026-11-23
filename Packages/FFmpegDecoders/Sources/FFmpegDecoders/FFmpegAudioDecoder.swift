@@ -39,6 +39,8 @@ public enum FFmpegChannel: Int, Sendable {
     case frontLeft = 0, frontRight, frontCenter, lowFrequency, backLeft, backRight,
          frontLeftOfCenter, frontRightOfCenter, backCenter, sideLeft, sideRight,
          topCenter, topFrontLeft, topFrontCenter, topFrontRight, topBackLeft, topBackCenter, topBackRight
+    // AVChannel's later ids (DTS-HD's wides and top sides, a second LFE).
+    case wideLeft = 31, wideRight, surroundDirectLeft, surroundDirectRight, lowFrequency2, topSideLeft, topSideRight
 }
 
 public final class FFmpegAudioDecoder {
