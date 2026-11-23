@@ -57,9 +57,9 @@ enum FilmDebugEndpoints {
                 return cinemaReply()
             },
             .command("filmRoute", "Where the next object-audio Library film opens: videoWindow plays it in the "
-                     + "usual video window (Jellyfin's remux, its own sound, no object audio), filmPlayer in the "
-                     + "film player (the default). Discs and MVC 3D always use the film player. For comparing the "
-                     + "two players on one film; not saved, a relaunch goes back to filmPlayer.",
+                     + "usual video window (Jellyfin's remux, its own sound, no object audio; the default), "
+                     + "filmPlayer in the film player. Discs and MVC 3D always use the film player. For comparing "
+                     + "the two players on one film; not saved, a relaunch goes back to videoWindow.",
                      parameters: [.string("player", "videoWindow or filmPlayer", required: true,
                                           choices: ["videoWindow", "filmPlayer"])]) { args in
                 JellyfinLibrary.objectFilmsInVideoWindow = args.string("player") == "videoWindow"

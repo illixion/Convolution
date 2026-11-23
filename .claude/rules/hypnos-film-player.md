@@ -13,6 +13,12 @@ paths:
 
 Moved out of `CLAUDE.md`.
 
+**Since 2026-11-23 an object-audio Library *file* opens in the video window, not here** (owner: the film
+player juddered on Baby Driver and its controls floated in front of the picture; the video window played it
+smoothly and flush). It plays Jellyfin's remux with its own soundtrack, no objects, until the film engine
+follows the window: `docs/plans/film-in-video-window.md`. The film player now opens only for Blu-ray discs, MVC
+3D remuxes and offline film packages. Debug `filmRoute player=filmPlayer` routes files here again for one run.
+
 ## Shared player controls and Atmos films
 
 `RAVEUI.RAVEPlayerControls` owns the custom transport UI shared with Raven. App adapters supply playback state, commands and feature actions; the control never owns a decoder or an audio session. The platform-native AVKit players on Mac/tvOS and Raven's cinema player retain their system transport and media-selection UI.

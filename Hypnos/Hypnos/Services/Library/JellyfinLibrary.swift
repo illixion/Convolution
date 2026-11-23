@@ -784,12 +784,16 @@ actor JellyfinLibrary: MediaServerLibrary {
         return await stereoPicture(itemId: item.id)
     }
 
-    /// Debug only (`filmRoute`, not saved): an object-audio file plays in the
-    /// video window, with the server's remux and its own sound, instead of the
-    /// film player. Phase 1 of `docs/plans/film-in-video-window.md`: the same
-    /// film through both players, to see whether the film player's judder and
-    /// floating controls are its own. Discs and MVC 3D keep the film player.
-    private static let videoWindowOverride = OSAllocatedUnfairLock(initialState: false)
+    /// An object-audio file plays in the video window (the server's remux and
+    /// its own sound), not the film player. Baby Driver judders in the film
+    /// player and its controls float in front of the picture; in the video
+    /// window it plays smoothly with Smooth Motion on and off and the controls
+    /// are flush (owner, headset, 2026-11-23). Until the film engine follows
+    /// the window (`docs/plans/film-in-video-window.md`, phases 2-3) such a
+    /// film plays without its objects. Discs, MVC 3D and offline film packages
+    /// keep the film player: nothing else decodes them. The debug `filmRoute`
+    /// command switches this for the run (not saved), for comparing.
+    private static let videoWindowOverride = OSAllocatedUnfairLock(initialState: true)
     nonisolated static var objectFilmsInVideoWindow: Bool {
         get { videoWindowOverride.withLock { $0 } }
         set { videoWindowOverride.withLock { $0 = newValue } }

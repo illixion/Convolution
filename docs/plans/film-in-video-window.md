@@ -1,6 +1,17 @@
 # One player: object-audio films in the video window
 
-Status: plan (2026-11-23). Nothing here is built yet. Decided with the owner on 2026-11-05 ("replace the film
+Status (2026-11-23): phase 1 done, the route of phase 4 taken early, phases 2-3 next.
+- **Phase 1 result** (owner, headset): Baby Driver opened in the video window plays without judder, with Smooth
+  Motion on and off, and the controls are flush. So the judder and the floating controls belong to the film
+  player's picture path. The Smooth Motion hypothesis below was wrong as stated: the video window doesn't
+  interpolate a 4K 24 fps picture in 2D either (VideoToolbox's interpolator stops at 1080p), and it is smooth.
+- **Route switched** (owner's call, "delete the other player so this doesn't occur accidentally"): an
+  object-audio *file* now opens in the video window (`JellyfinLibrary.objectFilmsInVideoWindow`, default true;
+  debug `filmRoute player=filmPlayer` brings the film player back for one run). Until phases 2-3 such a film
+  plays Jellyfin's remux with its own soundtrack, without objects. Discs, MVC 3D and offline film packages
+  still open the film player.
+
+Original plan text follows. Decided with the owner on 2026-11-05 ("replace the film
 player with the video window"), asked for again 2026-11-23 after Baby Driver (4K HDR10, Atmos) judders and its
 controls float in front of the picture, while every ordinary video in the same app plays well.
 
