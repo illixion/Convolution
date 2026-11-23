@@ -299,7 +299,7 @@ struct FilmPlayerView: View {
                 while !Task.isCancelled {
                     if source.decodeFailure != nil {
                         stopStereo()
-                        stereoFailure = "This video's picture could not be converted. Playback continues in 2D."
+                        failStereo("This video's picture could not be converted. Playback continues in 2D.", because: "decode failure")
                         return
                     }
                     try? await Task.sleep(for: .milliseconds(250))
@@ -536,9 +536,10 @@ struct FilmPlayerView: View {
                         onUnavailable: { failure in
                             guard stereoSource === source else { return }
                             stopStereo()
-                            stereoFailure = failure == .needsSystemRenderer
+                            failStereo(failure == .needsSystemRenderer
                                 ? Self.dolbyVisionOriginalIn3D
-                                : "The 3D renderer is unavailable. Playback continues in 2D."
+                                : "The 3D renderer is unavailable. Playback continues in 2D.",
+                                because: "engine reported \(String(describing: failure))")
                         },
                         onToggleChrome: { toggleChrome() },
                         onPerformance: { noteStereoPerformance($0) },
@@ -828,6 +829,12 @@ struct FilmPlayerView: View {
         Task { await cinema.release(.film, dismiss: dismissImmersiveSpace) }
     }
 
+    /// Tells the viewer why 3D isn't playing, and logs which of the causes it was.
+    private func failStereo(_ message: String, because reason: String) {
+        AppLogger.filmPlayer.error("3D unavailable (\(reason, privacy: .public)): \(message, privacy: .public)")
+        stereoFailure = message
+    }
+
     private func startStereo() {
         guard stereoSource == nil, !cinema.mode(for: .film).showsPicture else { return }
         // A 3D film already has both eyes; only a flat one needs depth.
@@ -842,16 +849,17 @@ struct FilmPlayerView: View {
         // and leaving 3D goes back to the original.
         if player.video.index?.needsSystemRenderer == true, player.video.pictureHeight == nil {
             guard let tier = FilmPictureQuality.stepDown(from: nil, offering: player.video.offeredPictureHeights) else {
-                stereoFailure = player.video.isOffline
+                failStereo(player.video.isOffline
                     ? "This download has only the film's Dolby Vision picture, which can't play in 3D. Playback continues in 2D."
-                    : "This film's Dolby Vision picture needs converting on the server for 3D, and the server can't. Playback continues in 2D."
+                    : "This film's Dolby Vision picture needs converting on the server for 3D, and the server can't. Playback continues in 2D.",
+                    because: "Dolby Vision profile 5, no lower tier offered")
                 return
             }
             stereoTierForDolbyVision = tier
             Task {
                 guard await player.video.setPictureHeight(tier) else {
                     stereoTierForDolbyVision = nil
-                    stereoFailure = "The converted picture for 3D couldn't be loaded. Playback continues in 2D."
+                    failStereo("The converted picture for 3D couldn't be loaded. Playback continues in 2D.", because: "tier switch failed")
                     return
                 }
                 startStereo()
