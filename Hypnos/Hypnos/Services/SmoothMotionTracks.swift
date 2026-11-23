@@ -23,56 +23,73 @@ enum SmoothMotionTracks {
         URL.documentsDirectory.appending(path: "Smooth Motion", directoryHint: .isDirectory)
     }
 
-    /// The fields for the film called `name` with Jellyfin item id `id`, or
-    /// nil when there is no track for it (or it can't be read).
+    /// The fields for the 3D title `source` (with Jellyfin local/plugin fallbacks
+    /// when `source` is Jellyfin), or nil when there is no track for it.
     /// - Parameter startSeconds: where playback starts, so the server's
     ///   first chunks are fetched before the player asks.
     static func fields(name: String, id: String, startSeconds: Double = 0) async -> AnalysisTrackFieldProvider? {
-        if let local = await localFields(name: name, id: id) { return local }
-        if let library = await MainActor.run(body: { LibraryService.current() }),
-           let server = await serverFields(library: library, id: id, startSeconds: startSeconds) {
-            return server
-        }
-        guard let coordinator = AnalysisCoordinator.current() else { return nil }
-        return await coordinatorFields(coordinator, id: id, startSeconds: startSeconds)
+        await fields(source: .jellyfin(id: id), name: name, startSeconds: startSeconds)
     }
 
-    /// The fields for a 2D Library title (flat, or played as AI 3D): only an
+    static func fields(source: AnalysisSource, name: String = "", startSeconds: Double = 0,
+                       payload: AnalysisCoordinator.Payload? = nil) async -> AnalysisTrackFieldProvider? {
+        if case .jellyfin(let id) = source {
+            if let local = await localFields(name: name, id: id) { return local }
+            if let library = await MainActor.run(body: { LibraryService.current() }),
+               let server = await serverFields(library: library, id: id, startSeconds: startSeconds) {
+                return server
+            }
+        }
+        guard let coordinator = AnalysisCoordinator.current() else { return nil }
+        return await coordinatorFields(coordinator, source: source, startSeconds: startSeconds, payload: payload)
+    }
+
+    /// The fields for a 2D title (flat, or played as AI 3D): only an
     /// analysis coordinator makes them (`smooth-motion-2d`, the whole
     /// picture's flow), while it plays. Nil without a coordinator, or for a
     /// title it won't take (a 3D one). Pairs the track doesn't cover yet get
     /// the device's own interpolator.
     static func monoFields(id: String, startSeconds: Double = 0) async -> AnalysisTrackFieldProvider? {
-        guard let coordinator = AnalysisCoordinator.current() else { return nil }
-        return await coordinatorFields(coordinator, id: id, startSeconds: startSeconds,
-                                       workload: AnalysisCoordinator.smoothMotion2D)
+        await monoFields(source: .jellyfin(id: id), startSeconds: startSeconds)
     }
 
-    /// AI 3D's depth for a 2D Library title from an analysis coordinator
+    static func monoFields(source: AnalysisSource, startSeconds: Double = 0,
+                           payload: AnalysisCoordinator.Payload? = nil) async -> AnalysisTrackFieldProvider? {
+        guard let coordinator = AnalysisCoordinator.current() else { return nil }
+        return await coordinatorFields(coordinator, source: source, startSeconds: startSeconds,
+                                       workload: AnalysisCoordinator.smoothMotion2D, payload: payload)
+    }
+
+    /// AI 3D's depth for a 2D title from an analysis coordinator
     /// (`ai-3d-depth`: the offline pipeline with a larger model), read as it
     /// fills; the player warps it and runs its own model only for frames it
     /// doesn't hold yet. Nil without a coordinator, or for a 3D title.
-    static func depthTrack(id: String, startSeconds: Double = 0) async -> AnalysisDepthTrack? {
+    static func depthTrack(source: AnalysisSource, startSeconds: Double = 0,
+                           payload: AnalysisCoordinator.Payload? = nil) async -> AnalysisDepthTrack? {
         guard let coordinator = AnalysisCoordinator.current(),
-              let (track, status) = await coordinatorTrack(coordinator, id: id, startSeconds: startSeconds,
-                                                           workload: AnalysisCoordinator.aiDepth) else { return nil }
+              let (track, status) = await coordinatorTrack(coordinator, source: source, startSeconds: startSeconds,
+                                                           workload: AnalysisCoordinator.aiDepth,
+                                                           payload: payload) else { return nil }
         return AnalysisDepthTrack(lookup: track, frameRate: status.frameRate)
     }
 
-    /// AI HDR's gain grids for an SDR Library title from an analysis
+    /// AI HDR's gain grids for an SDR title from an analysis
     /// coordinator (`ai-hdr`), read as they fill. Nil without a coordinator
     /// or for a title it won't take (a 3D one).
-    static func gainGrids(id: String, startSeconds: Double = 0) async -> GainGridPlayback? {
+    static func gainGrids(source: AnalysisSource, startSeconds: Double = 0,
+                          payload: AnalysisCoordinator.Payload? = nil) async -> GainGridPlayback? {
         guard let coordinator = AnalysisCoordinator.current(),
-              let (track, status) = await coordinatorTrack(coordinator, id: id, startSeconds: startSeconds,
-                                                           workload: AnalysisCoordinator.aiHDR) else { return nil }
+              let (track, status) = await coordinatorTrack(coordinator, source: source, startSeconds: startSeconds,
+                                                           workload: AnalysisCoordinator.aiHDR,
+                                                           payload: payload) else { return nil }
         return GainGridPlayback(lookup: track, frameRate: status.frameRate, inflate: AnalysisDeflate.inflate)
     }
 
-    private static func coordinatorFields(_ coordinator: AnalysisCoordinator, id: String, startSeconds: Double,
-                                          workload: String = AnalysisCoordinator.smoothMotion3D) async -> AnalysisTrackFieldProvider? {
-        guard let (track, status) = await coordinatorTrack(coordinator, id: id, startSeconds: startSeconds,
-                                                           workload: workload) else { return nil }
+    private static func coordinatorFields(_ coordinator: AnalysisCoordinator, source: AnalysisSource, startSeconds: Double,
+                                          workload: String = AnalysisCoordinator.smoothMotion3D,
+                                          payload: AnalysisCoordinator.Payload? = nil) async -> AnalysisTrackFieldProvider? {
+        guard let (track, status) = await coordinatorTrack(coordinator, source: source, startSeconds: startSeconds,
+                                                           workload: workload, payload: payload) else { return nil }
         return AnalysisTrackFieldProvider(lookup: track, frameRate: status.frameRate,
                                           needsDisparity: workload == AnalysisCoordinator.smoothMotion3D,
                                           inflate: AnalysisDeflate.inflate)
@@ -80,27 +97,29 @@ enum SmoothMotionTracks {
 
     /// A title's track for `workload`, read from the coordinator in chunks
     /// around the playhead, which it is told as the track is read.
-    private static func coordinatorTrack(_ coordinator: AnalysisCoordinator, id: String, startSeconds: Double,
-                                         workload: String) async -> (StreamingAnalysisTrack, AnalysisCoordinator.Status)? {
+    private static func coordinatorTrack(_ coordinator: AnalysisCoordinator, source: AnalysisSource, startSeconds: Double,
+                                         workload: String,
+                                         payload: AnalysisCoordinator.Payload? = nil) async -> (StreamingAnalysisTrack, AnalysisCoordinator.Status)? {
         let status: AnalysisCoordinator.Status
         do {
-            status = try await coordinator.playing(itemId: id, seconds: startSeconds, workload: workload, handOver: true)
+            status = try await coordinator.playing(source: source, seconds: startSeconds, workload: workload,
+                                                   handOver: true, payload: payload)
         } catch {
             // Not a title it works on (2D for 3D work and the reverse, a disc), or the server is away.
-            AppLogger.filmPlayer.info("Analysis server: no \(workload, privacy: .public) track (\(error.logCode, privacy: .public))")
+            AppLogger.filmPlayer.info("Analysis server: no \(workload, privacy: .public) track for \(source.server, privacy: .public) (\(error.logCode, privacy: .public))")
             return nil
         }
         guard status.chunks > 0, status.chunkSeconds > 0 else { return nil }
-        let reporter = AnalysisPlayheadReporter(coordinator: coordinator, itemId: id, workload: workload,
-                                                startSeconds: startSeconds)
+        let reporter = AnalysisPlayheadReporter(coordinator: coordinator, source: source, workload: workload,
+                                                startSeconds: startSeconds, payload: payload)
         let track = StreamingAnalysisTrack(chunkSeconds: status.chunkSeconds, chunkCount: status.chunks,
                                            retrySeconds: 1.5, partialRefetchSeconds: 1.5,
                                            onDemand: { reporter.note($0) }) { index in
-            try await coordinator.chunk(itemId: id, index: index, workload: workload)
+            try await coordinator.chunk(source: source, index: index, workload: workload)
         }
         track.prefetch(at: startSeconds)
         AppLogger.filmPlayer.info(
-            "Analysis server track (\(workload, privacy: .public)) \(status.state, privacy: .public), \(status.piecesDone, privacy: .public) of \(status.pieces, privacy: .public) pieces, \(status.chunks, privacy: .public) chunks")
+            "Analysis server track (\(source.server, privacy: .public)/\(workload, privacy: .public)) \(status.state, privacy: .public), \(status.piecesDone, privacy: .public) of \(status.pieces, privacy: .public) pieces, \(status.chunks, privacy: .public) chunks")
         return (track, status)
     }
 

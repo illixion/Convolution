@@ -2,26 +2,62 @@ import DebugTrace
 import Foundation
 import RAVECompanion
 import RAVEMedia
+import VergenceApple
 
-/// What the Library knows of a Jellyfin item for a coordinator that holds no
-/// media credentials (`JellyfinLibrary.analysisMedia`), kept for the session
-/// so each playhead report doesn't ask the server again. A miss (no Library
-/// signed in, an unreachable server) is retried after a minute.
+/// Which media source an analysis coordinator tracks a title under.
+enum AnalysisSource: Hashable, Sendable {
+    case jellyfin(id: String)
+    case stash(id: String)
+    case youtube(id: String)
+
+    var server: String {
+        switch self {
+        case .jellyfin: "jellyfin"
+        case .stash: "stash"
+        case .youtube: "youtube"
+        }
+    }
+
+    var id: String {
+        switch self {
+        case .jellyfin(let id), .stash(let id), .youtube(let id): id
+        }
+    }
+
+    var cacheKey: String { "\(server)/\(id)" }
+}
+
+/// What the app knows of a Jellyfin or Stash item for a coordinator that holds no
+/// media credentials (`JellyfinLibrary.analysisMedia`, `StashAPIClient.analysisMedia`),
+/// kept for the session so each playhead report doesn't ask the server again. A miss
+/// (no server signed in, an unreachable server) is retried after a minute.
 actor AnalysisMediaCache {
     static let shared = AnalysisMediaCache()
     private var found: [String: [String: any Sendable]] = [:]
     private var missedAt: [String: Date] = [:]
 
-    func media(for itemId: String) async -> [String: any Sendable]? {
-        if let hit = found[itemId] { return hit }
-        if let missed = missedAt[itemId], Date().timeIntervalSince(missed) < 60 { return nil }
-        let library = await MainActor.run { LibraryService.current() }
-        if let library, let media = await library.analysisMedia(itemId: itemId) {
-            found[itemId] = media
-            missedAt[itemId] = nil
-            return media
+    func media(for source: AnalysisSource, stashClient: StashAPIClient? = nil,
+               stereoFallback: StereoscopicFormat? = nil) async -> [String: any Sendable]? {
+        let key = source.cacheKey
+        if let hit = found[key] { return hit }
+        if let missed = missedAt[key], Date().timeIntervalSince(missed) < 60 { return nil }
+        let fetched: [String: any Sendable]?
+        switch source {
+        case .jellyfin(let itemId):
+            let library = await MainActor.run { LibraryService.current() }
+            fetched = await library?.analysisMedia(itemId: itemId)
+        case .stash(let sceneId):
+            fetched = await stashClient?.analysisMedia(sceneId: sceneId, stereoFallback: stereoFallback)
+        case .youtube:
+            // YouTube always supplies its rendition's metadata directly with the report.
+            return nil
         }
-        missedAt[itemId] = Date()
+        if let fetched {
+            found[key] = fetched
+            missedAt[key] = nil
+            return fetched
+        }
+        missedAt[key] = Date()
         return nil
     }
 }
@@ -37,16 +73,36 @@ actor AnalysisMediaCache {
 /// Two ways to reach it, set in Settings: **paired** (`AnalysisPairing`: the
 /// API over TLS-PSK on port 8421, keyed from the pairing, nothing secret on
 /// the wire), which wins when present, or an **address and token** (plain
-/// HTTP, the token in the Keychain). It knows Jellyfin items by their id, as
-/// the Library does.
+/// HTTP, the token in the Keychain). Works across Jellyfin, Stash, and YouTube.
 ///
 /// The coordinator holds no media keys of its own. When a stream starts, a
-/// paired device hands it this device's Jellyfin sign-in (`handOver`), which it
-/// keeps in memory only for its workers; the plain-HTTP way never carries one.
+/// paired (or loopback) device hands it this device's server sign-in or
+/// ephemeral stream URL (`handOver`), which it keeps in memory only for its
+/// workers; plain HTTP across a network never carries either.
 struct AnalysisCoordinator: Sendable {
     enum Transport: Sendable {
         case http(baseURL: URL, token: String)
         case paired(RAVECompanionHTTPClient)
+
+        /// Credentials and ephemeral stream URLs travel only over paired TLS-PSK
+        /// or loopback HTTP, matching `vergenced`'s `Caller::secure()`.
+        var isSecure: Bool {
+            switch self {
+            case .paired: true
+            case .http(let baseURL, _):
+                baseURL.host == "127.0.0.1" || baseURL.host == "localhost" || baseURL.host == "::1"
+            }
+        }
+    }
+
+    /// Optional per-request metadata and auth supplied by the caller (used for
+    /// Stash credentials and YouTube's rendition metadata + ephemeral stream URL).
+    struct Payload: Sendable {
+        var media: [String: any Sendable]?
+        var credentials: [String: [String: any Sendable]]?
+        var stream: [String: any Sendable]?
+        var stashClient: StashAPIClient?
+        var stereoFallback: StereoscopicFormat?
     }
 
     let transport: Transport
@@ -64,6 +120,9 @@ struct AnalysisCoordinator: Sendable {
     static let aiDepth = "ai-3d-depth"
     /// AI HDR for an SDR title: a gain grid per frame (`GainGridPlayback`).
     static let aiHDR = "ai-hdr"
+    /// Furthest ahead of the playhead Compute Assist pre-processes (2 minutes),
+    /// so closing a video early doesn't waste compute on the rest of it.
+    static let maxAheadSeconds: Double = 120
 
     /// The configured coordinator, or nil when there is none.
     static func current() -> AnalysisCoordinator? {
@@ -134,27 +193,44 @@ struct AnalysisCoordinator: Sendable {
         }
     }
 
-    /// Says where this device is playing a Jellyfin item, which queues the
-    /// title (described by the coordinator from the server) and puts the
-    /// pieces around `seconds` first. Throws for a title it won't work on
-    /// (not stereo, a disc, a server it doesn't know).
+    /// Says where this device is playing `source`, which queues the title
+    /// (bounded to `maxAheadSeconds` ahead of the playhead) and puts the pieces
+    /// around `seconds` first. Throws for a title it won't work on (not stereo,
+    /// a disc, a server it doesn't know).
     /// - Parameter handOver: a stream is starting: also hand the coordinator this device's
-    ///   Jellyfin sign-in, which it holds in memory only (forgotten 12 hours after the last
-    ///   stream, or when it quits) so its workers can read the title. Only on the paired
-    ///   channel: a token never goes over plain HTTP.
+    ///   server sign-in or ephemeral stream URL, which it holds in memory only (forgotten
+    ///   12 hours after the last stream, or when it quits) so its workers can read the title.
+    ///   Only on a secure channel (paired TLS-PSK or loopback).
     @discardableResult
-    func playing(itemId: String, seconds: Double, rate: Double = 1,
-                 workload: String = smoothMotion3D, handOver: Bool = false) async throws -> Status {
+    func playing(source: AnalysisSource, seconds: Double, rate: Double = 1,
+                 workload: String = smoothMotion3D, handOver: Bool = false,
+                 payload: Payload? = nil) async throws -> Status {
         var body: [String: any Sendable] = [
-            "server": "jellyfin", "id": itemId, "workload": workload,
+            "server": source.server, "id": source.id, "workload": workload,
             "seconds": max(seconds, 0), "rate": rate, "player": playerName(for: workload),
+            "maxAheadSeconds": Self.maxAheadSeconds,
         ]
-        // A coordinator with no Jellyfin key describes nothing itself and takes
+        // A coordinator with no server key describes nothing itself and takes
         // this; one with a key ignores it.
-        if let media = await AnalysisMediaCache.shared.media(for: itemId) { body["media"] = media }
-        if handOver, case .paired = transport,
-           let credential = await MainActor.run(body: { LibraryService.current()?.analysisCredential }) {
-            body["credentials"] = ["jellyfin": credential]
+        if let media = payload?.media {
+            body["media"] = media
+        } else if let media = await AnalysisMediaCache.shared.media(
+            for: source,
+            stashClient: payload?.stashClient,
+            stereoFallback: payload?.stereoFallback
+        ) {
+            body["media"] = media
+        }
+        if handOver, transport.isSecure {
+            if let credentials = payload?.credentials, !credentials.isEmpty {
+                body["credentials"] = credentials
+            } else if case .jellyfin = source,
+                      let credential = await MainActor.run(body: { LibraryService.current()?.analysisCredential }) {
+                body["credentials"] = ["jellyfin": credential]
+            }
+            if let stream = payload?.stream {
+                body["stream"] = stream
+            }
         }
         let reply = try await send("POST", "v1/playing", json: body)
         guard reply.status == 200 else { throw Failure.http(reply.status) }
@@ -162,9 +238,9 @@ struct AnalysisCoordinator: Sendable {
     }
 
     /// This device stopped playing `workload`'s title.
-    func stopped(workload: String = smoothMotion3D) async {
+    func stopped(source: AnalysisSource = .jellyfin(id: ""), workload: String = smoothMotion3D) async {
         _ = try? await send("POST", "v1/playing", json: [
-            "server": "jellyfin", "id": "", "seconds": 0, "player": playerName(for: workload), "stopped": true,
+            "server": source.server, "id": "", "seconds": 0, "player": playerName(for: workload), "stopped": true,
         ])
     }
 
@@ -180,9 +256,9 @@ struct AnalysisCoordinator: Sendable {
         return reply.status == 404 || reply.status == 200
     }
 
-    /// Chunk `index` of an item's track for `workload`, whole or not.
-    func chunk(itemId: String, index: Int, workload: String = smoothMotion3D) async throws -> StreamingAnalysisChunk {
-        let reply = try await send("GET", "v1/titles/jellyfin/\(itemId)/\(workload)/chunks/\(index)")
+    /// Chunk `index` of a title's track for `workload`, whole or not.
+    func chunk(source: AnalysisSource, index: Int, workload: String = smoothMotion3D) async throws -> StreamingAnalysisChunk {
+        let reply = try await send("GET", "v1/titles/\(source.server)/\(source.id)/\(workload)/chunks/\(index)")
         switch reply.status {
         case 200:
             return StreamingAnalysisChunk(data: reply.body, isComplete: reply.headers["vergence-chunk-complete"] != "false")
@@ -197,8 +273,9 @@ struct AnalysisCoordinator: Sendable {
 /// a seek, and that it stopped when the track is let go.
 final class AnalysisPlayheadReporter: @unchecked Sendable {
     private let coordinator: AnalysisCoordinator
-    private let itemId: String
+    private let source: AnalysisSource
     private let workload: String
+    private let payload: AnalysisCoordinator.Payload?
     private let lock = NSLock()
     private var lastSent: (seconds: Double, at: Date)?
     private var sending = false
@@ -207,17 +284,18 @@ final class AnalysisPlayheadReporter: @unchecked Sendable {
     /// A playhead this far from where the last report says it should be is a seek.
     private static let seekSeconds = 3.0
 
-    init(coordinator: AnalysisCoordinator, itemId: String, workload: String = AnalysisCoordinator.smoothMotion3D,
-         startSeconds: Double) {
+    init(coordinator: AnalysisCoordinator, source: AnalysisSource, workload: String = AnalysisCoordinator.smoothMotion3D,
+         startSeconds: Double, payload: AnalysisCoordinator.Payload? = nil) {
         self.coordinator = coordinator
-        self.itemId = itemId
+        self.source = source
         self.workload = workload
+        self.payload = payload
         lastSent = (startSeconds, Date())
     }
 
     deinit {
-        let coordinator = coordinator, workload = workload
-        Task.detached(priority: .utility) { await coordinator.stopped(workload: workload) }
+        let coordinator = coordinator, source = source, workload = workload
+        Task.detached(priority: .utility) { await coordinator.stopped(source: source, workload: workload) }
     }
 
     /// Called on the player's thread for every frame; sends only now and then.
@@ -234,10 +312,10 @@ final class AnalysisPlayheadReporter: @unchecked Sendable {
         sending = true
         lastSent = (seconds, now)
         lock.unlock()
-        let coordinator = coordinator, itemId = itemId, workload = workload
+        let coordinator = coordinator, source = source, workload = workload, payload = payload
         Task.detached(priority: .utility) { [weak self] in
             do {
-                try await coordinator.playing(itemId: itemId, seconds: seconds, workload: workload)
+                try await coordinator.playing(source: source, seconds: seconds, workload: workload, payload: payload)
             } catch {
                 AppLogger.filmPlayer.info("Smooth Motion: the analysis server didn't take the playhead (\(error.logCode, privacy: .public))")
             }

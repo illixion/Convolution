@@ -51,8 +51,47 @@ enum YouTubeAdaptiveStreams {
     /// Masters this launch composed, so the surround and refresh logic can
     /// tell them from the surround splice (also served on loopback).
     private static var composed: Set<URL> = []
+    /// The upstream video formats behind each composed master, so Compute Assist
+    /// can hand workers a direct `https://...googlevideo.com` URL instead of loopback.
+    private static var upstreamVideos: [URL: [YouTubeAdaptiveFormat]] = [:]
 
     static func isComposed(_ url: URL) -> Bool { composed.contains(url) }
+
+    /// The best direct upstream video format behind a composed loopback master,
+    /// capped at `min(preferredHeight ?? 1080, 1080)` for fast worker decoding.
+    static func analysisVariant(for masterURL: URL, preferredHeight: Int?) -> YouTubeRenditions.VariantStream? {
+        guard let formats = upstreamVideos[masterURL], !formats.isEmpty else { return nil }
+        let cap = min(preferredHeight ?? 1080, 1080)
+        let usable = formats.filter {
+            let scheme = $0.url.scheme?.lowercased()
+            return (scheme == "http" || scheme == "https")
+                && $0.url.host != "127.0.0.1" && $0.url.host != "localhost"
+                && ($0.width ?? 0) > 0 && ($0.height ?? 0) > 0
+        }
+        guard !usable.isEmpty else { return nil }
+        let capped = usable.filter { YouTubeRenditions.sizeClass(width: $0.width!, height: $0.height!) <= cap }
+        let pool = capped.isEmpty ? usable : capped
+        let chosen = pool.max { a, b in
+            let ah = YouTubeRenditions.sizeClass(width: a.width!, height: a.height!)
+            let bh = YouTubeRenditions.sizeClass(width: b.width!, height: b.height!)
+            if ah != bh { return capped.isEmpty ? ah > bh : ah < bh }
+            let af = a.framesPerSecond ?? 30, bf = b.framesPerSecond ?? 30
+            if af != bf { return af < bf }
+            let aH264 = a.codecs.lowercased().hasPrefix("avc1") ? 1 : 0
+            let bH264 = b.codecs.lowercased().hasPrefix("avc1") ? 1 : 0
+            return aH264 < bH264
+        }
+        guard let f = chosen, let w = f.width, let h = f.height else { return nil }
+        return YouTubeRenditions.VariantStream(
+            url: f.url,
+            width: w,
+            height: h,
+            sizeClass: YouTubeRenditions.sizeClass(width: w, height: h),
+            framesPerSecond: Double(f.framesPerSecond ?? 30),
+            codec: YouTubeRenditions.normalizedCodec(f.codecs),
+            isHDR: f.videoRange != "SDR"
+        )
+    }
 
     /// The master's loopback URL for `adaptive`, or nil when it lists no
     /// video this device plays or no AAC audio or a step fails.
@@ -70,6 +109,7 @@ enum YouTubeAdaptiveStreams {
             guard let text = master(video: videos, audio: audios),
                   let url = await LoopbackPlaylistServer.shared.publish(text) else { return nil }
             composed.insert(url)
+            upstreamVideos[url] = video
             AppLogger.youtube.info("Composed an HLS master from adaptive formats: \(videos.count, privacy: .public) sizes, \(audios.count, privacy: .public) audio tracks")
             return url
         } catch {

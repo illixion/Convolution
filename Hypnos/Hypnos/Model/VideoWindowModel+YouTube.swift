@@ -174,6 +174,7 @@ extension VideoWindowModel {
             self.updatePictureResolutionCap()
             await self.playChosenYouTubeRendition(swapping: !resolvesRenderer)
             if resolvesRenderer, !Task.isCancelled { self.resolvePlaybackRenderer() }
+            if !Task.isCancelled { self.loadSharedFields() }
             if !Task.isCancelled { self.startYouTubeSurround() }
         }
     }
@@ -225,6 +226,65 @@ extension VideoWindowModel {
         }
         stallMonitor.noteStepped(at: .now)
         video.streamURL = target
+    }
+
+    // MARK: Compute Assist
+
+    /// Builds the `vergence` `MediaInfo` and ephemeral upstream stream URL for
+    /// this YouTube video. Returns nil for live streams, videos without a known
+    /// duration, or when no non-loopback upstream URL is available yet.
+    func youTubeAnalysisPayload() -> AnalysisCoordinator.Payload? {
+        guard let id = youTubeID, !isYouTubeLive else { return nil }
+        let totalDuration = (video.duration ?? 0) > 0 ? video.duration! : duration
+        guard totalDuration > 0 else { return nil }
+        let preferredHeight = youTubeChosenHeight ?? youTubeAutoHeight
+
+        let streamURL: URL
+        let width: Int
+        let height: Int
+        let fps: Double
+        let codec: String
+
+        if let master = youTubeMaster,
+           let variant = YouTubeAdaptiveStreams.analysisVariant(for: master.url, preferredHeight: preferredHeight)
+               ?? YouTubeRenditions.analysisVariant(in: master.text, preferredHeight: preferredHeight) {
+            streamURL = variant.url
+            width = variant.width
+            height = variant.height
+            fps = variant.framesPerSecond
+            codec = variant.codec
+        } else if let scheme = video.streamURL.scheme?.lowercased(), scheme == "http" || scheme == "https",
+                  video.streamURL.host != "127.0.0.1", video.streamURL.host != "localhost",
+                  let size = pictureSize, size.width > 0, size.height > 0 {
+            streamURL = video.streamURL
+            width = Int(size.width.rounded())
+            height = Int(size.height.rounded())
+            fps = pictureFrameRate ?? 30
+            codec = ""
+        } else {
+            return nil
+        }
+
+        guard width > 0, height > 0, width % 4 == 0, height % 4 == 0 else { return nil }
+        let rate = fps > 0 ? fps : 30
+        let rational: (Int, Int) = [(24000, 1001), (30000, 1001), (60000, 1001), (48000, 1001), (120000, 1001)]
+            .first { abs(rate - Double($0.0) / Double($0.1)) < 0.005 }
+            ?? (abs(rate - rate.rounded()) < 0.005 && rate >= 1
+                ? (Int(rate.rounded()), 1)
+                : (max(Int((rate * 1000).rounded()), 1), 1000))
+        let media: [String: any Sendable] = [
+            "durationSeconds": totalDuration,
+            "frameRate": ["num": rational.0, "den": rational.1],
+            "width": width,
+            "height": height,
+            "codec": codec,
+            "stereo": "mono",
+            "identity": "\(id.rawValue):\(width)x\(height)@\(rational.0)/\(rational.1)",
+        ]
+        return AnalysisCoordinator.Payload(
+            media: media,
+            stream: ["url": streamURL.absoluteString]
+        )
     }
 
     // MARK: Quality

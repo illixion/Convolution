@@ -6,6 +6,7 @@
 
 import DebugTrace
 import Foundation
+import VergenceApple
 
 /// Configuration for Stash server connection
 struct StashServerConfig {
@@ -66,6 +67,83 @@ actor StashAPIClient {
 
     var graphQLEndpoint: URL {
         config.serverURL.appendingPathComponent("graphql")
+    }
+
+    /// This device's Stash server address and API key (empty when Stash has no login),
+    /// for an analysis coordinator's workers (`credentials.stash` on `POST /v1/playing`).
+    /// Only ever sent over a secure channel (paired TLS-PSK or loopback).
+    func analysisCredential() -> [String: any Sendable]? {
+        let scheme = config.serverURL.scheme?.lowercased()
+        guard scheme == "http" || scheme == "https" else { return nil }
+        return ["url": config.serverURL.absoluteString, "key": config.apiKey ?? ""]
+    }
+
+    /// What an analysis coordinator without a Stash key needs to know of a scene
+    /// (`vergence` `MediaInfo`: duration, frame rate, dimensions, codec, stereo layout
+    /// and oshash/identity), mirroring `vergence`'s `Stash::info`.
+    func analysisMedia(sceneId: String, stereoFallback: StereoscopicFormat? = nil) async -> [String: any Sendable]? {
+        struct Response: Decodable {
+            struct Fingerprint: Decodable { let type: String; let value: String }
+            struct File: Decodable {
+                let basename: String?
+                let size: Int64?
+                let duration: Double?
+                let frame_rate: Double?
+                let width: Int?
+                let height: Int?
+                let video_codec: String?
+                let fingerprints: [Fingerprint]?
+            }
+            struct Tag: Decodable { let name: String }
+            struct Scene: Decodable { let id: String; let files: [File]?; let tags: [Tag]? }
+            let findScene: Scene?
+        }
+        let query = """
+        query FindSceneAnalysis($id: ID!) {
+            findScene(id: $id) {
+                id
+                files {
+                    basename
+                    size
+                    duration
+                    frame_rate
+                    width
+                    height
+                    video_codec
+                    fingerprints { type value }
+                }
+                tags { name }
+            }
+        }
+        """
+        guard let response: Response = try? await self.query(query, variables: ["id": sceneId]),
+              let scene = response.findScene,
+              let file = scene.files?.first,
+              let duration = file.duration, duration > 0 else { return nil }
+        let rate = (file.frame_rate ?? 0) > 0 ? file.frame_rate! : 30.0
+        let rational: (Int, Int) = [(24000, 1001), (30000, 1001), (60000, 1001), (48000, 1001), (120000, 1001)]
+            .first { abs(rate - Double($0.0) / Double($0.1)) < 0.005 }
+            ?? (abs(rate - rate.rounded()) < 0.005 && rate >= 1
+                ? (Int(rate.rounded()), 1)
+                : (max(Int((rate * 1000).rounded()), 1), 1000))
+        let identity = file.fingerprints?.first(where: { $0.type == "oshash" })?.value
+            ?? "\(file.size ?? 0):\(Int((duration * 1000).rounded()))"
+        let stereo: String = switch stereoFallback {
+        case .halfSideBySide: "halfSideBySide"
+        case .sideBySide: "fullSideBySide"
+        case .halfOverUnder: "halfTopAndBottom"
+        case .overUnder: "fullTopAndBottom"
+        case nil: "mono"
+        }
+        return [
+            "durationSeconds": duration,
+            "frameRate": ["num": rational.0, "den": rational.1],
+            "width": file.width ?? 0,
+            "height": file.height ?? 0,
+            "codec": file.video_codec ?? "",
+            "stereo": stereo,
+            "identity": identity,
+        ]
     }
 
     // MARK: - Generic GraphQL Query

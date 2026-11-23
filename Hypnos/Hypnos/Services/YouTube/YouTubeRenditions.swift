@@ -98,6 +98,79 @@ enum YouTubeRenditions {
     private static let hdrRefusedKey = "youtube.hdrRefusedOnOSVersion"
     private static var osVersion: String { ProcessInfo.processInfo.operatingSystemVersionString }
 
+    /// One upstream variant stream from a YouTube HLS master, for Compute Assist
+    /// workers (`vergence`) to decode directly without going through this device's
+    /// loopback playlist server.
+    struct VariantStream: Sendable {
+        let url: URL
+        let width: Int
+        let height: Int
+        let sizeClass: Int
+        let framesPerSecond: Double
+        let codec: String
+        let isHDR: Bool
+    }
+
+    /// Picks the best upstream (non-loopback) variant playlist in `master` for
+    /// Compute Assist workers: capped at `min(preferredHeight ?? 1080, 1080)` so
+    /// workers don't waste GPU decoding 4K for ≤1080p models, matching the playing
+    /// rendition's frame rate, and preferring H.264 for fast decode.
+    static func analysisVariant(in master: String, preferredHeight: Int?,
+                                preferringHDR: Bool = prefersHDR) -> VariantStream? {
+        let lines = master.components(separatedBy: .newlines)
+        var streams: [VariantStream] = []
+        var index = 0
+        while index < lines.count {
+            let line = lines[index]
+            if line.hasPrefix("#EXT-X-STREAM-INF:") {
+                let uriLine = (index + 1 < lines.count ? lines[index + 1] : "")
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                index += 2
+                guard let url = URL(string: uriLine),
+                      let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https",
+                      url.host != "127.0.0.1", url.host != "localhost" else { continue }
+                let attributes = YouTubeManifestComposer.parseAttributes(String(line.dropFirst("#EXT-X-STREAM-INF:".count)))
+                guard let size = attributes.value(for: "RESOLUTION").flatMap(Self.resolution) else { continue }
+                let sizeClass = Self.sizeClass(width: size.width, height: size.height)
+                let fps = attributes.value(for: "FRAME-RATE").flatMap(Double.init) ?? 30
+                let range = attributes.value(for: "VIDEO-RANGE")?.uppercased()
+                let isHDR = range == "PQ" || range == "HLG"
+                let codec = normalizedCodec(attributes.value(for: "CODECS"))
+                streams.append(VariantStream(url: url, width: size.width, height: size.height,
+                                             sizeClass: sizeClass, framesPerSecond: fps,
+                                             codec: codec, isHDR: isHDR))
+                continue
+            }
+            index += 1
+        }
+        guard !streams.isEmpty else { return nil }
+        let cap = min(preferredHeight ?? 1080, 1080)
+        // Prefer variants within the cap; fall back to the smallest variant if all exceed it.
+        let candidates = streams.filter { $0.sizeClass <= cap }
+        let pool = candidates.isEmpty ? streams : candidates
+        let targetHeight = candidates.isEmpty
+            ? (pool.map(\.sizeClass).min() ?? cap)
+            : (pool.map(\.sizeClass).max() ?? cap)
+        let atHeight = pool.filter { $0.sizeClass == targetHeight }
+        // Keep the highest frame rate at that height (matches the player's rendition),
+        // then prefer SDR H.264 unless HDR is preferred and offered.
+        let maxFPS = atHeight.map(\.framesPerSecond).max() ?? 30
+        let atFPS = atHeight.filter { abs($0.framesPerSecond - maxFPS) < 0.5 }
+        let useHDR = preferringHDR && atFPS.contains(where: \.isHDR)
+        let rangePool = atFPS.filter { $0.isHDR == useHDR }
+        let finalPool = rangePool.isEmpty ? atFPS : rangePool
+        return finalPool.first(where: { $0.codec == "h264" }) ?? finalPool.first
+    }
+
+    static func normalizedCodec(_ codecsAttribute: String?) -> String {
+        guard let raw = codecsAttribute?.lowercased() else { return "" }
+        if raw.contains("avc1") || raw.contains("h264") { return "h264" }
+        if raw.contains("vp09") || raw.contains("vp9") { return "vp9" }
+        if raw.contains("av01") || raw.contains("av1") { return "av1" }
+        if raw.contains("hvc1") || raw.contains("hev1") || raw.contains("hevc") { return "hevc" }
+        return ""
+    }
+
     /// One `#EXT-X-STREAM-INF` (or I-frame) line's size class, frame rate
     /// and dynamic range; nil when it names no size.
     private struct Variant {

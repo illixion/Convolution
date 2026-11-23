@@ -934,34 +934,76 @@ final class VideoWindowModel {
         VideoPlaybackRestore.record(windowID: windowValueId, identity: video.identity, seconds: currentTime, paused: paused)
     }
 
-    /// Looks for the analysis track of a 3D Library title: by its Jellyfin
-    /// item id, else its name. A 2D Library title's comes from an analysis
-    /// coordinator, if one is set.
-    private func loadSharedFields() {
+    /// Which Compute Assist source this window's video belongs to (Jellyfin,
+    /// Stash, or non-live YouTube), or nil for local/Photos/VR/live videos.
+    var analysisSource: AnalysisSource? {
+        guard !isVRVideo else { return nil }
+        if let itemId = libraryItemId { return .jellyfin(id: itemId) }
+        if let stashId = video.stashId { return .stash(id: stashId) }
+        #if HYPNOS_YOUTUBE
+        if let yt = youTubeID, !isYouTubeLive { return .youtube(id: yt.rawValue) }
+        #endif
+        return nil
+    }
+
+    /// Per-request metadata/credentials/stream URL for Compute Assist, depending
+    /// on the source. Returns nil for YouTube until its upstream stream and
+    /// duration are resolved.
+    private func analysisPayload(for source: AnalysisSource) async -> AnalysisCoordinator.Payload? {
+        switch source {
+        case .jellyfin:
+            return nil
+        case .stash:
+            let credential = await appModel.apiClient.analysisCredential()
+            return AnalysisCoordinator.Payload(
+                credentials: credential.map { ["stash": $0] },
+                stashClient: appModel.apiClient,
+                stereoFallback: video.stereoscopicFormat
+            )
+        case .youtube:
+            #if HYPNOS_YOUTUBE
+            return youTubeAnalysisPayload()
+            #else
+            return nil
+            #endif
+        }
+    }
+
+    /// Looks for the analysis track of a 3D or 2D title (Jellyfin, Stash, or
+    /// YouTube). For Jellyfin 3D titles, checks local files and the Jellyfin
+    /// plugin first; otherwise uses the configured Vergence coordinator.
+    func loadSharedFields() {
         sharedFieldsTask?.cancel()
         sharedFields = nil
         monoSharedFields = nil
         loadDepthTrack()
         loadAIHDR()
-        guard let itemId = libraryItemId else { return }
+        guard let source = analysisSource else { return }
         let identity = video.identity, name = video.title ?? ""
+        let startSeconds = max(currentTime, streamSwitchStart ?? 0)
         guard video.isStereoscopic else {
             sharedFieldsTask = Task { [weak self] in
-                let fields = await SmoothMotionTracks.monoFields(id: itemId)
-                guard !Task.isCancelled, let self, self.video.identity == identity else { return }
+                guard let self else { return }
+                let payload = await self.analysisPayload(for: source)
+                if case .youtube = source, payload == nil { return }
+                let fields = await SmoothMotionTracks.monoFields(source: source, startSeconds: startSeconds, payload: payload)
+                guard !Task.isCancelled, self.video.identity == identity else { return }
                 self.monoSharedFields = fields
             }
             return
         }
         sharedFieldsTask = Task { [weak self] in
-            let fields = await SmoothMotionTracks.fields(name: name, id: itemId)
-            guard !Task.isCancelled, let self, self.video.identity == identity else { return }
+            guard let self else { return }
+            let payload = await self.analysisPayload(for: source)
+            if case .youtube = source, payload == nil { return }
+            let fields = await SmoothMotionTracks.fields(source: source, name: name, startSeconds: startSeconds, payload: payload)
+            guard !Task.isCancelled, self.video.identity == identity else { return }
             self.sharedFields = fields
         }
     }
 
-    /// Asks the analysis coordinator for this 2D Library title's AI 3D depth
-    /// while real-time AI 3D is on (the worker's depth costs it far more than
+    /// Asks the analysis coordinator for this 2D title's AI 3D depth while
+    /// real-time AI 3D is on (the worker's depth costs it far more than
     /// flow, so nothing is asked for otherwise).
     private func loadDepthTrack() {
         depthTrackTask?.cancel()
@@ -970,11 +1012,15 @@ final class VideoWindowModel {
             depthTrackID += 1
         }
         guard pseudo3DEnabled, pseudo3DDepthMode == .realtime, !video.isStereoscopic,
-              let itemId = libraryItemId else { return }
+              let source = analysisSource else { return }
         let identity = video.identity
+        let startSeconds = max(pseudo3DEngageResumeTime ?? 0, currentTime)
         depthTrackTask = Task { [weak self] in
-            let found = await SmoothMotionTracks.depthTrack(id: itemId, startSeconds: self?.pseudo3DEngageResumeTime ?? 0)
-            guard !Task.isCancelled, let self, self.video.identity == identity, var track = found else { return }
+            guard let self else { return }
+            let payload = await self.analysisPayload(for: source)
+            if case .youtube = source, payload == nil { return }
+            let found = await SmoothMotionTracks.depthTrack(source: source, startSeconds: startSeconds, payload: payload)
+            guard !Task.isCancelled, self.video.identity == identity, var track = found else { return }
             // Playback outran the worker: the device's model makes the depth from
             // here on (switching back and forth would make the depth jump), and
             // the viewer is told why the server's depth stopped.
@@ -989,18 +1035,25 @@ final class VideoWindowModel {
         }
     }
 
-    /// Asks the analysis coordinator for this SDR Library title's gain grids
-    /// while AI HDR for Videos is on (and lets them go when it's off).
+    /// Asks the analysis coordinator for this SDR title's gain grids while AI
+    /// HDR for Videos is on (and lets them go when it's off).
     func loadAIHDR() {
         aiHDRTask?.cancel()
         aiHDR = nil
-        guard appModel.aiHDRVideos, !video.isStereoscopic, let itemId = libraryItemId else { return }
-        // A title the Library knows is HDR already has its own highlights.
+        guard appModel.aiHDRVideos, !video.isStereoscopic, let source = analysisSource else { return }
+        // A title known to be HDR already has its own highlights.
         if let range = librarySource?.range, range.kind != .sdr { return }
+        #if HYPNOS_YOUTUBE
+        if case .youtube = source, let master = youTubeMaster, YouTubeRenditions.offersHDR(master.text) { return }
+        #endif
         let identity = video.identity
+        let startSeconds = max(currentTime, streamSwitchStart ?? 0)
         aiHDRTask = Task { [weak self] in
-            let grids = await SmoothMotionTracks.gainGrids(id: itemId)
-            guard !Task.isCancelled, let self, self.video.identity == identity else { return }
+            guard let self else { return }
+            let payload = await self.analysisPayload(for: source)
+            if case .youtube = source, payload == nil { return }
+            let grids = await SmoothMotionTracks.gainGrids(source: source, startSeconds: startSeconds, payload: payload)
+            guard !Task.isCancelled, self.video.identity == identity else { return }
             self.aiHDR = grids
         }
     }
@@ -1227,8 +1280,15 @@ final class VideoWindowModel {
 
     func notePictureSize(_ size: CGSize) {
         guard size.width > 0, size.height > 0, size != pictureSize else { return }
+        let wasNil = pictureSize == nil
         pictureSize = size
         latchSmartConditions()
+        #if HYPNOS_YOUTUBE
+        if wasNil, youTubeID != nil, youTubeMaster == nil, !isYouTubeLive,
+           monoSharedFields == nil, sharedFields == nil {
+            loadSharedFields()
+        }
+        #endif
     }
 
     /// A measured rate, kept as the standard rate it is; a measurement that
@@ -1342,6 +1402,12 @@ final class VideoWindowModel {
         nextEpisodeTask?.cancel()
         audioTracksTask?.cancel()
         sharedFieldsTask?.cancel()
+        depthTrackTask?.cancel()
+        aiHDRTask?.cancel()
+        sharedFields = nil
+        monoSharedFields = nil
+        depthTrack = nil
+        aiHDR = nil
         serverTranscodeTask?.cancel()
         appModel.unregisterWindowModel(self)
         if popOutWindowValue != nil {
