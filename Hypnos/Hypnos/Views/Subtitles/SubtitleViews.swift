@@ -240,10 +240,12 @@ struct SubtitleDelayControl: View {
 struct SubtitleOverlay: View {
     let controller: SubtitleController
     var pictureAspect: CGFloat?
+    /// Room kept under the lower cues for controls over the picture.
+    var bottomInset: CGFloat = 0
     let filmTime: @MainActor () -> Double
 
     var body: some View {
-        RAVESubtitleOverlay(track: controller.cues, pictureAspect: pictureAspect) {
+        RAVESubtitleOverlay(track: controller.cues, pictureAspect: pictureAspect, bottomInset: bottomInset) {
             controller.cueTime(forFilmTime: filmTime())
         }
         .subtitleStyled()

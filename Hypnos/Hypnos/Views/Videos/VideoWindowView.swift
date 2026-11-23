@@ -421,9 +421,11 @@ struct VideoWindowView: View {
                     // them drawn into it instead (see StereoSubtitleFeeder).
                     if !appModel.allWindowsHidden, !windowModel.showsStereoPicture,
                        !cinemaShowsScreen, !flatSubtitlesBelow {
+                        // Only the lower cues move up for the controls: a cue
+                        // placed at the top went past the window's edge.
                         SubtitleOverlay(controller: windowModel.subtitles,
-                                        pictureAspect: windowModel.videoAspectRatio) { windowModel.currentTime }
-                            .offset(y: -subtitleLift)
+                                        pictureAspect: windowModel.videoAspectRatio,
+                                        bottomInset: subtitleLift) { windowModel.currentTime }
                     }
                 }
 
