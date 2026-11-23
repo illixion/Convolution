@@ -523,6 +523,11 @@ struct FilmPlayerView: View {
                         }
                         .frame(depth: 0)
                     }
+                // Until the first picture is decoded (a disc's 3D takes
+                // seconds) the window was empty and see-through.
+                if !player.video.isPrimed, player.video.isLoaded, !cinema.hidesPicture(for: .film) {
+                    FilmPictureLoadingCard(decodesOnDevice: player.video.pictureSource != nil)
+                }
                 if cinema.hidesPicture(for: .film), !cinema.windowVanishes(for: .film) {
                     CinemaBigScreenCard(owner: .film, onTap: { toggleChrome() })
                 }
@@ -1575,3 +1580,35 @@ struct FilmTelemetry: View {
     }
 }
 
+
+/// What the film window shows before its first picture: after a moment, so a
+/// seek that primes at once never flashes it.
+private struct FilmPictureLoadingCard: View {
+    let decodesOnDevice: Bool
+    @State private var shown = false
+
+    var body: some View {
+        ZStack {
+            if shown {
+                VStack(spacing: 14) {
+                    ProgressView()
+                    Text(decodesOnDevice ? "Decoding the picture on this device…" : "Loading the picture…")
+                        .font(.headline)
+                }
+                .padding(28)
+                #if os(visionOS)
+                .glassBackgroundEffect()
+                #else
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20))
+                #endif
+                .transition(.opacity)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .allowsHitTesting(false)
+        .task {
+            try? await Task.sleep(for: .milliseconds(600))
+            withAnimation(.easeInOut(duration: 0.25)) { shown = true }
+        }
+    }
+}
