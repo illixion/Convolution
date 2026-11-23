@@ -263,6 +263,10 @@ struct FilmPlayerView: View {
             }
             // Stable Depth is read when the realtime source is built,
             // Smooth Motion when the source attaches.
+            // Swap Eyes: the playing pair is cropped the other way from the next frame.
+            .onChange(of: session.stereoEyesReversed) { _, reversed in
+                stereoLayout?.eyesReversed = reversed
+            }
             .onChange(of: appModel.stableDepth) { _, _ in
                 if stereoSource != nil, stereoLayout == nil {
                     stopStereo(keepingPosition: false)
@@ -838,7 +842,7 @@ struct FilmPlayerView: View {
     private func startStereo() {
         guard stereoSource == nil, !cinema.mode(for: .film).showsPicture else { return }
         // A 3D film already has both eyes; only a flat one needs depth.
-        let layout = session.stereoFormat?.packedLayout(eyesReversed: false)
+        let layout = session.stereoFormat?.packedLayout(eyesReversed: session.stereoEyesReversed)
         guard layout != nil || CoreMLDepthProvider.hasAvailableModel(role: .realtime) else {
             showsDepthSetup = true
             return
@@ -874,6 +878,7 @@ struct FilmPlayerView: View {
         mountedDepthModelName = appModel.realtimeDepthModelName
         stereoSource = source
         session.stereoEnabled = true
+        session.stereoIsPacked = layout != nil
         stereoLoadStrikes = 0
         stereoLoadGraceUntil = .now.addingTimeInterval(5)
         // Re-prime from the keyframe containing the current position. The film
@@ -906,6 +911,7 @@ struct FilmPlayerView: View {
         player.video.onSampleBuffer = nil
         player.video.onFlush = nil
         session.stereoEnabled = false
+        session.stereoIsPacked = false
         // The flat picture sat hidden while the stereo one showed; re-prime it
         // at the position the toggle was pressed at, so leaving 3D lands
         // exactly where 3D was, whatever the hidden renderer did meanwhile.
@@ -1097,7 +1103,13 @@ struct FilmTransport: View {
                 }
                 PlayerPopoverSectionHeader("Sound and Picture")
                 #if os(visionOS)
-                if stereoEnabled {
+                if stereoEnabled, session.stereoIsPacked {
+                    // The film's own pair: where its depth sits, and its eyes.
+                    PlayerStepRow(title: "Depth Position",
+                                  value: Self.depthPositionText(session.stereoSettings.packedDepthShift),
+                                  decrease: { nudgeDepthPosition(-0.0025) }, increase: { nudgeDepthPosition(0.0025) })
+                    Toggle("Swap Eyes", isOn: $session.stereoEyesReversed)
+                } else if stereoEnabled {
                     PlayerStepRow(title: "Convergence",
                                   value: String(format: "%.2f", session.stereoSettings.convergence),
                                   decrease: { nudgeConvergence(-0.05) }, increase: { nudgeConvergence(0.05) })
@@ -1306,6 +1318,18 @@ struct FilmTransport: View {
     private func nudgeConvergence(_ delta: Double) {
         session.stereoSettings.convergence = min(max(session.stereoSettings.convergence + delta, 0), 1)
     }
+
+    private func nudgeDepthPosition(_ delta: Double) {
+        let range = Pseudo3DSettings.packedDepthShiftRange
+        let next = (session.stereoSettings.packedDepthShift + delta) * 10_000
+        session.stereoSettings.packedDepthShift = min(max(next.rounded() / 10_000, range.lowerBound), range.upperBound)
+    }
+
+    /// "As mastered", "Back 1.0%", "Forward 0.5%": the shift as a share of the picture's width.
+    static func depthPositionText(_ shift: Double) -> String {
+        guard abs(shift) >= 0.0001 else { return "As Mastered" }
+        return String(format: "%@ %.2g%%", shift > 0 ? "Back" : "Forward", abs(shift) * 100)
+    }
     #endif
 
     private func menuChanged(_ name: String, _ open: Bool) {
@@ -1362,7 +1386,19 @@ struct FilmAdjustmentsView: View {
         }
         #endif
         #if os(visionOS)
-        if session.stereoEnabled {
+        if session.stereoEnabled, session.stereoIsPacked {
+            Section("3D") {
+                LabeledContent("Depth Position", value: FilmTransport.depthPositionText(session.stereoSettings.packedDepthShift))
+                Slider(value: $session.stereoSettings.packedDepthShift, in: Pseudo3DSettings.packedDepthShiftRange)
+                Text("Moves the whole film behind the window (right) or toward you (left); the middle is the film as mastered.")
+                    .font(.caption)
+                Button("As Mastered") { session.stereoSettings.packedDepthShift = 0 }
+                    .disabled(session.stereoSettings.packedDepthShift == 0)
+                Toggle("Swap Eyes", isOn: $session.stereoEyesReversed)
+                Text("For a film whose depth looks inside out: near things far and far things near.")
+                    .font(.caption)
+            }
+        } else if session.stereoEnabled {
             Section("3D") {
                 Slider(value: $session.stereoSettings.convergence, in: 0...1)
                 Text("Convergence: higher pushes the scene back; at 1 nothing crosses the window frame.")

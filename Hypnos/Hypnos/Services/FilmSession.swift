@@ -108,6 +108,12 @@ final class FilmSession {
     // the decoder, while both windows edit this same presentation state.
     var stereoEnabled = false
     var stereoSettings = Pseudo3DSettings.default
+    /// The 3D playing is the film's own pair (a disc, SBS, OU), not AI 3D:
+    /// its controls are Swap Eyes and Depth Position, not Convergence.
+    var stereoIsPacked = false
+    /// The film's own pair plays with its eyes exchanged (a pair mastered or
+    /// remuxed the wrong way round). Kept for the session, not per film.
+    var stereoEyesReversed = false
     /// The stereo source whose tap is on the player's picture. A film window
     /// closing late (after the next one opened) clears only its own.
     @ObservationIgnored var stereoTapOwner: ObjectIdentifier?

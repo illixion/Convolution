@@ -47,6 +47,25 @@ struct VideoAdjustmentsWindowView: View {
                         ) : nil
                     )
                     .padding(20)
+                    #if os(visionOS)
+                    // A 3D video's own pair (live 3D): where its depth sits.
+                    // Swap Eyes is in the 3D panel.
+                    if target.liveStereoLayout != nil, target.showsStereoPicture {
+                        VStack(alignment: .leading, spacing: 8) {
+                            LabeledContent("Depth Position",
+                                           value: FilmTransport.depthPositionText(bindable.pseudo3DSettings.wrappedValue.packedDepthShift))
+                            Slider(value: bindable.pseudo3DSettings.packedDepthShift, in: Pseudo3DSettings.packedDepthShiftRange)
+                            HStack {
+                                Text("Moves the whole video behind the window (right) or toward you (left).")
+                                    .font(.caption).foregroundStyle(.secondary)
+                                Spacer()
+                                Button("As Mastered") { target.pseudo3DSettings.packedDepthShift = 0 }
+                                    .disabled(target.pseudo3DSettings.packedDepthShift == 0)
+                            }
+                        }
+                        .padding([.horizontal, .bottom], 20)
+                    }
+                    #endif
                     // The timing offset is in the player's Subtitles menu.
                     #if os(visionOS)
                     if target.subtitles.selected != nil {
