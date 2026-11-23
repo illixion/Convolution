@@ -66,6 +66,9 @@ final class MatroskaFilmAudioSource: FilmAudioSource, @unchecked Sendable {
         MatroskaFilmAudioSource(itemID: itemID, audioStream: audioStream, shared: shared)
     }
 
+    /// The most channels any track here decodes to (8 for a 7.1).
+    var mostChannels: Int { shared.reader.tracks.map(\.channels).max() ?? 0 }
+
     private var track: MatroskaAudioReader.Track? {
         let tracks = shared.reader.tracks
         return tracks.first { Int($0.number) == audioStream } ?? tracks.first(where: \.isDefault) ?? tracks.first

@@ -508,6 +508,14 @@ final class FilmSession {
         await player.load(picture: picture, audio: await ownSound())
     }
 
+    /// The Library file itself (Jellyfin's static stream, authenticated by
+    /// query, as the on-device remux reads it), for reading its own sound.
+    func fileStreamURL(itemID: String) -> URL? {
+        guard let serverURL, let token = effectiveToken else { return nil }
+        return serverURL.appending(path: "Videos/\(itemID)/stream")
+            .appending(queryItems: [.init(name: "static", value: "true"), .init(name: "ApiKey", value: token)])
+    }
+
     /// The plugin's object audio for `itemID`, as the film player fetches it
     /// (quality and edition applied), for a video window's film; nil without
     /// a signed-in server.

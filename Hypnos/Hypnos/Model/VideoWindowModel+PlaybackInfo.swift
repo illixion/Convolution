@@ -88,7 +88,11 @@ extension VideoWindowModel {
         if objectAudioActive {
             let film = objectAudioPlayer
             let quality = film.audioQuality.isEmpty ? "" : " (\(film.audioQuality))"
-            reasons.append("its sound is the server's object audio, \(film.elements.count) sources\(quality), not the file's own")
+            if objectAudio?.isOwnSound == true {
+                reasons.append("its \(film.elements.count)-channel sound is decoded on this device and placed around you, every channel kept")
+            } else {
+                reasons.append("its sound is the server's object audio, \(film.elements.count) sources\(quality), not the file's own")
+            }
         }
 
         let displaysHDR = AVPlayer.eligibleForHDRPlayback

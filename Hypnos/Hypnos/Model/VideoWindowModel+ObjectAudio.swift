@@ -15,9 +15,17 @@
  window (`VideoWindowView`).
 
  While the plugin is asked and the sound loads, the picture is held, so the
- file's soundtrack is never heard first. A film the plugin has no objects
- for plays its own sound as before. tvOS plays object films in the film
+ file's soundtrack is never heard first. tvOS plays object films in the film
  player (`JellyfinLibrary.objectFilmsInVideoWindow`).
+
+ A film the plugin has no objects for plays its own sound, through the
+ player as before, unless that sound has more channels than the player can
+ be given: a Matroska file's 7.1 DTS-HD MA or TrueHD (sideload edition,
+ FFmpeg) has no ALAC layout (ALAC's 8 channels put Lc Rc in front, and
+ Apple's own encoder drops a film's back surrounds), so the remux would drop
+ the track. Such a track plays through the film engine the same way, read
+ from the file on the device (`MatroskaFilmAudioSource`): every channel,
+ lossless, at its speaker position.
  */
 
 import AVFoundation
@@ -33,8 +41,11 @@ final class WindowObjectAudio {
     var follower: FilmAVPlayerFollower?
     /// The plugin has no objects for this film: its own sound plays.
     var unavailable = false
-    /// The plugin has objects for it: the picture waits for them.
+    /// The plugin has objects for it (or its own sound plays through the
+    /// engine): the picture waits for them.
     var hasObjects = false
+    /// The file's own many-channel track, not the plugin's objects.
+    var isOwnSound = false
     var isLoaded = false
 
     init(itemID: String) { self.itemID = itemID }
@@ -54,13 +65,15 @@ extension VideoWindowModel {
         }
         guard let itemID else { return }
         if objectAudio == nil {
-            // Routing found none: the file's own sound, with nothing to ask.
             let known = JellyfinLibrary.knownObjectAudio(itemID: itemID)
-            guard known != false, let client = FilmSession.shared.objectAudioClient(itemID: itemID) else { return }
+            guard let client = FilmSession.shared.objectAudioClient(itemID: itemID) else { return }
             let state = WindowObjectAudio(itemID: itemID)
             state.hasObjects = known == true
             objectAudio = state
-            state.loadTask = Task { [weak self] in await self?.loadObjectAudio(client, state: state) }
+            state.loadTask = Task { [weak self] in
+                // Routing found no objects: only the file's own surround to check.
+                if known == false { await self?.loadOwnSurround(state) } else { await self?.loadObjectAudio(client, state: state) }
+            }
         }
         guard let state = objectAudio, !state.unavailable else { return }
         attachObjectAudioFollower(to: audioPlayer, state: state)
@@ -70,12 +83,49 @@ extension VideoWindowModel {
         let tracks = (try? await client.audioTracks(languages: FilmServerClient.deviceLanguages)) ?? []
         guard objectAudio === state, !Task.isCancelled else { return }
         guard !tracks.isEmpty else {
-            AppLogger.videoWindow.info("Object audio: none from the plugin for this film; its own sound plays")
+            AppLogger.videoWindow.info("Object audio: none from the plugin for this film")
             JellyfinLibrary.noteObjectAudio(itemID: state.itemID, false)
-            giveUpObjectAudio(state)
+            await loadOwnSurround(state)
             return
         }
         state.hasObjects = true
+        await follow(client, state: state)
+    }
+
+    /// The file's own sound through the film engine, when it has more
+    /// channels than the window's player can be given (see the header).
+    private func loadOwnSurround(_ state: WindowObjectAudio) async {
+        // The server's description of the file arrives as the window opens.
+        for _ in 0 ..< 30 where librarySource == nil {
+            try? await Task.sleep(for: .milliseconds(100))
+            guard objectAudio === state, !Task.isCancelled else { return }
+        }
+        guard isMatroskaFile, let url = FilmSession.shared.fileStreamURL(itemID: state.itemID),
+              let source = await MatroskaFilmAudioSource.open(itemID: state.itemID, url: url,
+                                                               durationSeconds: video.duration ?? 0),
+              objectAudio === state, !Task.isCancelled else {
+            if objectAudio === state { giveUpObjectAudio(state) }
+            return
+        }
+        guard source.mostChannels > 6 else {
+            AppLogger.videoWindow.info("Own sound: \(source.mostChannels, privacy: .public) channels at most; the player plays it")
+            giveUpObjectAudio(state)
+            return
+        }
+        AppLogger.videoWindow.info("Own sound: a \(source.mostChannels, privacy: .public)-channel track, played through the film engine")
+        state.hasObjects = true
+        state.isOwnSound = true
+        await follow(source, state: state)
+    }
+
+    /// A Library Matroska file, as the server describes it.
+    private var isMatroskaFile: Bool {
+        guard let container = librarySource?.container?.lowercased() else { return false }
+        return container.split(separator: ",").contains { $0 == "mkv" || $0 == "matroska" || $0 == "webm" }
+    }
+
+    /// Loads `source` into the film engine to follow this window's player.
+    private func follow(_ source: any FilmAudioSource, state: WindowObjectAudio) async {
         // The picture waits from here, so the file's own sound is never heard.
         attachObjectAudioFollower(to: audioPlayer, state: state)
         let film = objectAudioPlayer
@@ -83,11 +133,19 @@ extension VideoWindowModel {
         // not to stop short of it.
         let length = max(duration, video.duration ?? 0, 24 * 3600)
         let start = currentTime.isFinite ? currentTime : 0
-        await film.loadFollowing(audio: client, durationSeconds: length, startAt: start)
+        await film.loadFollowing(audio: source, durationSeconds: length, startAt: start)
         guard objectAudio === state, !Task.isCancelled else { return }
         guard film.hasAudioScene else {
-            AppLogger.videoWindow.error("Object audio: \(film.audioStatus, privacy: .public); the film's own sound plays")
             film.stop()
+            if !state.isOwnSound {
+                // The plugin listed objects but couldn't serve them: the
+                // file's own surround before the player's own sound.
+                AppLogger.videoWindow.error("Object audio: \(film.audioStatus, privacy: .public); trying the file's own sound")
+                state.hasObjects = false
+                await loadOwnSurround(state)
+                return
+            }
+            AppLogger.videoWindow.error("Film engine sound: \(film.audioStatus, privacy: .public); the player's own sound plays")
             giveUpObjectAudio(state)
             return
         }
@@ -97,7 +155,7 @@ extension VideoWindowModel {
         film.setSpeed(playbackSpeed)
         objectAudioActive = true
         refreshAudioTracks()
-        AppLogger.videoWindow.info("Object audio: \(film.elements.count) elements beside the window's picture (\(film.audioQuality, privacy: .public))")
+        AppLogger.videoWindow.info("Film engine sound: \(film.elements.count) elements beside the window's picture (\(state.isOwnSound ? "the file's own" : film.audioQuality, privacy: .public))")
         state.follower?.start()
     }
 
