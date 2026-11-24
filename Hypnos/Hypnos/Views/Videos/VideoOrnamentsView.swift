@@ -154,8 +154,9 @@ struct VideoOrnamentsView: View {
     /// in the Adjustments window.
     @ViewBuilder
     private func menuSections(room: Int) -> some View {
+        PlayerPopoverSectionHeader("Playback")
+        qualityMenu
         if room < 2 {
-            PlayerPopoverSectionHeader("Playback")
             if room < 1 {
                 subtitleMenu
                 audioMenu
@@ -353,8 +354,9 @@ struct VideoOrnamentsView: View {
             }
         }
         #if HYPNOS_YOUTUBE
-        // Only once the video's renditions are known (a backend stream has none).
-        if windowModel.youTubeID != nil, !windowModel.youTubeRenditions.isEmpty {
+        // Show Auto while loading too; the rendition choices appear as soon as
+        // the master has been read. A fallback stream may only offer Auto.
+        if windowModel.youTubeID != nil {
             YouTubeQualityMenu(selected: windowModel.youTubeChosenHeight, renditions: windowModel.youTubeRenditions,
                                label: windowModel.youTubeQualityLabel, badge: windowModel.youTubeQualityBadge,
                                onOpenChanged: { chromeMenu("Quality", opened: $0) }) { height in

@@ -31,12 +31,18 @@ struct YouTubeQualityMenu: View {
                 row("Auto", detail: "The best the connection allows, lowered if 3D can't keep up",
                     isSelected: selected == nil)
             }
-            ForEach(renditions, id: \.height) { rendition in
-                Button {
-                    close()
-                    onSelect(rendition.height)
-                } label: {
-                    row(rendition.title, detail: nil, isSelected: selected == rendition.height)
+            if renditions.isEmpty {
+                Text("Quality options appear when the stream is ready")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(renditions, id: \.height) { rendition in
+                    Button {
+                        close()
+                        onSelect(rendition.height)
+                    } label: {
+                        row(rendition.title, detail: nil, isSelected: selected == rendition.height)
+                    }
                 }
             }
         }
