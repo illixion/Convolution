@@ -40,7 +40,7 @@ enum SmoothMotionTracks {
                 return server
             }
         }
-        guard let coordinator = AnalysisCoordinator.current() else { return nil }
+        guard let coordinator = await AnalysisCoordinator.resolve() else { return nil }
         return await coordinatorFields(coordinator, source: source, startSeconds: startSeconds, payload: payload)
     }
 
@@ -55,7 +55,7 @@ enum SmoothMotionTracks {
 
     static func monoFields(source: AnalysisSource, startSeconds: Double = 0,
                            payload: AnalysisCoordinator.Payload? = nil) async -> AnalysisTrackFieldProvider? {
-        guard let coordinator = AnalysisCoordinator.current() else { return nil }
+        guard let coordinator = await AnalysisCoordinator.resolve() else { return nil }
         return await coordinatorFields(coordinator, source: source, startSeconds: startSeconds,
                                        workload: AnalysisCoordinator.smoothMotion2D, payload: payload)
     }
@@ -66,7 +66,7 @@ enum SmoothMotionTracks {
     /// doesn't hold yet. Nil without a coordinator, or for a 3D title.
     static func depthTrack(source: AnalysisSource, startSeconds: Double = 0,
                            payload: AnalysisCoordinator.Payload? = nil) async -> AnalysisDepthTrack? {
-        guard let coordinator = AnalysisCoordinator.current(),
+        guard let coordinator = await AnalysisCoordinator.resolve(),
               let (track, status) = await coordinatorTrack(coordinator, source: source, startSeconds: startSeconds,
                                                            workload: AnalysisCoordinator.aiDepth,
                                                            payload: payload) else { return nil }
@@ -78,7 +78,7 @@ enum SmoothMotionTracks {
     /// or for a title it won't take (a 3D one).
     static func gainGrids(source: AnalysisSource, startSeconds: Double = 0,
                           payload: AnalysisCoordinator.Payload? = nil) async -> GainGridPlayback? {
-        guard let coordinator = AnalysisCoordinator.current(),
+        guard let coordinator = await AnalysisCoordinator.resolve(),
               let (track, status) = await coordinatorTrack(coordinator, source: source, startSeconds: startSeconds,
                                                            workload: AnalysisCoordinator.aiHDR,
                                                            payload: payload) else { return nil }

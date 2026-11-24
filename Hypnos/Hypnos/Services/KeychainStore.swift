@@ -144,23 +144,77 @@ enum KeychainStore {
 
     @discardableResult
     static func remove(_ key: Key) -> Bool {
+        removeDynamicAccount(key.rawValue)
+    }
+
+    /// Reads a secret stored under a dynamic account identifier (e.g. per-server tokens).
+    static func string(forDynamicAccount account: String) -> String? {
         #if os(macOS) && DEBUG
-        if backend == .debugFile { return DebugFileStore.remove(key) }
+        if backend == .debugFile { return DebugFileStore.string(forAccount: account) }
         #endif
-        let status = SecItemDelete(baseQuery(for: key) as CFDictionary)
-        // Deleting something that was never there is the desired end state.
+        var query = baseQuery(forAccount: account)
+        query[kSecReturnData as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitOne
+        var result: CFTypeRef?
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        guard status == errSecSuccess,
+              let data = result as? Data,
+              let value = String(data: data, encoding: .utf8),
+              !value.isEmpty
+        else { return nil }
+        return value
+    }
+
+    /// Stores or removes a secret under a dynamic account identifier.
+    @discardableResult
+    static func set(_ value: String?, forDynamicAccount account: String) -> Bool {
+        guard let value, !value.isEmpty else {
+            return removeDynamicAccount(account)
+        }
+        #if os(macOS) && DEBUG
+        if backend == .debugFile { return DebugFileStore.set(value, forAccount: account) }
+        #endif
+        let data = Data(value.utf8)
+        let query = baseQuery(forAccount: account)
+        let updateStatus = SecItemUpdate(query as CFDictionary, [kSecValueData as String: data] as CFDictionary)
+        if updateStatus == errSecSuccess { return true }
+        guard updateStatus == errSecItemNotFound else {
+            AppLogger.app.error("Keychain update failed for \(account, privacy: .private(mask: .hash)): OSStatus \(updateStatus)")
+            return false
+        }
+        var insert = query
+        insert[kSecValueData as String] = data
+        insert[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        let addStatus = SecItemAdd(insert as CFDictionary, nil)
+        if addStatus != errSecSuccess {
+            AppLogger.app.error("Keychain add failed for \(account, privacy: .private(mask: .hash)): OSStatus \(addStatus)")
+            return false
+        }
+        return true
+    }
+
+    @discardableResult
+    static func removeDynamicAccount(_ account: String) -> Bool {
+        #if os(macOS) && DEBUG
+        if backend == .debugFile { return DebugFileStore.remove(account: account) }
+        #endif
+        let status = SecItemDelete(baseQuery(forAccount: account) as CFDictionary)
         guard status == errSecSuccess || status == errSecItemNotFound else {
-            AppLogger.app.error("Keychain delete failed for \(key.rawValue, privacy: .public): OSStatus \(status)")
+            AppLogger.app.error("Keychain delete failed for \(account, privacy: .private(mask: .hash)): OSStatus \(status)")
             return false
         }
         return true
     }
 
     private static func baseQuery(for key: Key) -> [String: Any] {
+        baseQuery(forAccount: key.rawValue)
+    }
+
+    private static func baseQuery(forAccount account: String) -> [String: Any] {
         var query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
-            kSecAttrAccount as String: key.rawValue,
+            kSecAttrAccount as String: account,
         ]
         #if os(macOS)
         if backend == .dataProtection {
@@ -265,30 +319,34 @@ enum KeychainStore {
                 .appendingPathComponent("DebugCredentials", isDirectory: true)
         }
 
-        static func string(for key: Key) -> String? {
-            guard let url = directory?.appendingPathComponent(key.rawValue),
+        static func string(for key: Key) -> String? { string(forAccount: key.rawValue) }
+        static func set(_ value: String, for key: Key) -> Bool { set(value, forAccount: key.rawValue) }
+        static func remove(_ key: Key) -> Bool { remove(account: key.rawValue) }
+
+        static func string(forAccount account: String) -> String? {
+            guard let url = directory?.appendingPathComponent(account),
                   let value = try? String(contentsOf: url, encoding: .utf8), !value.isEmpty
             else { return nil }
             return value
         }
 
-        static func set(_ value: String, for key: Key) -> Bool {
+        static func set(_ value: String, forAccount account: String) -> Bool {
             guard let directory else { return false }
             do {
                 try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
                                                         attributes: [.posixPermissions: 0o700])
-                let url = directory.appendingPathComponent(key.rawValue)
+                let url = directory.appendingPathComponent(account)
                 try Data(value.utf8).write(to: url, options: .atomic)
                 try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
                 return true
             } catch {
-                AppLogger.app.error("Debug credential write failed for \(key.rawValue, privacy: .public): \(error.localizedDescription) (\(error.logCode, privacy: .public))")
+                AppLogger.app.error("Debug credential write failed: \(error.localizedDescription) (\(error.logCode, privacy: .public))")
                 return false
             }
         }
 
-        static func remove(_ key: Key) -> Bool {
-            guard let url = directory?.appendingPathComponent(key.rawValue) else { return true }
+        static func remove(account: String) -> Bool {
+            guard let url = directory?.appendingPathComponent(account) else { return true }
             try? FileManager.default.removeItem(at: url)
             return true
         }

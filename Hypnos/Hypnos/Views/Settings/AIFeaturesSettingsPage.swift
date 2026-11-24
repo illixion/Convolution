@@ -148,10 +148,10 @@ struct AIFeaturesSettingsPage: View {
 struct ComputeAssistanceSettingsPage: View {
     /// For the row that opens this page.
     @MainActor static var statusLabel: String {
-        if let paired = AnalysisPairing.record() {
-            return paired.hostName.isEmpty ? "Paired" : paired.hostName
-        }
-        return AnalysisCoordinator.current() == nil ? "Not Set" : "Connected"
+        let enabled = AnalysisServerStore.enabledServers()
+        guard let first = enabled.first else { return "Not Set" }
+        let name = first.name.isEmpty ? "Vergence" : first.name
+        return enabled.count > 1 ? "\(name) +\(enabled.count - 1)" : name
     }
 
     var body: some View {

@@ -1,5 +1,6 @@
 import DebugTrace
 import Foundation
+import Network
 import RAVECompanion
 import RAVEMedia
 import VergenceApple
@@ -108,6 +109,9 @@ struct AnalysisCoordinator: Sendable {
     let transport: Transport
     /// This device among the coordinator's players.
     let player: String
+    /// The server record's id and name, for logging and status.
+    let serverID: String
+    let serverName: String
 
     static let urlKey = "analysisCoordinatorURL"
     static let playerKey = "analysisCoordinatorPlayer"
@@ -124,15 +128,67 @@ struct AnalysisCoordinator: Sendable {
     /// so closing a video early doesn't waste compute on the rest of it.
     static let maxAheadSeconds: Double = 120
 
-    /// The configured coordinator, or nil when there is none.
+    /// What `/v1/health` reports for route & wake auto-discovery.
+    struct HealthInfo: Decodable, Sendable {
+        let service: String?
+        let version: String?
+        let platform: String?
+        let hostId: String?
+        let hostName: String?
+        let pairedPort: UInt16?
+        let httpPort: UInt16?
+        let lan: [String]?
+        let tailscale: [String]?
+        let macs: [String]?
+    }
+
+    /// Synchronous check returning the highest-priority enabled server, or nil when none are set.
+    /// For actual playback, prefer `await AnalysisCoordinator.resolve()` which handles priority
+    /// failover, LAN vs Tailscale route selection, and Wake-on-LAN / macOS TCP-SYN wake.
     static func current() -> AnalysisCoordinator? {
-        if let client = AnalysisPairing.client() {
-            return AnalysisCoordinator(transport: .paired(client), player: playerID())
+        for server in AnalysisServerStore.enabledServers() {
+            if let coord = make(for: server, preferredHost: nil) { return coord }
         }
-        guard let text = HypnosDefaults.store.string(forKey: urlKey)?.trimmingCharacters(in: .whitespaces),
-              !text.isEmpty, let url = URL(string: text), url.scheme == "http" || url.scheme == "https",
-              let token = KeychainStore.string(for: .analysisCoordinatorToken), !token.isEmpty else { return nil }
-        return AnalysisCoordinator(transport: .http(baseURL: url, token: token), player: playerID())
+        return nil
+    }
+
+    /// Resolves the highest-priority reachable server, preferring same-LAN, then Tailscale,
+    /// then waking sleeping LAN hosts (WoL magic packet + macOS TCP-SYN knock), falling through
+    /// to lower-priority servers if unreachable. Concurrent calls share one resolution pass.
+    static func resolve(forceRefresh: Bool = false) async -> AnalysisCoordinator? {
+        await AnalysisServerResolver.shared.resolve(forceRefresh: forceRefresh)
+    }
+
+    /// Checks a specific server (trying LAN, Tailscale, and WoL/macwake on LAN if enabled),
+    /// refreshes its stored routes/MACs from `/v1/health`, and returns a user-facing summary.
+    static func checkServer(_ server: AnalysisServer) async -> (ok: Bool, route: String?, message: String) {
+        await AnalysisServerResolver.shared.checkSingle(server)
+    }
+
+    static func make(for server: AnalysisServer, preferredHost: String?) -> AnalysisCoordinator? {
+        switch server.kind {
+        case .paired:
+            guard let client = AnalysisPairing.client(for: server, preferredHost: preferredHost) else { return nil }
+            return AnalysisCoordinator(transport: .paired(client), player: playerID(), serverID: server.id, serverName: server.name)
+        case .http(let baseURL):
+            guard let token = AnalysisServerStore.token(for: server), !token.isEmpty else { return nil }
+            let url: URL?
+            if let preferredHost, !preferredHost.isEmpty, var comps = URLComponents(string: baseURL) {
+                comps.host = preferredHost
+                url = comps.url
+            } else {
+                url = URL(string: baseURL)
+            }
+            guard let url, url.scheme == "http" || url.scheme == "https" else { return nil }
+            return AnalysisCoordinator(transport: .http(baseURL: url, token: token), player: playerID(), serverID: server.id, serverName: server.name)
+        }
+    }
+
+    /// Fetches `/v1/health` to discover/refresh LAN, Tailscale, MAC, and platform metadata.
+    func health() async throws -> HealthInfo {
+        let reply = try await send("GET", "v1/health")
+        guard reply.status == 200 else { throw Failure.http(reply.status) }
+        return try JSONDecoder().decode(HealthInfo.self, from: reply.body)
     }
 
     private static func playerID() -> String {
@@ -330,5 +386,160 @@ final class AnalysisPlayheadReporter: @unchecked Sendable {
         lock.lock()
         sending = false
         lock.unlock()
+    }
+}
+
+/// Coalesces multi-server resolution across concurrent workloads (`smooth-motion-2d`,
+/// `ai-3d-depth`, `ai-hdr`) and implements Apparition-style route selection:
+/// 1. Same-LAN addresses (lowest latency),
+/// 2. Tailscale addresses (`100.64.0.0/10`, auto-detected when away from home or LAN down),
+/// 3. Saved fallback addresses,
+/// 4. If unreachable and on the same LAN, WoL magic packet + macOS TCP-SYN wake (`macwake`),
+/// 5. Otherwise fall through to the next server in user-chosen priority order.
+actor AnalysisServerResolver {
+    static let shared = AnalysisServerResolver()
+
+    private struct Cached {
+        let coordinator: AnalysisCoordinator
+        let resolvedAt: Date
+    }
+
+    private var cached: Cached?
+    private var inFlight: Task<AnalysisCoordinator?, Never>?
+    private static let cacheTTL: TimeInterval = 30
+
+    func invalidate() {
+        cached = nil
+    }
+
+    func resolve(forceRefresh: Bool = false) async -> AnalysisCoordinator? {
+        if !forceRefresh, let cached, Date().timeIntervalSince(cached.resolvedAt) < Self.cacheTTL {
+            // Make sure the cached server is still enabled and present in the store.
+            if AnalysisServerStore.enabledServers().contains(where: { $0.id == cached.coordinator.serverID }) {
+                return cached.coordinator
+            }
+        }
+        if let existing = inFlight {
+            return await existing.value
+        }
+        let task = Task<AnalysisCoordinator?, Never> {
+            await self.resolveUncached()
+        }
+        inFlight = task
+        let result = await task.value
+        inFlight = nil
+        if let result {
+            cached = Cached(coordinator: result, resolvedAt: Date())
+        }
+        return result
+    }
+
+    private func resolveUncached() async -> AnalysisCoordinator? {
+        let servers = AnalysisServerStore.enabledServers()
+        guard !servers.isEmpty else { return nil }
+        let hasTailscale = AnalysisLocalNetworks.hasTailscaleInterface()
+
+        for (index, server) in servers.enumerated() {
+            if let (host, routeKind) = await reach(server: server, hasTailscale: hasTailscale),
+               let coord = AnalysisCoordinator.make(for: server, preferredHost: host) {
+                AppLogger.filmPlayer.info(
+                    "Analysis server #\(index + 1, privacy: .public) reached via \(routeKind, privacy: .public)")
+                Task.detached(priority: .utility) { await Self.refreshHealth(for: server, using: coord) }
+                return coord
+            }
+            AppLogger.filmPlayer.info("Analysis server #\(index + 1, privacy: .public) unreachable; trying next")
+        }
+        return nil
+    }
+
+    func checkSingle(_ server: AnalysisServer) async -> (ok: Bool, route: String?, message: String) {
+        let hasTailscale = AnalysisLocalNetworks.hasTailscaleInterface()
+        guard let (host, routeKind) = await reach(server: server, hasTailscale: hasTailscale),
+              let coord = AnalysisCoordinator.make(for: server, preferredHost: host) else {
+            return (false, nil, "Couldn't reach \(server.name) on LAN or Tailscale.")
+        }
+        do {
+            let allowed = try await coord.check()
+            if allowed {
+                await Self.refreshHealth(for: server, using: coord)
+                cached = nil
+                return (true, routeKind, "Connected via \(routeKind) (\(host)).")
+            } else {
+                return (false, routeKind, "Reached via \(routeKind), but the server refused this device: pair it again.")
+            }
+        } catch {
+            return (false, routeKind, "Reached \(host), but check failed: \(error.localizedDescription)")
+        }
+    }
+
+    /// Probes `server` across same-LAN, Tailscale, and fallback addresses in parallel;
+    /// if nothing answers and the server has on-link LAN addresses with wake enabled,
+    /// attempts WoL + macOS TCP-SYN wake.
+    private func reach(server: AnalysisServer, hasTailscale: Bool) async -> (host: String, kind: String)? {
+        let onLinkLAN = AnalysisLocalNetworks.onThisNetwork(server.lanAddresses)
+        let tailscale = server.tailscaleAddresses
+        let tailscaleSet = Set(tailscale)
+        let onLinkSet = Set(onLinkLAN)
+
+        var order: [String] = []
+        var seen = Set<String>()
+        for addr in onLinkLAN + tailscale + server.otherAddresses + server.lanAddresses {
+            if !addr.isEmpty, seen.insert(addr).inserted { order.append(addr) }
+        }
+        let candidates = order
+        guard !candidates.isEmpty, let nwPort = NWEndpoint.Port(rawValue: server.servicePort) else { return nil }
+
+        func probeRound() async -> Set<String> {
+            await withTaskGroup(of: (String, Bool).self) { group in
+                for candidate in candidates {
+                    let timeout: Double = tailscaleSet.contains(candidate) ? (hasTailscale ? 4.5 : 2.0) : 1.5
+                    group.addTask { (candidate, await AnalysisServerWake.connects(candidate, nwPort, timeout: timeout)) }
+                }
+                var answered = Set<String>()
+                for await (candidate, ok) in group where ok { answered.insert(candidate) }
+                return answered
+            }
+        }
+
+        var answered = await probeRound()
+        // Just like Apparition's CompanionRoutes: if Tailscale is up and nothing answered on the
+        // first round (e.g. Tailscale tunnel waking after network change), retry once.
+        if answered.isEmpty, hasTailscale, !tailscale.isEmpty {
+            try? await Task.sleep(for: .seconds(2))
+            answered = await probeRound()
+        }
+
+        if let first = candidates.first(where: answered.contains) {
+            let kind = onLinkSet.contains(first) ? "LAN" : (tailscaleSet.contains(first) ? "Tailscale" : "saved address")
+            return (first, kind)
+        }
+
+        // Nothing answered: try waking on LAN (WoL magic packet + macOS TCP-SYN knock).
+        if server.wakeEnabled, !onLinkLAN.isEmpty,
+           let woke = await AnalysisServerWake.wakeOnLAN(
+               lanAddresses: onLinkLAN,
+               macAddresses: server.macAddresses,
+               servicePort: server.servicePort,
+               platform: server.platform
+           ) {
+            return (woke, "LAN (woken)")
+        }
+
+        return nil
+    }
+
+    private static func refreshHealth(for server: AnalysisServer, using coordinator: AnalysisCoordinator) async {
+        guard let info = try? await coordinator.health() else { return }
+        AnalysisServerStore.update(id: server.id) { updated in
+            if let name = info.hostName, !name.isEmpty { updated.name = name }
+            if let platform = info.platform, !platform.isEmpty { updated.platform = platform }
+            if let lan = info.lan, !lan.isEmpty { updated.mergeAddresses(lan, replacingLAN: true) }
+            if let ts = info.tailscale { updated.mergeAddresses(ts, replacingTailscale: true) }
+            if let macs = info.macs, !macs.isEmpty {
+                var merged = macs
+                for existing in updated.macAddresses where !merged.contains(existing) { merged.append(existing) }
+                updated.macAddresses = merged
+            }
+        }
     }
 }
