@@ -1714,7 +1714,14 @@ struct CinemaVideoWindowHook: ViewModifier {
                 if onBigScreen { prepare() }
             }
             .onChange(of: windowModel.nativePlayerGeneration) { lendPlayer(); routeAudio() }
-            .onChange(of: cinema.mode(for: owner), initial: true) { _, _ in routeAudio() }
+            .onChange(of: cinema.mode(for: owner), initial: true) { _, mode in
+                if mode == .hud {
+                    // The HUD starts with playback chrome tucked away; a tap
+                    // on the picture still reveals it through screenTaps.
+                    windowModel.isUIHidden = true
+                }
+                routeAudio()
+            }
             // AI 3D and live 3D lend their plane to the screen.
             .onChange(of: windowModel.showsStereoPicture) { if onBigScreen { lendPlayer() }; routeAudio() }
             .onChange(of: windowModel.stereoEngine.map(ObjectIdentifier.init)) { if onBigScreen { lendPlayer() } }
