@@ -9,6 +9,41 @@ import Foundation
 import Testing
 @testable import MatroskaRemux
 
+/// Counts read requests and bytes forwarded to an underlying source.
+private final class CountingByteSource: ByteSource, @unchecked Sendable {
+    let base: any ByteSource
+    let isLocal: Bool
+    private let lock = NSLock()
+    private var requestCount = 0
+    private var byteCount: Int64 = 0
+
+    init(base: any ByteSource, isLocal: Bool = false) {
+        self.base = base
+        self.isLocal = isLocal
+    }
+
+    var requests: Int { lock.withLock { requestCount } }
+    var bytes: Int64 { lock.withLock { byteCount } }
+
+    func resetCounts() {
+        lock.withLock {
+            requestCount = 0
+            byteCount = 0
+        }
+    }
+
+    func length() async throws -> Int64? { try await base.length() }
+
+    func read(_ range: Range<Int64>) async throws -> Data {
+        let data = try await base.read(range)
+        lock.withLock {
+            requestCount += 1
+            byteCount += Int64(data.count)
+        }
+        return data
+    }
+}
+
 @Suite("Audio windows as PCM", .serialized)
 struct AudioReaderTests {
     static func expectedTone(_ speaker: RemuxSpeaker) -> Double? {
@@ -91,6 +126,59 @@ struct AudioReaderTests {
         Self.checkTones(try await reader.read(track: track.number, from: 1.0, frames: 24000))
         try await Self.checkJoin(reader, track: track.number)
     }
+
+    @Test(arguments: ["ac3-51-tones.mkv", "eac3-51-tones.mkv", "aac-51-tones.mkv"])
+    func sharedRemuxSessionReusesParsedAudioWithZeroExtraIO(_ name: String) async throws {
+        let counting = CountingByteSource(base: try Fixtures.source(name), isLocal: false)
+        var options = RemuxOptions()
+        options.audioDecoding = SystemAudioDecoding.decoding
+        let session = try await RemuxSession.open(source: counting, options: options)
+        // Simulate AVPlayer fetching all video segments ahead of the playhead.
+        for k in 0 ..< session.segmentCount {
+            _ = try await session.videoSegment(k)
+        }
+        counting.resetCounts()
+        let reader = MatroskaAudioReader.open(session: session, decoding: SystemAudioDecoding.decoding)
+        let track = try #require(reader.tracks.first)
+        Self.checkTones(try await reader.read(track: track.number, from: 3.0, frames: 24000))
+        try await Self.checkJoin(reader, track: track.number)
+        // Every audio frame came out of RemuxSession's parsedAudio cache: zero extra reads.
+        #expect(counting.requests == 0)
+        #expect(counting.bytes == 0)
+    }
+
+    @Test(.enabled(if: FFmpegRemuxDecoder.loaded), arguments: TranscodeTests.fixtures)
+    func sharedRemuxSessionDecodesDTSAndTrueHDWithZeroExtraIO(_ name: String) async throws {
+        let counting = CountingByteSource(base: try Fixtures.source(name), isLocal: false)
+        var options = RemuxOptions()
+        options.audioDecoding = FFmpegRemuxDecoder.decoding
+        let session = try await RemuxSession.open(source: counting, options: options)
+        for k in 0 ..< session.segmentCount {
+            _ = try await session.videoSegment(k)
+        }
+        counting.resetCounts()
+        let reader = MatroskaAudioReader.open(session: session, decoding: FFmpegRemuxDecoder.decoding)
+        let track = try #require(reader.tracks.first)
+        Self.checkTones(try await reader.read(track: track.number, from: 1.0, frames: 24000))
+        try await Self.checkJoin(reader, track: track.number)
+        #expect(counting.requests == 0)
+        #expect(counting.bytes == 0)
+    }
+
+    @Test func directReaderCachesCueSpansAcrossSequentialAndConcurrentReads() async throws {
+        let counting = CountingByteSource(base: try Fixtures.source("ac3-51-tones.mkv"), isLocal: false)
+        let reader = try await MatroskaAudioReader.open(source: counting, decoding: SystemAudioDecoding.decoding)
+        let track = try #require(reader.tracks.first)
+        counting.resetCounts()
+        // First read populates the Cue span cache.
+        _ = try await reader.read(track: track.number, from: 1.0, frames: 48000)
+        let afterFirst = counting.requests
+        #expect(afterFirst > 0)
+        // Subsequent reads in the same cached spans incur zero extra source reads.
+        _ = try await reader.read(track: track.number, from: 2.0, frames: 48000)
+        _ = try await reader.read(track: track.number, from: 2.5, frames: 24000)
+        #expect(counting.requests == afterFirst)
+    }
 }
 #endif
 
@@ -99,10 +187,13 @@ import Testing
 
 @Suite("Audio reader fetch size")
 struct AudioReaderChunkTests {
-    @Test func highBitrateFilesAreReadInSmallPieces() {
-        // A 42 Mbit/s Blu-ray remux skips its picture blocks instead of fetching them.
-        #expect(MatroskaAudioReader.chunkSize(bytesPerSecond: 5_200_000) == 48 << 10)
-        #expect(MatroskaAudioReader.chunkSize(bytesPerSecond: 400_000) == 1 << 20)
-        #expect(MatroskaAudioReader.chunkSize(bytesPerSecond: nil) == 1 << 20)
+    @Test func remoteSpansUseLargeSequentialChunks() {
+        // Remote spans read in large sequential chunks (1-8 MiB) instead of
+        // tiny 48 KiB hops that trigger hundreds of HTTP Range round trips.
+        #expect(MatroskaAudioReader.spanChunkSize(spanBytes: 38 << 20, isLocal: false) == 8 << 20)
+        #expect(MatroskaAudioReader.spanChunkSize(spanBytes: 3 << 20, isLocal: false) == (3 << 20) + (64 << 10))
+        #expect(MatroskaAudioReader.spanChunkSize(spanBytes: 256 << 10, isLocal: false) == 1 << 20)
+        #expect(MatroskaAudioReader.spanChunkSize(spanBytes: Int64.max, isLocal: false) == 4 << 20)
+        #expect(MatroskaAudioReader.spanChunkSize(spanBytes: 38 << 20, isLocal: true) == 1 << 20)
     }
 }

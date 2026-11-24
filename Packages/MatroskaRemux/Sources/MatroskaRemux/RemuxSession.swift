@@ -61,9 +61,12 @@ public struct RemuxOptions: Sendable {
     public var cachedSegments = 2
     public var cachedBytes = 64 << 20
     /// Segments whose audio is kept after their video is let go: by count,
-    /// and by bytes (lossless 5.1 is 3 MB a segment).
-    public var cachedAudioSegments = 16
-    public var cachedAudioBytes = 24 << 20
+    /// and by bytes. Lossless 7.1 DTS-HD MA / TrueHD is ~6-8 MB per 10 s
+    /// segment and AVPlayer buffers up to ~60 s ahead, so keeping ~96 MB lets
+    /// `MatroskaAudioReader` read the playhead's audio out of memory without
+    /// fetching the MKV a second time.
+    public var cachedAudioSegments = 24
+    public var cachedAudioBytes = 96 << 20
     /// Decoders for audio MP4 can't carry (DTS, TrueHD): a track one of
     /// them decodes is offered as ALAC instead of dropped
     /// (`AudioTranscode.swift`).
@@ -751,6 +754,87 @@ public actor RemuxSession {
         return FragmentWriter.mediaSegment(sequenceNumber: Self.sequenceNumber(k), runs: runs)
     }
 
+    /// Audio tracks carried by this session that `decoding` can decode to PCM,
+    /// for `MatroskaAudioReader.open(session:decoding:)`.
+    nonisolated func decodableAudioTracks(decoding: RemuxAudioDecoding) -> [MatroskaAudioReader.Track] {
+        var seen = Set<UInt64>()
+        var result: [MatroskaAudioReader.Track] = []
+        for plan in audio where !plan.stable && decoding.decodes(plan.track.codecID) {
+            guard seen.insert(plan.track.number).inserted else { continue }
+            result.append(MatroskaAudioReader.Track(
+                number: plan.track.number,
+                codecID: plan.track.codecID,
+                language: plan.track.bcp47Language,
+                name: plan.track.name,
+                channels: plan.channels,
+                sampleRate: plan.sampleRate,
+                isDefault: plan.track.isDefault
+            ))
+        }
+        return result
+    }
+
+    /// Collects the raw compressed audio frames covering `[primingSamples, endSamples)`
+    /// on the session's HLS timeline, reusing `parsedAudio` from segments AVPlayer
+    /// already fetched whenever possible.
+    func audioWindowFrames(track number: UInt64, start: Double, frames: Int, primingSeconds: Double)
+        async throws -> (plan: AudioPlan, selected: [AudioFrame], startSamples: Int64) {
+        guard let plan = audio.first(where: { !$0.stable && $0.track.number == number }) else {
+            throw RemuxError.declined("audio track \(number) is not carried by this remux session")
+        }
+        let rate = Double(plan.sampleRate)
+        let startSamples = Int64((start * rate).rounded())
+        let endSamples = startSamples + Int64(frames)
+        let primingSamples = startSamples - Int64((primingSeconds * rate).rounded())
+        guard endSamples > startSamples else { return (plan, [], startSamples) }
+
+        if !index.isComplete {
+            // Wait until the index reaches the requested window if still hopping.
+            try? await waitUntilIndexed()
+        }
+        let index = self.index
+        let count = index.count
+        guard count > 0 else { return (plan, [], startSamples) }
+
+        func segmentStart(_ k: Int) -> Int64 { k == 0 ? Int64.min : plan.boundary(ticks: index.startTime(k)) }
+        func segmentEnd(_ k: Int) -> Int64 { index.isLast(k) ? Int64.max : plan.boundary(ticks: index.endTime(k)) }
+
+        var firstK = 0
+        for k in 0 ..< count {
+            if segmentStart(k) <= primingSamples { firstK = k } else { break }
+        }
+        var lastK = firstK
+        for k in firstK ..< count {
+            if segmentStart(k) < endSamples { lastK = k } else { break }
+        }
+        // Ensure we didn't stop before a segment whose end still overlaps primingSamples.
+        while firstK < count - 1, segmentEnd(firstK) <= primingSamples { firstK += 1 }
+        if lastK < firstK { lastK = firstK }
+
+        var collected: [AudioFrame] = []
+        for k in firstK ... lastK {
+            let segment = try await audioOf(k)
+            if let segFrames = segment.audio[number] { collected.append(contentsOf: segFrames) }
+            if let spillFrames = segment.spill[number] { collected.append(contentsOf: spillFrames) }
+        }
+        // Frames belonging to `firstK` that were interleaved before its first
+        // cluster live in `firstK - 1`'s spill (same rule as `audioFragments`).
+        let grid = Int64(plan.gridSamples ?? 1024)
+        let earliest = collected.map(\.time).min() ?? Int64.max
+        if firstK > 0, earliest > primingSamples + grid + grid / 2 {
+            let previous = try await audioOf(firstK - 1)
+            if let spill = previous.spill[number] { collected.append(contentsOf: spill) }
+            if let prevAudio = previous.audio[number] { collected.append(contentsOf: prevAudio) }
+        }
+
+        var seen = Set<Int64>()
+        let sorted = collected.sorted { $0.time < $1.time }.filter { seen.insert($0.time).inserted }
+        let selected = sorted.filter { frame in
+            frame.time + Int64(frame.samples) > primingSamples && frame.time < endSamples
+        }
+        return (plan, selected, startSamples)
+    }
+
     /// The video and the muxed audio track in one segment.
     public func muxedSegment(_ k: Int) async throws -> Data {
         // One parse for both: a second lookup could find it already let go
@@ -867,8 +951,14 @@ public actor RemuxSession {
                     .filter { $0.time >= from && $0.time < frames[0].time }
                     .sorted { $0.time < $1.time }
             }
-            frames = Self.transcoded(frames, priming: priming, with: transcode, channels: plan.channels,
-                                     stable: plan.stable ? plan.sampleRate : nil)
+            let sourceFrames = frames
+            let primingFrames = priming
+            let channels = plan.channels
+            let stableRate = plan.stable ? plan.sampleRate : nil
+            frames = await Task.detached(priority: .userInitiated) {
+                Self.transcoded(sourceFrames, priming: primingFrames, with: transcode, channels: channels,
+                                stable: stableRate)
+            }.value
         }
 
         func placeholder(_ duration: Int64) -> FragmentSample {

@@ -31,6 +31,7 @@
 import AVFoundation
 import DebugTrace
 import Foundation
+import MatroskaRemux
 import RAVEFilm
 
 /// One film's object audio in one video window.
@@ -100,10 +101,32 @@ extension VideoWindowModel {
             try? await Task.sleep(for: .milliseconds(100))
             guard objectAudio === state, !Task.isCancelled else { return }
         }
-        guard isMatroskaFile, let url = FilmSession.shared.fileStreamURL(itemID: state.itemID),
-              let source = await MatroskaFilmAudioSource.open(itemID: state.itemID, url: url,
-                                                               durationSeconds: video.duration ?? 0),
-              objectAudio === state, !Task.isCancelled else {
+        guard isMatroskaFile else {
+            if objectAudio === state { giveUpObjectAudio(state) }
+            return
+        }
+        // Wait briefly for the on-device remux to open so we can share its
+        // parsed audio frames instead of downloading the MKV a second time.
+        for _ in 0 ..< 100 where playbackRenderer == .resolving && remuxedStreamURL == nil {
+            try? await Task.sleep(for: .milliseconds(100))
+            guard objectAudio === state, !Task.isCancelled else { return }
+        }
+        let sharedSession = remuxedStreamURL.flatMap { MatroskaRemuxService.shared.session(playing: $0) }
+            ?? MatroskaRemuxService.shared.session(for: MediaAuthorization.shared.authorizedURL(video.streamURL))
+        let source: MatroskaFilmAudioSource?
+        if let sharedSession,
+           let shared = MatroskaFilmAudioSource.open(itemID: state.itemID, session: sharedSession,
+                                                     durationSeconds: video.duration ?? 0),
+           shared.mostChannels > 6 || sharedSession.summary.dropped.isEmpty {
+            source = shared
+            AppLogger.videoWindow.info("Own sound: sharing the active remux session's audio frames")
+        } else if let url = FilmSession.shared.fileStreamURL(itemID: state.itemID) {
+            source = await MatroskaFilmAudioSource.open(itemID: state.itemID, url: url,
+                                                        durationSeconds: video.duration ?? 0)
+        } else {
+            source = nil
+        }
+        guard let source, objectAudio === state, !Task.isCancelled else {
             if objectAudio === state { giveUpObjectAudio(state) }
             return
         }

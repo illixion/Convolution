@@ -37,6 +37,17 @@ final class MatroskaFilmAudioSource: FilmAudioSource, @unchecked Sendable {
 
     static let segmentSeconds = 4
 
+    /// Opens the file's audio from an already-open `RemuxSession`, reusing the
+    /// raw audio frames AVPlayer already fetched for the picture with zero extra
+    /// network I/O. Nil when the session has no track that can be decoded here.
+    static func open(itemID: String, session: RemuxSession, durationSeconds: Double) -> MatroskaFilmAudioSource? {
+        let reader = MatroskaAudioReader.open(session: session, decoding: MatroskaRemuxService.audioDecoding)
+        guard !reader.tracks.isEmpty else { return nil }
+        let duration = reader.durationSeconds ?? durationSeconds
+        return MatroskaFilmAudioSource(itemID: itemID, audioStream: nil,
+                                       shared: Shared(reader: reader, durationSeconds: duration))
+    }
+
     /// Opens the file's audio. Nil when no track can be decoded here (or
     /// the file can't be read), and the film plays without sound.
     static func open(itemID: String, url: URL, durationSeconds: Double) async -> MatroskaFilmAudioSource? {
