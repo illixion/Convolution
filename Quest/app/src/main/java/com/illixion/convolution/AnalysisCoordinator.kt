@@ -178,6 +178,7 @@ class CoordinatorClient(private val config: CoordinatorConfig) {
                 credentials: JSONObject? = null): Status {
         val body = JSONObject().put("server", "jellyfin").put("id", itemId).put("workload", workload)
             .put("seconds", Math.max(seconds, 0.0)).put("rate", rate).put("player", player(workload))
+            .put("maxAheadSeconds", MAX_AHEAD_SECONDS)
         // What the title is, so the coordinator needn't ask the server (it may hold no key for it).
         if (media != null) body.put("media", media)
         // This Quest's own sign-in, handed over as a stream starts and held in the coordinator's
@@ -190,11 +191,11 @@ class CoordinatorClient(private val config: CoordinatorConfig) {
             json.optDouble("frameRate", 0.0), json.optInt("piecesDone"), json.optInt("pieces"))
     }
 
-    /** This Quest stopped playing with [workload]. */
-    fun stopped(workload: String) {
+    /** This Quest stopped playing [itemId] with [workload]. */
+    fun stopped(itemId: String, workload: String) {
         try {
-            postPlaying(JSONObject().put("server", "jellyfin").put("id", "").put("seconds", 0)
-                .put("player", player(workload)).put("stopped", true))
+            postPlaying(JSONObject().put("server", "jellyfin").put("id", itemId).put("workload", workload)
+                .put("seconds", 0).put("player", player(workload)).put("stopped", true))
         } catch (_: Exception) { }
     }
 
@@ -220,6 +221,8 @@ class CoordinatorClient(private val config: CoordinatorConfig) {
         const val AI_3D_DEPTH = "ai-3d-depth"
         /** 2D titles: each frame's AI HDR gain grid. */
         const val AI_HDR = "ai-hdr"
+        /** Furthest ahead of the playhead Compute Assist pre-processes (2 minutes). */
+        const val MAX_AHEAD_SECONDS = 120.0
     }
 }
 
@@ -366,7 +369,7 @@ class AnalysisTrackStream private constructor(
 
     fun close() {
         if (!closed.compareAndSet(false, true)) return
-        io.execute { client.stopped(workload); client.close() }
+        io.execute { client.stopped(itemId, workload); client.close() }
         io.shutdown()
         synchronized(storeLock) { AnalysisNative.storeDestroy(store); store = 0 }
     }

@@ -329,6 +329,25 @@ final class VideoWindowModel {
     var aiUpscaling: Bool {
         aiUpscalingOverride ?? smartUpscalingDecision ?? appModel.aiUpscaling
     }
+    /// This video's AI HDR choice, from the View Mode menu; nil follows
+    /// Settings → AI Features → AI HDR for Videos. Carried to the next video.
+    var aiHDROverride: Bool?
+    /// Whether this SDR video requests AI HDR gain grids from Compute Assist.
+    var aiHDREnabled: Bool {
+        aiHDROverride ?? appModel.aiHDRVideos
+    }
+    /// True when the video is known to already carry real HDR (PQ, HLG, or
+    /// Dolby Vision), from decoded frames, Library metadata, or YouTube master.
+    var isRealHDRVideo: Bool {
+        if let frames = pictureFrameRange, frames.transfer != .sdr { return true }
+        if let range = librarySource?.range, range.kind != .sdr { return true }
+        #if HYPNOS_YOUTUBE
+        if case .youtube = analysisSource, let master = youTubeMaster, YouTubeRenditions.offersHDR(master.text) {
+            return true
+        }
+        #endif
+        return false
+    }
 
     // MARK: Smart Activation (`SmartActivation`)
 
@@ -969,16 +988,23 @@ final class VideoWindowModel {
         }
     }
 
-    /// Looks for the analysis track of a 3D or 2D title (Jellyfin, Stash, or
-    /// YouTube). For Jellyfin 3D titles, checks local files and the Jellyfin
-    /// plugin first; otherwise uses the configured Vergence coordinator.
+    /// Looks for the analysis tracks this video actually needs right now
+    /// (Smooth Motion, AI 3D depth, AI HDR), dropping any whose feature is off.
     func loadSharedFields() {
+        loadSmoothMotionTrack()
+        loadDepthTrack()
+        loadAIHDR()
+    }
+
+    /// Asks the analysis coordinator for Smooth Motion fields only while Smooth
+    /// Motion is active on visionOS (dropping them when turned off or when
+    /// Smart Activation disables interpolation, e.g. on 60 fps streams).
+    func loadSmoothMotionTrack() {
         sharedFieldsTask?.cancel()
         sharedFields = nil
         monoSharedFields = nil
-        loadDepthTrack()
-        loadAIHDR()
-        guard let source = analysisSource else { return }
+        #if os(visionOS)
+        guard smoothMotion, let source = analysisSource else { return }
         let identity = video.identity, name = video.title ?? ""
         let startSeconds = max(currentTime, streamSwitchStart ?? 0)
         guard video.isStereoscopic else {
@@ -987,7 +1013,7 @@ final class VideoWindowModel {
                 let payload = await self.analysisPayload(for: source)
                 if case .youtube = source, payload == nil { return }
                 let fields = await SmoothMotionTracks.monoFields(source: source, startSeconds: startSeconds, payload: payload)
-                guard !Task.isCancelled, self.video.identity == identity else { return }
+                guard !Task.isCancelled, self.video.identity == identity, self.smoothMotion else { return }
                 self.monoSharedFields = fields
             }
             return
@@ -997,9 +1023,10 @@ final class VideoWindowModel {
             let payload = await self.analysisPayload(for: source)
             if case .youtube = source, payload == nil { return }
             let fields = await SmoothMotionTracks.fields(source: source, name: name, startSeconds: startSeconds, payload: payload)
-            guard !Task.isCancelled, self.video.identity == identity else { return }
+            guard !Task.isCancelled, self.video.identity == identity, self.smoothMotion else { return }
             self.sharedFields = fields
         }
+        #endif
     }
 
     /// Asks the analysis coordinator for this 2D title's AI 3D depth while
@@ -1036,16 +1063,13 @@ final class VideoWindowModel {
     }
 
     /// Asks the analysis coordinator for this SDR title's gain grids while AI
-    /// HDR for Videos is on (and lets them go when it's off).
+    /// HDR for Videos is on (and lets them go when it's off or the video is
+    /// already real HDR).
     func loadAIHDR() {
         aiHDRTask?.cancel()
         aiHDR = nil
-        guard appModel.aiHDRVideos, !video.isStereoscopic, let source = analysisSource else { return }
-        // A title known to be HDR already has its own highlights.
-        if let range = librarySource?.range, range.kind != .sdr { return }
-        #if HYPNOS_YOUTUBE
-        if case .youtube = source, let master = youTubeMaster, YouTubeRenditions.offersHDR(master.text) { return }
-        #endif
+        #if !os(tvOS)
+        guard aiHDREnabled, !video.isStereoscopic, !isRealHDRVideo, let source = analysisSource else { return }
         let identity = video.identity
         let startSeconds = max(currentTime, streamSwitchStart ?? 0)
         aiHDRTask = Task { [weak self] in
@@ -1053,9 +1077,10 @@ final class VideoWindowModel {
             let payload = await self.analysisPayload(for: source)
             if case .youtube = source, payload == nil { return }
             let grids = await SmoothMotionTracks.gainGrids(source: source, startSeconds: startSeconds, payload: payload)
-            guard !Task.isCancelled, self.video.identity == identity else { return }
+            guard !Task.isCancelled, self.video.identity == identity, self.aiHDREnabled, !self.isRealHDRVideo else { return }
             self.aiHDR = grids
         }
+        #endif
     }
 
     // MARK: - Library titles
@@ -1489,6 +1514,7 @@ final class VideoWindowModel {
         let carriesAI3D = pseudo3DEnabled
         let carriesSmoothMotion = smoothMotionOverride
         let carriesUpscaling = aiUpscalingOverride
+        let carriesAIHDR = aiHDROverride
         pictureNeedsSystemRenderer = false
         appModel.lastViewedVideoId = newVideo.id
         // Keep the open-window registry pointed at what this window actually
@@ -1544,6 +1570,7 @@ final class VideoWindowModel {
         pseudo3DSettings = .default
         smoothMotionOverride = carriesSmoothMotion
         aiUpscalingOverride = carriesUpscaling
+        aiHDROverride = carriesAIHDR
         pendingPseudo3DEngage = nil
         // A different video starts from its own beginning.
         streamRenewalGeneration += 1
@@ -1679,6 +1706,16 @@ final class VideoWindowModel {
             || (liveStereoLayout != nil && sharedFields != nil)
         #else
         false
+        #endif
+    }
+
+    var aiHDRApplies: Bool {
+        #if os(tvOS)
+        false
+        #else
+        guard !video.isStereoscopic, !isRealHDRVideo, analysisSource != nil,
+              AnalysisCoordinator.current() != nil else { return false }
+        return shouldUsePseudo3D || (playbackRenderer == .nativeMetal && !showsStereoPicture)
         #endif
     }
 

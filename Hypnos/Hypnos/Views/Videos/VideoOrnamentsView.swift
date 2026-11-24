@@ -712,6 +712,22 @@ struct VideoOrnamentsView: View {
                     }
                 }
 
+                // AI HDR for this SDR video (via Compute Assist): per-window override of Settings → AI Features.
+                if windowModel.aiHDRApplies {
+                    Button {
+                        close()
+                        windowModel.aiHDROverride = !windowModel.aiHDREnabled
+                    } label: {
+                        PlayerChoiceRow(isChecked: windowModel.aiHDREnabled) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("AI HDR")
+                                Text("Expanded highlights via Compute Assist")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+
                 // Background depth conversion for THIS video: status + cancel.
                 // Isolated in its own view so its observation of the (continuously
                 // updating) DepthConversionManager doesn't re-run this menu's body.

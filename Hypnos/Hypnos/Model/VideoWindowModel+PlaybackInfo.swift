@@ -222,6 +222,11 @@ extension VideoWindowModel {
         guard shown != pictureFrameRange else { return }
         pictureFrameRange = shown
         AppLogger.videoWindow.info("Picture is \(shown.transfer.rawValue, privacy: .public)\(shown.hasDolbyVisionRPU ? " with a Dolby Vision RPU" : "", privacy: .public)\(stereo ? " (stereo)" : "", privacy: .public)")
+        // A video whose decoded frames turn out to be real HDR must immediately
+        // drop any in-flight or active AI HDR Compute Assist track.
+        if shown.transfer != .sdr {
+            loadAIHDR()
+        }
     }
 
     /// Why the original isn't what plays natively, as found (code-defined

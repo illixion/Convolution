@@ -237,10 +237,13 @@ struct AnalysisCoordinator: Sendable {
         return try JSONDecoder().decode(Status.self, from: reply.body)
     }
 
-    /// This device stopped playing `workload`'s title.
+    /// This device stopped playing `source` for `workload`. Including `id` and
+    /// `workload` ensures a late stop from a previous video can't cancel a newly
+    /// opened video's playhead on the coordinator.
     func stopped(source: AnalysisSource = .jellyfin(id: ""), workload: String = smoothMotion3D) async {
         _ = try? await send("POST", "v1/playing", json: [
-            "server": source.server, "id": "", "seconds": 0, "player": playerName(for: workload), "stopped": true,
+            "server": source.server, "id": source.id, "workload": workload,
+            "seconds": 0, "player": playerName(for: workload), "stopped": true,
         ])
     }
 

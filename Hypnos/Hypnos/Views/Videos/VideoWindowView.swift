@@ -612,7 +612,7 @@ struct VideoWindowView: View {
             title: { titleButton },
             info: { playbackInfoPanel }
         )
-        .onChange(of: appModel.aiHDRVideos) { _, _ in windowModel.loadAIHDR() }
+        .onChange(of: windowModel.smoothMotion) { _, _ in windowModel.loadSmoothMotionTrack() }
         .onChange(of: ornamentBottomPadding) { old, new in
             resizeWindowHeight(by: new - old)
         }
@@ -627,6 +627,7 @@ struct VideoWindowView: View {
             }
         )
         #endif
+        .onChange(of: windowModel.aiHDREnabled) { _, _ in windowModel.loadAIHDR() }
         .sheet(isPresented: $windowModel.showDepthModelSetup) {
             // First-run fake-3D: no depth model installed. Pick/download one,
             // then re-enter the engage flow (which now asks realtime vs
