@@ -265,7 +265,7 @@ struct AnalysisCoordinator: Sendable {
         switch reply.status {
         case 200:
             return StreamingAnalysisChunk(data: reply.body, isComplete: reply.headers["vergence-chunk-complete"] != "false")
-        case 404: throw Failure.notReady
+        case 404: throw StreamingAnalysisNotReady()
         case let status: throw Failure.http(status)
         }
     }
@@ -320,7 +320,7 @@ final class AnalysisPlayheadReporter: @unchecked Sendable {
             do {
                 try await coordinator.playing(source: source, seconds: seconds, workload: workload, payload: payload)
             } catch {
-                AppLogger.filmPlayer.info("Smooth Motion: the analysis server didn't take the playhead (\(error.logCode, privacy: .public))")
+                AppLogger.filmPlayer.info("Analysis server (\(workload, privacy: .public)): didn't take the playhead (\(error.logCode, privacy: .public))")
             }
             self?.finishedSending()
         }

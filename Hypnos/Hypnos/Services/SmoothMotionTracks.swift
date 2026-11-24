@@ -114,6 +114,7 @@ enum SmoothMotionTracks {
                                                 startSeconds: startSeconds, payload: payload)
         let track = StreamingAnalysisTrack(chunkSeconds: status.chunkSeconds, chunkCount: status.chunks,
                                            retrySeconds: 1.5, partialRefetchSeconds: 1.5,
+                                           label: workload,
                                            onDemand: { reporter.note($0) }) { index in
             try await coordinator.chunk(source: source, index: index, workload: workload)
         }

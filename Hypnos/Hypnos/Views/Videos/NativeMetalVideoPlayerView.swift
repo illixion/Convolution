@@ -778,10 +778,25 @@ struct NativeMetalVideoPlayerView {
                 object: looper == nil ? item : nil,
                 queue: .main
             ) { [weak self] note in
-                guard let failed = (note.object as? AVPlayerItem).map(ObjectIdentifier.init) else { return }
+                guard let failedItem = note.object as? AVPlayerItem else { return }
+                let failed = ObjectIdentifier(failedItem)
+                let error = note.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? Error
+                let message = error?.localizedDescription ?? "unknown error"
+                let code = error.map { err in
+                    let underlying = (err as NSError).userInfo[NSUnderlyingErrorKey] as? Error
+                    return err.logCode + (underlying.map { " (\($0.logCode))" } ?? "")
+                } ?? "-"
+                let errorEvents = (failedItem.errorLog()?.events ?? []).suffix(4).map {
+                    "\($0.errorStatusCode) \($0.errorDomain)"
+                }.joined(separator: "; ")
+                let accessEvents = (failedItem.accessLog()?.events ?? []).suffix(2).map {
+                    "\(Int($0.numberOfBytesTransferred)) bytes, \($0.numberOfStalls) stalls, \($0.numberOfMediaRequests) requests"
+                }.joined(separator: "; ")
                 MainActor.assumeIsolated {
                     guard let self, failed == self.playerItem.map(ObjectIdentifier.init)
                             || self.loopOutputs[failed] != nil else { return }
+                    AppLogger.videoWindow.error("Native player failed to play to end for \(self.loadedURL?.loggableDescription ?? "?"): \(message) [\(code, privacy: .public)]")
+                    AppLogger.videoWindow.error("Native player item log: errors [\(errorEvents.isEmpty ? "none" : errorEvents, privacy: .public)], access [\(accessEvents.isEmpty ? "none" : accessEvents, privacy: .public)]")
                     self.onPlaybackError?()
                 }
             }
@@ -1585,6 +1600,8 @@ struct NativeMetalVideoPlayerView {
             if show, let renderer { host.metalView.presentClearedFrame(commandQueue: renderer.commandQueue) }
         }
 
+        private var aiHDRLayerConfigured = false
+
         /// The drawable and the layer's colour space for the picture Metal
         /// draws: plain BGRA for SDR, half float in an EDR layer for HDR.
         private func configureMetalView(for range: NativeVideoDynamicRange) {
@@ -1593,6 +1610,7 @@ struct NativeMetalVideoPlayerView {
                 configureForAIHDR(view, layer)
                 return
             }
+            aiHDRLayerConfigured = false
             let format: MTLPixelFormat = range.isHDR ? .rgba16Float : .bgra8Unorm
             if view.colorPixelFormat != format {
                 view.colorPixelFormat = format
@@ -1638,7 +1656,10 @@ struct NativeMetalVideoPlayerView {
             layer.edrMetadata = nil
             #endif
             RAVEHDRLayer.allowHDR(on: layer)
-            AppLogger.videoWindow.info("Native player: AI HDR on (an SDR picture through a worker's gain grids)")
+            if !aiHDRLayerConfigured {
+                aiHDRLayerConfigured = true
+                AppLogger.videoWindow.info("Native player: AI HDR on (an SDR picture through a worker's gain grids)")
+            }
         }
 
         #if !os(tvOS)

@@ -72,12 +72,19 @@ enum YouTubeResolver {
             return resolution
         }
 
-        let info: YouTubePlayerInfo?
-        do {
-            info = try await YouTubeInnertube.shared.player(id)
-        } catch {
-            AppLogger.youtube.error("Player API failed: \(error.localizedDescription) (\(error.logCode, privacy: .public))")
-            info = nil
+        var info: YouTubePlayerInfo?
+        for attempt in 0..<2 {
+            do {
+                info = try await YouTubeInnertube.shared.player(id)
+                break
+            } catch {
+                AppLogger.youtube.error("Player API failed: \(error.localizedDescription) (\(error.logCode, privacy: .public))")
+                guard attempt == 0, isTransientNetworkError(error) else {
+                    info = nil
+                    break
+                }
+                try? await Task.sleep(for: .milliseconds(250))
+            }
         }
 
         if let info, info.isPlayable, let hls = info.hlsURL {
@@ -124,6 +131,19 @@ enum YouTubeResolver {
         throw YouTubeResolveError.unplayable(
             pageReason ?? info?.reason ?? "YouTube didn't offer a stream this device can play. Set up a YouTube backend in Settings to play more videos."
         )
+    }
+
+    /// A transient transport hiccup (e.g. dropped keep-alive connection `-1005`)
+    /// where retrying the primary visionOS client once avoids falling through to
+    /// the iOS adaptive formats (which YouTube may throttle or 403 mid-play).
+    private static func isTransientNetworkError(_ error: Error) -> Bool {
+        guard let urlError = error as? URLError else { return false }
+        switch urlError.code {
+        case .networkConnectionLost, .timedOut, .cannotConnectToHost, .dnsLookupFailed, .secureConnectionFailed:
+            return true
+        default:
+            return false
+        }
     }
 
     static func makeVideo(id: YouTubeVideoID, info: YouTubePlayerInfo?, streamURL: URL) -> GalleryVideo {
