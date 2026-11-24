@@ -141,8 +141,8 @@ struct AudioTranscode: Sendable {
         return count
     }
 
-    /// ALAC's channel order for each count it has a default layout for,
-    /// ending with the LFE: C, L R, Ls Rs, Cs, LFE.
+    /// ALAC's channel order for each count it has a default layout for.
+    /// The eight-channel permutation decodes to MPEG 7.1_C order in CoreAudio.
     static func alacOrder(for speakers: [RemuxSpeaker]) -> [Int]? {
         func index(_ wanted: RemuxSpeaker...) -> Int? {
             for speaker in wanted { if let i = speakers.firstIndex(of: speaker) { return i } }
@@ -164,6 +164,14 @@ struct AudioTranscode: Sendable {
             if speakers.count == 5 { return [c, l, r, ls, rs] }
             guard let lfe = index(.lowFrequency) else { return nil }
             return [c, l, r, ls, rs, lfe]
+        case 8:
+            guard let bl = index(.backLeft), let br = index(.backRight),
+                  let sl = index(.sideLeft), let sr = index(.sideRight),
+                  let lfe = index(.lowFrequency) else { return nil }
+            // ALAC's eight-channel decoder permutation is [2, 6, 7, 0, 1, 4, 5, 3].
+            // Feed [C, back L/R, front L/R, side L/R, LFE] so the decoded
+            // CoreAudio order is [front L/R, C, LFE, side L/R, back L/R].
+            return [c, bl, br, l, r, sl, sr, lfe]
         default:
             return nil
         }

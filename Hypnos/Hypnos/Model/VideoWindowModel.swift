@@ -1355,7 +1355,13 @@ final class VideoWindowModel {
         loadStallTask = Task { [weak self] in
             try? await Task.sleep(for: Self.loadStallTimeout)
             guard !Task.isCancelled, let self,
+                  (self.playbackRenderer == .nativeMetal || self.playbackRenderer == .webKit),
                   !self.hasPresentedVideo, self.playbackFailure == nil else { return }
+            if self.playbackRenderer == .webKit, self.canUseTranscodedStream,
+               self.switchToTranscodedStream(reason: "WebKit produced no frame before the startup timeout") {
+                self.showQualityNotice("The original stream did not start. The server is converting it.")
+                return
+            }
             AppLogger.videoWindow.error("[\(self.videoDisplayName, privacy: .private(mask: .hash))] no picture after \(Self.loadStallTimeout, privacy: .public)")
             self.isLoadStalled = true
             self.revealChrome()
@@ -2314,6 +2320,9 @@ final class VideoWindowModel {
                     self.showQualityNotice(Self.live3DUnavailableNotice)
                 }
                 self.playbackRenderer = isPlayable ? .nativeMetal : .webKit
+                // Stream resolution can exceed the startup timeout. Start a
+                // fresh watchdog once a renderer has a stream to play.
+                self.armLoadStallWatch()
                 self.watchServerTranscode()
                 // A fake-3D engage waiting on the transcode swap resolves here.
                 if self.pendingPseudo3DEngage != nil {

@@ -564,7 +564,8 @@ extension AudioPlan {
                                        source: source, order: order, config: config,
                                        primingSeconds: 0.25)
         let entry = SampleEntries.audio("alac", channels: speakers.count, sampleSize: 24,
-                                        sampleRate: sampleRate) { w in
+                                        sampleRate: sampleRate,
+                                        channelLayoutTag: speakers.count == 8 ? 0x0080_0008 : nil) { w in
             w.fullBox("alac", version: 0, flags: 0) { $0.bytes += config.config }
         }
         let firstNanoseconds = firstTicks * timestampScale - Int64(clamping: track.codecDelay) + offsetNanoseconds

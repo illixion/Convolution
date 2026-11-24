@@ -39,6 +39,7 @@ enum SampleEntries {
     }
 
     static func audio(_ type: String, channels: Int, sampleSize: Int, sampleRate: Int,
+                      channelLayoutTag: UInt32? = nil,
                       children: (inout BoxWriter) -> Void) -> [UInt8] {
         var w = BoxWriter()
         w.box(type) { w in
@@ -51,6 +52,13 @@ enum SampleEntries {
             w.u16(0) // packet size
             // 16.16; rates above 65535 Hz don't fit and the codec box says them.
             w.u32(sampleRate <= 0xFFFF ? UInt32(sampleRate) << 16 : 0)
+            if let channelLayoutTag {
+                w.fullBox("chan", version: 0, flags: 0) { w in
+                    w.u32(channelLayoutTag)
+                    w.u32(0) // channel bitmap
+                    w.u32(0) // channel descriptions
+                }
+            }
             children(&w)
         }
         return w.bytes
