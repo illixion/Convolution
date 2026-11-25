@@ -80,7 +80,8 @@ struct PhotoWindowView: View {
                 WindowRestorationPlaceholder(
                     title: "Restoring Photo",
                     windowID: popOutWindowID,
-                    status: photoRestorationStatus
+                    status: photoRestorationStatus,
+                    cornerRadius: windowModel.isViewingSpatial3DImmersive ? 0 : appModel.photoCornerRadius
                 )
             }
 
@@ -95,6 +96,17 @@ struct PhotoWindowView: View {
             )
         }
         .opacity(appModel.allWindowsHidden ? 0 : 1)
+        .animation(.easeOut(duration: 0.25), value: showRestorationPlaceholder)
+        // Not every renderer reports a first frame (the 3D and depth modes
+        // differ), and the plate sits behind a rounded picture, so it stayed
+        // as a coloured layer once the image was up. Whatever the renderer
+        // says, a picture that has been showing for a moment ends it.
+        .task(id: hasRenderableContent && showRestorationPlaceholder) {
+            guard hasRenderableContent, showRestorationPlaceholder else { return }
+            try? await Task.sleep(for: .seconds(1.5))
+            guard !Task.isCancelled, hasRenderableContent else { return }
+            markContentPresented()
+        }
         #if os(visionOS)
         .onChange(of: isPushedOverGallery, initial: true) { _, pushedOver in
             // False until the push host claims the push, so only leaving a
@@ -242,6 +254,11 @@ struct PhotoWindowView: View {
             return "Waiting for RealityKit content"
         }
         return "Preparing media renderer"
+    }
+
+    /// The model holds a picture to draw (not that the renderer has shown it).
+    private var hasRenderableContent: Bool {
+        windowModel.displayTexture != nil || windowModel.displayImage != nil || windowModel.isAnimatedImage
     }
 
     private func markContentPresented() {

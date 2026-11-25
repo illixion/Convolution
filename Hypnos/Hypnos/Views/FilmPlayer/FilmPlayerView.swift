@@ -544,7 +544,9 @@ struct FilmPlayerView: View {
                 // Until the first picture is decoded (a disc's 3D takes
                 // seconds) the window was empty and see-through.
                 if !player.video.isPrimed, player.video.isLoaded, !cinema.hidesPicture(for: .film) {
-                    FilmPictureLoadingCard(decodesOnDevice: player.video.pictureSource != nil)
+                    FilmPictureLoadingCard(decodesOnDevice: player.video.pictureSource != nil,
+                                           title: session.loadedItem?.name,
+                                           cornerRadius: appModel.roundedCorners ? appModel.photoCornerRadius : 0)
                 }
                 if cinema.hidesPicture(for: .film), !cinema.windowVanishes(for: .film) {
                     CinemaBigScreenCard(owner: .film, onTap: { toggleChrome() })
@@ -1609,34 +1611,75 @@ struct FilmTelemetry: View {
 }
 
 
-/// What the film window shows before its first picture: after a moment, so a
+/// What the film window shows before its first picture: an opaque plate (the
+/// window was see-through, with only a small glass card in it) carrying the
+/// title, an animated bar and how long it has been. Shown after a moment, so a
 /// seek that primes at once never flashes it.
 private struct FilmPictureLoadingCard: View {
     let decodesOnDevice: Bool
+    let title: String?
+    let cornerRadius: CGFloat
     @State private var shown = false
+    @State private var started = Date()
 
     var body: some View {
         ZStack {
             if shown {
-                VStack(spacing: 14) {
-                    ProgressView()
-                    Text(decodesOnDevice ? "Decoding the picture on this device…" : "Loading the picture…")
-                        .font(.headline)
+                ZStack {
+                    Rectangle().fill(.black.opacity(0.88))
+                    VStack(spacing: 18) {
+                        if let title {
+                            Text(title)
+                                .font(.title3.weight(.semibold))
+                                .lineLimit(2)
+                                .multilineTextAlignment(.center)
+                        }
+                        IndeterminateBar()
+                            .frame(width: 260, height: 6)
+                        TimelineView(.periodic(from: started, by: 1)) { context in
+                            let seconds = Int(context.date.timeIntervalSince(started))
+                            VStack(spacing: 4) {
+                                Text(decodesOnDevice ? "Decoding the 3D picture on this device…" : "Loading the picture…")
+                                    .font(.headline)
+                                Text(seconds >= 6
+                                     ? "\(seconds) s — the first picture is read from the server, which can take a while."
+                                     : "Just a moment")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                    .padding(32)
                 }
-                .padding(28)
-                #if os(visionOS)
-                .glassBackgroundEffect()
-                #else
-                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20))
-                #endif
+                .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
                 .transition(.opacity)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .allowsHitTesting(false)
         .task {
-            try? await Task.sleep(for: .milliseconds(600))
+            started = Date()
+            try? await Task.sleep(for: .milliseconds(250))
             withAnimation(.easeInOut(duration: 0.25)) { shown = true }
+        }
+    }
+}
+
+/// A bar with a segment sweeping along it, for work with no known length.
+private struct IndeterminateBar: View {
+    var body: some View {
+        TimelineView(.animation) { context in
+            let phase = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.4) / 1.4
+            GeometryReader { geo in
+                let segment = geo.size.width * 0.35
+                ZStack(alignment: .leading) {
+                    Capsule().fill(.white.opacity(0.18))
+                    Capsule().fill(.white.opacity(0.9))
+                        .frame(width: segment)
+                        .offset(x: (geo.size.width + segment) * phase - segment)
+                }
+                .clipShape(Capsule())
+            }
         }
     }
 }

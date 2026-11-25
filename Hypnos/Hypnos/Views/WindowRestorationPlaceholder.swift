@@ -7,6 +7,9 @@ struct WindowRestorationPlaceholder: View {
     let title: String
     let windowID: UUID
     let status: String
+    /// The window's picture corner radius, so the plate never shows past a
+    /// rounded picture (0 = square).
+    var cornerRadius: CGFloat = 0
 
     var body: some View {
         ZStack {
@@ -36,6 +39,8 @@ struct WindowRestorationPlaceholder: View {
             }
             .padding(32)
         }
+        .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+        .transition(.opacity)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
