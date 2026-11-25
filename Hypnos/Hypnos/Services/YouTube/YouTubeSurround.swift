@@ -61,13 +61,148 @@ enum YouTubeSurround {
         set { HypnosDefaults.store.set(newValue, forKey: surroundKey) }
     }
 
+    /// Surround being found for videos whose window isn't there yet: started when the
+    /// video is resolved (`prefetch`) so YouTube's gate runs while the window is made.
+    private static var inFlight: [YouTubeVideoID: (task: Task<YouTubeSurroundAudio?, Never>, started: Date)] = [:]
+
+    /// Starts finding `id`'s 5.1 track now. The TV answer starts a clock (the pre-roll's skip time,
+    /// 5 s; googlevideo opens its URLs ~3.8 s in, measured 2026-11-25), so the earlier it is asked
+    /// the less of it the viewer waits: at resolve time it runs beside composing the master and
+    /// opening the window instead of after them. `audio(for:)` picks the result up.
+    static func prefetch(_ id: YouTubeVideoID) {
+        guard isEnabled else { return }
+        inFlight = inFlight.filter { Date().timeIntervalSince($0.value.started) < 120 }
+        guard inFlight[id] == nil else { return }
+        inFlight[id] = (Task { await find(id) }, Date())
+    }
+
     /// The video's surround track served as an HLS playlist, once its URLs
     /// work; nil when it has none or any step fails (stereo stays).
     static func audio(for id: YouTubeVideoID) async -> YouTubeSurroundAudio? {
+        if let pending = inFlight.removeValue(forKey: id) { return await pending.task.value }
+        return await find(id)
+    }
+
+    private enum Outcome {
+        case found(YouTubeSurroundAudio)
+        /// The video has no 5.1 track: nothing more to ask.
+        case noSurround
+        /// Something didn't work: the gated path is next.
+        case failed
+    }
+
+    private static func find(_ id: YouTubeVideoID) async -> YouTubeSurroundAudio? {
+        do {
+            let player = try await YouTubePlayerScript.shared.player()
+            switch await findInTwoParts(id, player: player) {
+            case .found(let audio): return audio
+            case .noSurround: return nil
+            case .failed: return await findGated(id, player: player)
+            }
+        } catch is CancellationError {
+            return nil
+        } catch {
+            AppLogger.youtube.error("No surround: \(error.localizedDescription, privacy: .public) (\(error.logCode, privacy: .public))")
+            return nil
+        }
+    }
+
+    /// How much of a file `TVHTML5_SIMPLY`'s URLs serve before googlevideo says 403 (~3 MB on every
+    /// video measured, 2026-11-25), less a margin.
+    private static let ungatedBytes = 2_500_000
+
+    /// The track in two parts, so it is ready in about a second instead of waiting out the Samsung
+    /// client's gate (~3.8 s from its answer). The first ~2.5 MB (the first ~50 s) are read from the
+    /// URL of `TVHTML5_SIMPLY`, which lists the same file (same size and modification time, checked)
+    /// and has no pre-roll; the rest from the Samsung client's URL, through a loopback route that
+    /// waits for its gate and retries on 403, so no playhead, a resume 10 minutes in included, can
+    /// reach a locked URL. Not used (`.failed`) unless the two clients agree on the file.
+    private static func findInTwoParts(_ id: YouTubeVideoID, player: YouTubePlayerScript.Player) async -> Outcome {
         let start = Date()
         do {
-            let script = YouTubePlayerScript.shared
-            let player = try await script.player()
+            let simply = try await YouTubeInnertube.shared.tvAudioFormats(id, signatureTimestamp: player.signatureTimestamp, client: .simply)
+            guard simply.status == "OK" else { return .failed }
+            guard let format = pick(simply.formats) else {
+                AppLogger.youtube.info("No surround: the video has no 5.1 track")
+                return .noSurround
+            }
+            guard let indexRange = format.indexRange, let initRange = format.initRange, format.contentLength != nil else { return .failed }
+
+            async let samsungAnswer = YouTubeInnertube.shared.tvAudioFormats(id, signatureTimestamp: player.signatureTimestamp)
+            async let earlyURL = streamURL(for: format, player: player)
+            let samsung = try await samsungAnswer
+            guard samsung.status == "OK", let twin = pick(samsung.formats), twin.itag == format.itag,
+                  twin.contentLength == format.contentLength, twin.lastModified == format.lastModified, format.lastModified != nil,
+                  let early = try await earlyURL, let late = try await streamURL(for: twin, player: player) else {
+                AppLogger.youtube.info("Surround in two parts isn't possible here: the two clients don't list the same file")
+                return .failed
+            }
+            let index = try await fetch(early, range: indexRange)
+            let segments = try SegmentIndex.segments(sidx: index, sidxOffset: indexRange.lowerBound)
+            guard !segments.isEmpty else { throw SegmentIndex.Failure("no fragments") }
+
+            let opensAround = samsung.availableAt
+            let folder = await LoopbackHTTPServer.shared.register(prefix: "yt-surround-\(UUID().uuidString)") { path in
+                guard let n = path.split(separator: ".").first.flatMap({ Int($0) }), segments.indices.contains(n) else { return nil }
+                let segment = segments[n]
+                do {
+                    let data = try await fetchWhenOpen(late, range: segment.offset...(segment.offset + segment.length - 1), opensAround: opensAround)
+                    return .init(contentType: "video/mp4", body: data)
+                } catch {
+                    AppLogger.youtube.error("Surround segment \(n, privacy: .public) wouldn't load: \(error.localizedDescription, privacy: .public)")
+                    return nil
+                }
+            }
+            guard let folder else { return .failed }
+            let playlist = twoPartPlaylist(early: early.absoluteString, initRange: initRange, segments: segments,
+                                           ungatedBytes: ungatedBytes, folder: folder)
+            guard let url = await LoopbackPlaylistServer.shared.publish(playlist) else { return .failed }
+            let early_ = segments.filter { $0.offset + $0.length <= ungatedBytes }.count
+            AppLogger.youtube.info("Surround ready after \(Date().timeIntervalSince(start), format: .fixed(precision: 1), privacy: .public) s: \(format.channels, privacy: .public)-channel \(format.codecs, privacy: .public), \(early_, privacy: .public) of \(segments.count, privacy: .public) segments from the ungated client, the rest once YouTube's gate opens in \(max(0, opensAround.timeIntervalSinceNow), format: .fixed(precision: 1), privacy: .public) s")
+            return .found(YouTubeSurroundAudio(
+                channels: format.channels, codecs: format.codecs,
+                bandwidth: SegmentIndex.peakBandwidth(segments) ?? format.bitrate ?? 384_000,
+                language: format.language, playlistURL: url
+            ))
+        } catch is CancellationError {
+            return .failed
+        } catch {
+            AppLogger.youtube.error("Surround in two parts failed: \(error.localizedDescription, privacy: .public) (\(error.logCode, privacy: .public))")
+            return .failed
+        }
+    }
+
+    /// Audio-only VOD playlist: the segments that end inside `ungatedBytes` are byte ranges of the
+    /// early URL; each later one is a whole resource on loopback (`<folder>/<n>.mp4`).
+    static func twoPartPlaylist(early: String, initRange: ClosedRange<Int>, segments: [SegmentIndex.Segment],
+                                ungatedBytes: Int, folder: URL) -> String {
+        let target = Int((segments.map(\.duration).max() ?? 1).rounded(.up))
+        var lines = [
+            "#EXTM3U",
+            "#EXT-X-VERSION:7",
+            "#EXT-X-TARGETDURATION:\(max(1, target))",
+            "#EXT-X-PLAYLIST-TYPE:VOD",
+            "#EXT-X-MEDIA-SEQUENCE:0",
+            "#EXT-X-INDEPENDENT-SEGMENTS",
+            "#EXT-X-MAP:URI=\"\(early)\",BYTERANGE=\"\(initRange.count)@\(initRange.lowerBound)\"",
+        ]
+        for (n, segment) in segments.enumerated() {
+            lines.append("#EXTINF:\(String(format: "%.5f", segment.duration)),")
+            if segment.offset + segment.length <= ungatedBytes {
+                lines.append("#EXT-X-BYTERANGE:\(segment.length)@\(segment.offset)")
+                lines.append(early)
+            } else {
+                lines.append(folder.appendingPathComponent("\(n).mp4").absoluteString)
+            }
+        }
+        lines.append("#EXT-X-ENDLIST")
+        return lines.joined(separator: "\n") + "\n"
+    }
+
+    /// The Samsung client alone: the whole file, once its gate opens.
+    private static func findGated(_ id: YouTubeVideoID, player: YouTubePlayerScript.Player) async -> YouTubeSurroundAudio? {
+        let start = Date()
+        do {
             let tv = try await YouTubeInnertube.shared.tvAudioFormats(id, signatureTimestamp: player.signatureTimestamp)
             guard tv.status == "OK" else {
                 AppLogger.youtube.info("No surround: the TV client answered \(tv.status, privacy: .public)")
@@ -84,10 +219,8 @@ enum YouTubeSurround {
             }
             let wait = tv.availableAt.timeIntervalSinceNow
             AppLogger.youtube.info("Surround: \(format.channels, privacy: .public)-channel \(format.codecs, privacy: .public) (itag \(format.itag, privacy: .public)); YouTube's pre-roll holds it \(max(0, wait), format: .fixed(precision: 1), privacy: .public) s more")
-            // A second's margin: googlevideo's clock and ours differ a little.
-            if wait > -1 { try await Task.sleep(for: .seconds(wait + 1)) }
 
-            let index = try await fetch(stream, range: indexRange)
+            let index = try await fetchWhenOpen(stream, range: indexRange, opensAround: tv.availableAt)
             let segments = try SegmentIndex.segments(sidx: index, sidxOffset: indexRange.lowerBound)
             guard !segments.isEmpty else { throw SegmentIndex.Failure("no fragments") }
             let playlist = mediaPlaylist(uri: stream.absoluteString, initRange: initRange, segments: segments)
@@ -103,6 +236,23 @@ enum YouTubeSurround {
         } catch {
             AppLogger.youtube.error("No surround: \(error.localizedDescription, privacy: .public) (\(error.logCode, privacy: .public))")
             return nil
+        }
+    }
+
+    /// Reads `range` once googlevideo opens the URL. The ad's skip time is when YouTube says it
+    /// opens, but it opened ~1.2 s before it (skip 5 s, first 206 at 3.7-3.9 s, 2026-11-25), so
+    /// this tries from 3 s before and keeps trying on 403 for 4 s after, rather than sleeping the
+    /// whole time out.
+    private static func fetchWhenOpen(_ url: URL, range: ClosedRange<Int>, opensAround: Date) async throws -> Data {
+        let early = opensAround.addingTimeInterval(-3).timeIntervalSinceNow
+        if early > 0 { try await Task.sleep(for: .seconds(early)) }
+        let deadline = opensAround.addingTimeInterval(4)
+        while true {
+            do {
+                return try await fetch(url, range: range)
+            } catch YouTubeInnertubeError.badResponse(403) where Date() < deadline {
+                try await Task.sleep(for: .milliseconds(300))
+            }
         }
     }
 

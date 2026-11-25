@@ -86,6 +86,8 @@ enum YouTubeResolver {
         // Before the backend fallback too, so a refused device call doesn't
         // turn into a request elsewhere.
         try YouTubeConsent.require()
+        // Surround is asked for now, beside the rest: YouTube holds its URLs back ~4 s from the answer.
+        YouTubeSurround.prefetch(id)
         let backend = YouTubeBackend.shared
         if YouTubeMobilePlayer.isForced, case .playable(let resolution) = await YouTubeMobilePlayer.resolve(id) {
             return resolution

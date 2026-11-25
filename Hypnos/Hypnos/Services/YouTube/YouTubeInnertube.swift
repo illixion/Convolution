@@ -166,6 +166,10 @@ struct YouTubeTVAudio: Sendable {
         var isDefaultTrack: Bool
         /// A loudness-compressed (DRC) copy of another format.
         var isDRC: Bool
+        /// What names the file: two clients that list the same size and modification time list the same
+        /// bytes, so a range of one is a range of the other.
+        var contentLength: Int?
+        var lastModified: String?
 
         init?(_ json: [String: Any]) {
             guard let itag = json["itag"] as? Int, let mime = json["mimeType"] as? String,
@@ -189,6 +193,8 @@ struct YouTubeTVAudio: Sendable {
             language = (track?["id"] as? String)?.split(separator: ".").first.map(String.init)
             isDefaultTrack = track.map { $0["audioIsDefault"] as? Bool ?? false } ?? true
             isDRC = json["isDrc"] as? Bool ?? false
+            contentLength = (json["contentLength"] as? String).flatMap(Int.init)
+            lastModified = json["lastModified"] as? String
         }
     }
 
@@ -507,21 +513,38 @@ actor YouTubeInnertube {
         )
     }
 
-    /// The video's audio-only formats as the TV client lists them, and how
+    /// Which TV client to ask for the 5.1 tracks.
+    enum TVClient: Sendable {
+        /// `TVHTML5_SIMPLY`: lists the same 5.1 tracks (itag 328 EC-3, 380 AC-3), the same files, and has
+        /// no pre-roll, so googlevideo serves it at once, but only the first ~3 MB of each file (62 s of
+        /// 384 kbps audio; 403 past it, at any time, on every video measured 2026-11-25). Measured on 26
+        /// videos with 5.1: all 12 the Samsung client lists it for, with the same size and modification time.
+        case simply
+        /// `TVHTML5` as a Samsung TV: the whole file, once its pre-roll's gate opens (~3.8 s after the answer).
+        case samsung
+    }
+
+    /// The video's audio-only formats as a TV client lists them, and how
     /// long its pre-roll keeps their URLs locked.
-    func tvAudioFormats(_ id: YouTubeVideoID, signatureTimestamp: Int) async throws -> YouTubeTVAudio {
+    func tvAudioFormats(_ id: YouTubeVideoID, signatureTimestamp: Int, client: TVClient = .samsung) async throws -> YouTubeTVAudio {
         let visitor = try? await visitorID(for: id)
-        var context: [String: Any] = [
-            "clientName": "TVHTML5", "clientVersion": Self.tvClientVersion, "deviceMake": "Samsung",
-            "deviceModel": "SmartTV", "clientScreen": "WATCH", "hl": "en", "gl": "US",
-        ]
-        if let visitor { context["visitorData"] = visitor }
-        var headers = [
-            "User-Agent": Self.tvAgent,
-            "X-YouTube-Client-Name": "7",
-            "X-YouTube-Client-Version": Self.tvClientVersion,
-        ]
-        if let visitor { headers["X-Goog-Visitor-Id"] = visitor }
+        var context: [String: Any]
+        var headers: [String: String]
+        switch client {
+        case .samsung:
+            context = [
+                "clientName": "TVHTML5", "clientVersion": Self.tvClientVersion, "deviceMake": "Samsung",
+                "deviceModel": "SmartTV", "clientScreen": "WATCH", "hl": "en", "gl": "US",
+            ]
+            headers = ["User-Agent": Self.tvAgent, "X-YouTube-Client-Name": "7", "X-YouTube-Client-Version": Self.tvClientVersion]
+        case .simply:
+            context = ["clientName": "TVHTML5_SIMPLY", "clientVersion": "1.0", "clientScreen": "WATCH", "hl": "en", "gl": "US"]
+            headers = ["User-Agent": Self.tvAgent, "X-YouTube-Client-Name": "75", "X-YouTube-Client-Version": "1.0"]
+        }
+        if let visitor {
+            context["visitorData"] = visitor
+            headers["X-Goog-Visitor-Id"] = visitor
+        }
         let json = try await post("player", body: [
             "context": ["client": context],
             "videoId": id.rawValue,

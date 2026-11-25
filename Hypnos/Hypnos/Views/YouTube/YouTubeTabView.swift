@@ -140,6 +140,8 @@ struct YouTubeTabView: View {
             }
         }
         .task { autoPlayIfRequested() }
+        // The player script and the solver's parse of it, ready before the first video (surround needs them).
+        .task { if consentGranted { await YouTubePlayerScript.shared.prewarm() } }
         .task { autoSearchIfRequested() }
         .task { autoChannelIfRequested() }
         .onChange(of: offersHideWatched, initial: true) { _, offered in
