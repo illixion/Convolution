@@ -70,6 +70,9 @@ struct FilmPlayerView: View {
     @DismissWindowProxy private var dismissWindow
     private var cinema: Cinema { .shared }
     @State private var stereoSource: SampleBufferFrameSource?
+    /// The 3D picture has drawn its first frame (the flat picture is primed
+    /// well before: its renderer, not the stereo engine, is what primes).
+    @State private var stereoPictureShown = false
     /// This film's Smooth Motion choice in AI 3D; nil follows Settings → AI
     /// Features: the default, then Smart Activation by the film's frame rate.
     @State private var smoothMotionOverride: Bool?
@@ -549,7 +552,8 @@ struct FilmPlayerView: View {
                     }
                 // Until the first picture is decoded (a disc's 3D takes
                 // seconds) the window was empty and see-through.
-                if !player.video.isPrimed, player.video.isLoaded, !cinema.hidesPicture(for: .film) {
+                if (!player.video.isPrimed || (stereoSource != nil && !stereoPictureShown)),
+                   player.video.isLoaded, !cinema.hidesPicture(for: .film) {
                     FilmPictureLoadingCard(decodesOnDevice: player.video.pictureSource != nil,
                                            title: session.loadedItem?.name,
                                            cornerRadius: appModel.roundedCorners ? appModel.photoCornerRadius : 0)
@@ -581,7 +585,8 @@ struct FilmPlayerView: View {
                         onProcessingBuffering: { held in
                             guard session.stereoTapOwner == ObjectIdentifier(source) else { return }
                             player.setDepthBuffering(held)
-                        }
+                        },
+                        onFirstFrame: { stereoPictureShown = true }
                     )
                     .background {
                         if stereoSubtitleStyle == .inPicture {
@@ -734,11 +739,22 @@ struct FilmPlayerView: View {
         session.playbackInfo?.isShown(playbackInfoVisibility) ?? false
     }
 
+    #if os(visionOS)
+    /// While Smooth Motion doubles the picture, the panel says what the screen shows.
+    private func shownPlaybackInfo(_ info: PlaybackInfo) -> PlaybackInfo {
+        guard player.video.doublesFrameRate, let rate = player.video.frameRate,
+              let kind = info.picture?.components(separatedBy: " · ").first else { return info }
+        var shown = info
+        shown.picture = "\(kind) · \(String(format: "%.3f", rate * 2)) fps"
+        return shown
+    }
+    #endif
+
     /// How the film gets here, the video window's panel (`PlaybackInfoPanel`).
     @ViewBuilder private var playbackInfoPanel: some View {
         if let info = session.playbackInfo {
             #if os(visionOS)
-            PlaybackInfoPanel(info: info, dismissal: menuDismissals,
+            PlaybackInfoPanel(info: shownPlaybackInfo(info), dismissal: menuDismissals,
                               onOpenChanged: { holdChrome(Self.playbackInfoHold, $0) })
             #else
             PlaybackInfoPanel(info: info)
@@ -907,6 +923,7 @@ struct FilmPlayerView: View {
         player.video.onFlush = { source.reset() }
         session.stereoTapOwner = ObjectIdentifier(source)
         mountedDepthModelName = appModel.realtimeDepthModelName
+        stereoPictureShown = false
         stereoSource = source
         session.stereoEnabled = true
         session.stereoIsPacked = layout != nil
@@ -933,6 +950,7 @@ struct FilmPlayerView: View {
         }
         stereoTierForDolbyVision = nil
         stereoSource = nil
+        stereoPictureShown = false
         stereoLayout = nil
         mountedDepthModelName = nil
         // Another window's 3D may have taken the player since; that stays.
@@ -1626,11 +1644,12 @@ private struct FilmPictureLoadingCard: View {
     let title: String?
     let cornerRadius: CGFloat
     @State private var shown = false
+    @State private var expired = false
     @State private var started = Date()
 
     var body: some View {
         ZStack {
-            if shown {
+            if shown, !expired {
                 ZStack {
                     Rectangle().fill(.black.opacity(0.88))
                     VStack(spacing: 18) {
@@ -1667,6 +1686,9 @@ private struct FilmPictureLoadingCard: View {
             started = Date()
             try? await Task.sleep(for: .milliseconds(250))
             withAnimation(.easeInOut(duration: 0.25)) { shown = true }
+            // Never cover a picture for good if a signal doesn't come.
+            try? await Task.sleep(for: .seconds(90))
+            withAnimation(.easeInOut(duration: 0.25)) { expired = true }
         }
     }
 }
