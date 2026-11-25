@@ -7,7 +7,7 @@
 
      Hypnos.app/Contents/MacOS/Hypnos -UITest \
          -UITestDefault youtube.consentGranted=1 \
-         -YouTubeHarness kids=<id> live=<id> vod=<id> [channel=<UC id>] [out=<folder>] [seek=<s>] [play=<s>]
+         -YouTubeHarness kids=<id> live=<id> vod=<id> [surround=<id>] [channel=<UC id>] [out=<folder>] [seek=<s>] [play=<s>]
 
  - **kids / live / vod**: `YouTubeResolver.resolve`, which source answered,
    then the stream through an `AVPlayer` for a few seconds: time must
@@ -20,6 +20,10 @@
    videos, a continuation).
  - **out**: PNGs of the panel's two tabs and the Up Next card, drawn from
    the data above (thumbnails don't load in an `ImageRenderer`).
+ - **surround**: the video resolved, the 5.1 track spliced in the way the
+   player does (`YouTubeSurroundSwap`, which waits out YouTube's pre-roll,
+   so allow 30 s: `play=30`), then played: the decoded audio must be 6
+   channels and the clock must advance. Use a video that has 5.1.
  - **play**: how long the first play runs (7 s by default).
  - **seek**: after the first play, a seek to that many seconds and 10 s more
    (for the page stream: the page has to go there).
@@ -62,10 +66,11 @@ enum YouTubeHarness {
     private static func run(_ options: [String: String]) async {
         let out = options["out"].map { URL(fileURLWithPath: $0) } ?? FileManager.default.temporaryDirectory
         log("output folder \(out.path)")
-        for (label, key) in [("kids", "kids"), ("live", "live"), ("vod", "vod")] {
+        for (label, key) in [("kids", "kids"), ("live", "live"), ("vod", "vod"), ("surround", "surround")] {
             guard let raw = options[key], let id = YouTubeVideoID(raw) else { continue }
             log("== \(label) \(id.rawValue)")
-            await play(label, id, seconds: options["play"].flatMap(Double.init) ?? 7, seek: options["seek"].flatMap(Double.init))
+            await play(label, id, seconds: options["play"].flatMap(Double.init) ?? 7, seek: options["seek"].flatMap(Double.init),
+                       surround: label == "surround")
         }
         var related: [YouTubeVideoSummary] = []
         var details: PlayerDetails?
@@ -81,7 +86,7 @@ enum YouTubeHarness {
     // MARK: Playing
 
     @MainActor
-    private static func play(_ label: String, _ id: YouTubeVideoID, seconds: Double, seek: Double?) async {
+    private static func play(_ label: String, _ id: YouTubeVideoID, seconds: Double, seek: Double?, surround: Bool = false) async {
         let started = ContinuousClock.now
         let resolution: YouTubeResolution
         do {
@@ -97,7 +102,19 @@ enum YouTubeHarness {
             let renditions = YouTubeRenditions.parse(master: text)
             log("\(label): master \(text.contains("#EXT-X-STREAM-INF") ? "yes" : "no"), renditions \(renditions.map(\.title).joined(separator: ", ")), audio renditions \(text.components(separatedBy: "#EXT-X-MEDIA:TYPE=AUDIO").count - 1)")
         }
-        let item = AVPlayerItem(url: video.streamURL)
+        var streamURL = video.streamURL
+        if surround {
+            let began = ContinuousClock.now
+            guard let spliced = await YouTubeSurroundSwap.surroundMaster(for: video, playing: streamURL) else {
+                log("\(label): FAIL (no surround master: the video has no 5.1, or a step failed; see the app's log)")
+                return
+            }
+            streamURL = spliced
+            let text = await YouTubeRenditions.playlistText(at: spliced) ?? ""
+            let groups = text.components(separatedBy: .newlines).filter { $0.hasPrefix("#EXT-X-MEDIA:") && $0.contains("TYPE=AUDIO") }
+            log("\(label): surround master after \((ContinuousClock.now - began).formatted(.units(allowed: [.seconds], width: .narrow))), \(groups.count) audio renditions, \(groups.filter { $0.contains("DEFAULT=YES") }.count) default, CODECS \(text.components(separatedBy: .newlines).first { $0.hasPrefix("#EXT-X-STREAM-INF") }.map { String($0.drop { $0 != "\"" }.prefix(48)) } ?? "-")")
+        }
+        let item = AVPlayerItem(url: streamURL)
         let output = AVPlayerItemVideoOutput(pixelBufferAttributes: [
             kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
         ])
@@ -133,8 +150,20 @@ enum YouTubeHarness {
         let status = item.status == .failed ? "FAILED \(item.error?.localizedDescription ?? "")" : "ok"
         let variantSize = item.presentationSize
         log("\(label): played \(Int(seconds)) s → \(stalls) stalls, time advanced \(String(format: "%.1f", advanced)) s, \(frames) frames, first frame after \(firstFrameAt.map { $0.formatted(.units(allowed: [.seconds, .milliseconds], width: .narrow)) } ?? "never"), picture \(Int(variantSize.width))×\(Int(variantSize.height)), item duration \(duration.isFinite ? String(Int(duration)) : "indefinite"), item \(status)")
-        let verdict = frames > 20 && advanced > seconds * 0.5 ? "PASS" : "FAIL"
-        log("\(label): \(verdict) (frames arrive and the clock advances)")
+        // The audio as decoded: codec and channels of each audio track the item plays.
+        var audio: [String] = []
+        var channels = 0
+        for track in item.tracks where track.assetTrack?.mediaType == .audio {
+            for description in track.assetTrack?.formatDescriptions as? [CMFormatDescription] ?? [] {
+                let basic = CMAudioFormatDescriptionGetStreamBasicDescription(description)?.pointee
+                let count = Int(basic?.mChannelsPerFrame ?? 0)
+                channels = max(channels, count)
+                audio.append("\(fourCC(CMFormatDescriptionGetMediaSubType(description))) \(count)ch")
+            }
+        }
+        log("\(label): audio \(audio.isEmpty ? "none reported" : audio.joined(separator: ", "))")
+        let verdict = frames > 20 && advanced > seconds * 0.5 && (!surround || channels == 6) ? "PASS" : "FAIL"
+        log("\(label): \(verdict) (frames arrive and the clock advances\(surround ? ", audio is 6-channel" : ""))")
         if let seek {
             let asked = ContinuousClock.now
             await player.seek(to: CMTime(seconds: seek, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .positiveInfinity)
@@ -158,6 +187,10 @@ enum YouTubeHarness {
             log("\(label): seek \(seekFrames > 100 && abs((landed ?? -100) - seek) < 6 && end - (landed ?? end) > 5 ? "PASS" : "FAIL")")
         }
         player.pause()
+    }
+
+    private static func fourCC(_ code: FourCharCode) -> String {
+        String(bytes: [24, 16, 8, 0].map { UInt8((code >> $0) & 0xFF) }, encoding: .macOSRoman) ?? String(code)
     }
 
     // MARK: Details, Up Next

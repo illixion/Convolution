@@ -96,6 +96,8 @@ struct TVVideoPlayerView: View {
     @State private var stereoURL: URL?
     /// A rendition's HDR copy failed once already: the next failure is real.
     @State private var droppedHDR = false
+    /// The master composed from the video's files failed and YouTube's own was tried.
+    @State private var droppedDirect = false
     #endif
     /// The transport bar's Quality menu: a Library title's levels, or a
     /// YouTube video's renditions.
@@ -269,14 +271,17 @@ struct TVVideoPlayerView: View {
             Task { resolvedURL = await quality.youTubeStereoFallback() ?? stereoURL }
             return
         }
-        if quality.isYouTube, !droppedHDR {
-            droppedHDR = true
+        if quality.isYouTube {
             Task {
-                if let sdr = await quality.youTubeDropHDR() {
-                    resolvedURL = sdr
-                } else {
-                    showFailure()
+                if !droppedHDR {
+                    droppedHDR = true
+                    if let sdr = await quality.youTubeDropHDR() {
+                        resolvedURL = sdr
+                        return
+                    }
                 }
+                if await fallBackToYouTubeMaster() { return }
+                showFailure()
             }
             return
         }
@@ -290,6 +295,18 @@ struct TVVideoPlayerView: View {
     }
 
     #if HYPNOS_YOUTUBE
+    /// The master composed from the video's files didn't play: once, YouTube's
+    /// own master instead. False when that isn't what was playing, or it fails.
+    private func fallBackToYouTubeMaster() async -> Bool {
+        guard !droppedDirect, YouTubeAdaptiveStreams.isDirect(video.streamURL),
+              let id = YouTubeVideoID(videoIdentity: video.identity) else { return false }
+        droppedDirect = true
+        AppLogger.youtube.error("[tvOS] The composed formats failed; YouTube's own master instead")
+        guard let resolution = try? await YouTubeResolver.resolve(id, direct: false) else { return false }
+        resolvedURL = await quality.adoptYouTubeMaster(MediaAuthorization.shared.authorizedURL(resolution.video.streamURL))
+        return true
+    }
+
     /// YouTube's 5.1, once YouTube lets it play: the player swaps it in at
     /// the playhead (the chosen size's copy of it, when one is chosen).
     private func swapInSurround() async {

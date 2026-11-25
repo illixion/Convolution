@@ -25,7 +25,15 @@ enum YouTubeManifestComposer {
 
     /// `master` with every video variant moved onto `surround`. Nil when the
     /// playlist has no variant to move (nothing to compose).
-    static func compose(master: String, surround: YouTubeSurroundAudio) -> String? {
+    ///
+    /// `keepingAlternates` is for a master composed on the device
+    /// (`YouTubeAdaptiveStreams`), whose one audio group holds the video's own
+    /// track and its dubs: the own track (the `DEFAULT` one) gives way to
+    /// the surround track and the dubs stay in the group, in the audio menu
+    /// but never chosen by themselves. YouTube's own master lists its stereo
+    /// twice (two groups) and a dub of it is not worth the surround track
+    /// being a coin toss, so there they all go.
+    static func compose(master: String, surround: YouTubeSurroundAudio, keepingAlternates: Bool = false) -> String? {
         let lines = master.components(separatedBy: .newlines)
         var output: [String] = []
         var seenURIs = Set<String>()
@@ -45,7 +53,12 @@ enum YouTubeManifestComposer {
                     output.append(mediaLine(for: surround))
                     addedMedia = true
                 }
-                attributes.set("CODECS", quoted: "\(video),\(surround.codecs)")
+                // A group that keeps stereo dubs can be played as either codec.
+                let stereo = keepingAlternates
+                    ? codecs.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+                        .filter { $0 != video && !$0.isEmpty && $0 != surround.codecs }
+                    : []
+                attributes.set("CODECS", quoted: ([video, surround.codecs] + stereo).joined(separator: ","))
                 attributes.set("AUDIO", quoted: surroundGroupID)
                 if let bandwidth = attributes.value(for: "BANDWIDTH").flatMap(Int.init) {
                     // The stereo track YouTube counted was ≤ 160 kbps.
@@ -60,6 +73,13 @@ enum YouTubeManifestComposer {
             // YouTube's stereo renditions: nothing points at them any more.
             if line.hasPrefix("#EXT-X-MEDIA:"), line.contains("TYPE=AUDIO") {
                 index += 1
+                guard keepingAlternates else { continue }
+                var attributes = parseAttributes(String(line.dropFirst("#EXT-X-MEDIA:".count)))
+                if attributes.value(for: "DEFAULT") == "YES" { continue }
+                attributes.set("GROUP-ID", quoted: surroundGroupID)
+                attributes.set("DEFAULT", bare: "NO")
+                attributes.set("AUTOSELECT", bare: "NO")
+                output.append("#EXT-X-MEDIA:" + attributes.serialized)
                 continue
             }
             output.append(line)

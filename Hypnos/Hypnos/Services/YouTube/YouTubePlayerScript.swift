@@ -18,6 +18,16 @@
  quick. When YouTube changes the player in a way the solver can't follow,
  solving fails and surround is simply not offered;
  `scripts/update-youtube-solver.sh` brings in a newer solver.
+
+ **Variants.** One player version is published as several builds (the main
+ `base.js`, the TV client's `tv-player-ias.js`, `es6` ones), with the same
+ `n` function and the same `signatureTimestamp`. The solver can follow one
+ build and not another: player `b485e332` (2026-11-25) threw
+ "a.addOnDisposeCallback is not a function" from the main build, in yt-dlp's
+ own EJS 0.8.0 under Deno as well, while the TV and es6 builds solved both
+ challenges with identical answers. So the TV build, which is what yt-dlp
+ pairs with the TV client that lists the 5.1 tracks, is read first, and a
+ build the solver can't follow falls through to the next.
  */
 
 #if HYPNOS_YOUTUBE
@@ -47,7 +57,16 @@ actor YouTubePlayerScript {
         let id: String
         let source: String
         let signatureTimestamp: Int
+        /// Which of `variants` `source` is.
+        var variant = 0
     }
+
+    /// The builds of one player version, in the order they are tried.
+    private static let variants = [
+        "tv-player-ias.vflset/tv-player-ias.js",
+        "player_es6.vflset/en_US/base.js",
+        "player_ias.vflset/en_US/base.js",
+    ]
 
     private let session: URLSession = {
         let config = URLSessionConfiguration.ephemeral
@@ -56,8 +75,10 @@ actor YouTubePlayerScript {
     }()
 
     private var current: (player: Player, checked: Date)?
-    /// The solver's parsed form of `current`, which later solves start from.
-    private var preprocessed: (id: String, code: String)?
+    /// The solver's parsed form of one build of `current`, which later solves start from.
+    private var preprocessed: (key: String, code: String)?
+    /// The build that solved last, tried first for the same player version.
+    private var solvedBy: (id: String, variant: Int)?
 
     private static let agent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.5 Safari/605.1.15"
 
@@ -80,33 +101,64 @@ actor YouTubePlayerScript {
             self.current = (current.player, Date())
             return current.player
         }
-        let file = Self.cacheDirectory.appendingPathComponent("\(id).js")
-        let source: String
-        if let cached = try? String(contentsOf: file, encoding: .utf8) {
-            source = cached
-        } else {
-            source = try await text(at: URL(string: "https://www.youtube.com/s/player/\(id)/player_ias.vflset/en_US/base.js")!)
-            try? FileManager.default.removeItem(at: Self.cacheDirectory)
-            try? FileManager.default.createDirectory(at: Self.cacheDirectory, withIntermediateDirectories: true)
-            try? source.write(to: file, atomically: true, encoding: .utf8)
+        var failure: Error = YouTubePlayerScriptError.noSignatureTimestamp
+        for variant in Self.variants.indices {
+            do {
+                let source = try await script(id: id, variant: variant)
+                guard let stamp = source.firstMatch(of: #/(?:signatureTimestamp|sts)\s*:\s*(\d{5})/#),
+                      let timestamp = Int(stamp.1) else { throw YouTubePlayerScriptError.noSignatureTimestamp }
+                let player = Player(id: id, source: source, signatureTimestamp: timestamp, variant: variant)
+                current = (player, Date())
+                AppLogger.youtube.info("Player script \(id, privacy: .public) (\(Self.variants[variant].prefix(14), privacy: .public)): \(source.utf8.count / 1024, privacy: .public) KB, signature timestamp \(timestamp, privacy: .public)")
+                return player
+            } catch {
+                failure = error
+            }
         }
-        guard let stamp = source.firstMatch(of: #/(?:signatureTimestamp|sts)\s*:\s*(\d{5})/#),
-              let timestamp = Int(stamp.1) else {
-            throw YouTubePlayerScriptError.noSignatureTimestamp
+        throw failure
+    }
+
+    /// One build of player `id`, from the cache or youtube.com. A new player
+    /// version clears the cache of the old one's.
+    private func script(id: String, variant: Int) async throws -> String {
+        let directory = Self.cacheDirectory
+        let file = directory.appendingPathComponent("\(id)-\(variant).js")
+        if let cached = try? String(contentsOf: file, encoding: .utf8) { return cached }
+        let source = try await text(at: URL(string: "https://www.youtube.com/s/player/\(id)/\(Self.variants[variant])")!)
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        for old in (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? [] where !old.hasPrefix("\(id)-") {
+            try? FileManager.default.removeItem(at: directory.appendingPathComponent(old))
         }
-        let player = Player(id: id, source: source, signatureTimestamp: timestamp)
-        current = (player, Date())
-        AppLogger.youtube.info("Player script \(id, privacy: .public): \(source.utf8.count / 1024, privacy: .public) KB, signature timestamp \(timestamp, privacy: .public)")
-        return player
+        try? source.write(to: file, atomically: true, encoding: .utf8)
+        return source
     }
 
     /// Each challenge's answer, for `n` challenges and signature (`sig`) ones.
-    func solve(n: [String], signatures: [String] = [], for player: Player) throws -> (n: [String: String], signatures: [String: String]) {
+    /// A build the solver can't follow falls through to the next one.
+    func solve(n: [String], signatures: [String] = [], for player: Player) async throws -> (n: [String: String], signatures: [String: String]) {
         var requests: [[String: Any]] = []
         if !n.isEmpty { requests.append(["type": "n", "challenges": n]) }
         if !signatures.isEmpty { requests.append(["type": "sig", "challenges": signatures]) }
         guard !requests.isEmpty else { return ([:], [:]) }
 
+        let first = solvedBy.flatMap { $0.id == player.id ? $0.variant : nil } ?? player.variant
+        var failure: Error = YouTubePlayerScriptError.solverFailed("no player build")
+        for variant in [first] + Self.variants.indices.filter({ $0 != first }) {
+            do {
+                let source = variant == player.variant ? player.source : try await script(id: player.id, variant: variant)
+                let answers = try solve(requests, count: n.count + signatures.count, source: source, key: "\(player.id)-\(variant)")
+                solvedBy = (player.id, variant)
+                return answers
+            } catch {
+                if error is CancellationError { throw error }
+                AppLogger.youtube.error("Player build \(variant, privacy: .public) of \(player.id, privacy: .public) can't be solved: \(error.localizedDescription, privacy: .public)")
+                failure = error
+            }
+        }
+        throw failure
+    }
+
+    private func solve(_ requests: [[String: Any]], count: Int, source: String, key: String) throws -> (n: [String: String], signatures: [String: String]) {
         let start = Date()
         let context = JSContext()!
         var thrown: String?
@@ -117,12 +169,12 @@ actor YouTubePlayerScript {
         if let thrown { throw YouTubePlayerScriptError.solverFailed("loading the solver: \(thrown)") }
 
         var input: [String: Any] = ["requests": requests]
-        if let preprocessed, preprocessed.id == player.id {
+        if let preprocessed, preprocessed.key == key {
             input["type"] = "preprocessed"
             input["preprocessed_player"] = preprocessed.code
         } else {
             input["type"] = "player"
-            input["player"] = player.source
+            input["player"] = source
             input["output_preprocessed"] = true
         }
         let output = context.objectForKeyedSubscript("jsc").call(withArguments: [input])
@@ -131,7 +183,7 @@ actor YouTubePlayerScript {
               let responses = result["responses"] as? [[String: Any]] else {
             throw YouTubePlayerScriptError.solverFailed("no result")
         }
-        if let code = result["preprocessed_player"] as? String { preprocessed = (player.id, code) }
+        if let code = result["preprocessed_player"] as? String { preprocessed = (key, code) }
 
         var answers: (n: [String: String], signatures: [String: String]) = ([:], [:])
         for (request, response) in zip(requests, responses) {
@@ -140,7 +192,7 @@ actor YouTubePlayerScript {
             }
             if request["type"] as? String == "n" { answers.n = data } else { answers.signatures = data }
         }
-        AppLogger.youtube.info("Solved \(n.count + signatures.count, privacy: .public) stream challenge(s) in \(Date().timeIntervalSince(start), format: .fixed(precision: 2), privacy: .public) s")
+        AppLogger.youtube.info("Solved \(count, privacy: .public) stream challenge(s) in \(Date().timeIntervalSince(start), format: .fixed(precision: 2), privacy: .public) s")
         return answers
     }
 

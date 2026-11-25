@@ -64,13 +64,18 @@ struct YouTubePlayerInfo: Sendable {
     /// The description as the uploader wrote it (YouTube names it `shortDescription`; it is whole).
     var description: String?
     var keywords: [String] = []
+    /// The adaptive formats the answer lists (fragmented MP4 and WebM files
+    /// at plain URLs). Only `YouTubeInnertube.player` fills it: the visionOS
+    /// client's answer carries them beside its HLS master, and they keep
+    /// working when that master's playlists 404 (`YouTubeAdaptiveStreams`).
+    var adaptiveFormats: [YouTubeAdaptiveFormat] = []
 
     /// A live stream is playable too: its manifest is a DVR playlist.
     var isPlayable: Bool { status == "OK" && hlsURL != nil }
 }
 
-/// One adaptive format from the iOS client: a fragmented MP4 file with a
-/// `sidx`, served as a plain URL.
+/// One adaptive format from a client's answer: a fragmented MP4 (or WebM)
+/// file with an index, served as a plain URL.
 struct YouTubeAdaptiveFormat: Sendable {
     var itag: Int
     var codecs: String
@@ -131,7 +136,7 @@ struct YouTubeAdaptiveFormat: Sendable {
     }
 }
 
-/// What the iOS client said: the player facts and the formats it lists.
+/// What a client said: the player facts and the formats it lists.
 struct YouTubeAdaptiveInfo: Sendable {
     var info: YouTubePlayerInfo
     var formats: [YouTubeAdaptiveFormat]
@@ -319,7 +324,15 @@ actor YouTubeInnertube {
 
     func player(_ id: YouTubeVideoID) async throws -> YouTubePlayerInfo {
         let json = try await visionPlayer(id)
-        return Self.playerInfo(id, json)
+        var info = Self.playerInfo(id, json)
+        info.adaptiveFormats = Self.adaptiveFormats(in: json)
+        return info
+    }
+
+    /// The adaptive formats a player answer lists that this app can play.
+    nonisolated static func adaptiveFormats(in json: [String: Any]) -> [YouTubeAdaptiveFormat] {
+        let listed = ((json["streamingData"] as? [String: Any])?["adaptiveFormats"] as? [[String: Any]]) ?? []
+        return listed.compactMap(YouTubeAdaptiveFormat.init)
     }
 
     /// The iOS client's formats for a video the visionOS client refuses (a
@@ -341,8 +354,7 @@ actor YouTubeInnertube {
             "contentCheckOk": true,
             "racyCheckOk": true,
         ], headers: headers)
-        let adaptive = ((json["streamingData"] as? [String: Any])?["adaptiveFormats"] as? [[String: Any]]) ?? []
-        return YouTubeAdaptiveInfo(info: Self.playerInfo(id, json), formats: adaptive.compactMap(YouTubeAdaptiveFormat.init))
+        return YouTubeAdaptiveInfo(info: Self.playerInfo(id, json), formats: Self.adaptiveFormats(in: json))
     }
 
     /// What comes after a video: the autoplay candidate and the related

@@ -1,10 +1,18 @@
 /*
- Hypnos - an HLS master for a video YouTube only lists as adaptive formats
+ Hypnos - an HLS master composed on the device from a video's adaptive formats
  (sideload builds only: `HYPNOS_YOUTUBE`)
 
- The visionOS client answers most videos with an HLS master, and a made-for-
- kids video with "This video is not available". The iOS client answers it
- with the adaptive formats alone: H.264 (and VP9/AV1) video files and AAC
+ **Two sources.** The visionOS client's player answer lists the video's
+ adaptive formats beside its HLS master, and `YouTubeResolver` composes them
+ first (2026-11-25): YouTube builds the HLS master itself and it can be wrong
+ for one video while the files are fine (`0RVDs1N39ZQ`, a day old with 21
+ dubbed tracks: every audio playlist and most video ones 404, every file in
+ the same answer serving whole, at any offset, as a plain `Range`). Those
+ files carry no PO-token wall (the iOS client's 403 from a third of the way
+ in, measured the same day). The master stays the fallback, for a live
+ stream and for a composition that fails. The iOS client is the other
+ source: it answers a made-for-kids video, which the visionOS client refuses
+ ("This video is not available"), with the adaptive formats alone: H.264 (and VP9/AV1) video files and AAC
  audio files, each a fragmented MP4 with a `sidx` index, at plain URLs that
  need no `n` challenge and no PO token (measured 2026-11-21, Cocomelon's
  `e_04ZrNroTo`: 1080p H.264 and five audio tracks, a plain `Range` request
@@ -44,6 +52,7 @@ import AVFoundation
 import DebugTrace
 import Foundation
 import MatroskaRemux
+import Synchronization
 import VideoToolbox
 
 @MainActor
@@ -55,7 +64,32 @@ enum YouTubeAdaptiveStreams {
     /// can hand workers a direct `https://...googlevideo.com` URL instead of loopback.
     private static var upstreamVideos: [URL: [YouTubeAdaptiveFormat]] = [:]
 
+    /// The composed masters (and splices of them) that came from the player
+    /// answer's own files, not the iOS client's, which are the ones
+    /// YouTube's own master can stand in for.
+    private static var direct: Set<URL> = []
+
     static func isComposed(_ url: URL) -> Bool { composed.contains(url) }
+
+    /// `url` is a master composed from the player answer's own files, a
+    /// splice of one or a copy cut from either: what a failure falls back
+    /// from to YouTube's own master.
+    static func isDirect(_ url: URL) -> Bool { direct.contains(YouTubeRenditions.source(of: url) ?? url) }
+
+    /// `derived` is a master cut from a composed one (the surround splice):
+    /// the same files stand behind it, so Compute Assist and the expiry check
+    /// still find them. It is not itself "composed": that is what tells a
+    /// splice from the master it was made of.
+    static func noteDerived(_ derived: URL, from master: URL) {
+        if let formats = upstreamVideos[master] { upstreamVideos[derived] = formats }
+        if direct.contains(master) { direct.insert(derived) }
+    }
+
+    /// A file URL behind a composed (or derived) master, whose `expire` stamp
+    /// says when the master stops playing; nil for any other URL.
+    static func upstreamURL(behind master: URL) -> URL? {
+        upstreamVideos[master]?.first?.url
+    }
 
     /// The best direct upstream video format behind a composed loopback master,
     /// capped at `min(preferredHeight ?? 1080, 1080)` for fast worker decoding.
@@ -95,22 +129,30 @@ enum YouTubeAdaptiveStreams {
 
     /// The master's loopback URL for `adaptive`, or nil when it lists no
     /// video this device plays or no AAC audio or a step fails.
-    static func resolve(_ adaptive: YouTubeAdaptiveInfo) async -> URL? {
+    ///
+    /// The video's own audio track and every picture size are read now (the
+    /// player needs them to start). The other audio tracks (dubs) are listed
+    /// in the master but read when the player asks for one: a video can
+    /// have twenty of them, and a dub that can't be read fails alone, when
+    /// someone picks it, rather than holding up the picture.
+    static func resolve(_ adaptive: YouTubeAdaptiveInfo, fromPlayerAnswer: Bool = false) async -> URL? {
         let video = pickVideo(adaptive.formats)
         let audio = pickAudio(adaptive.formats)
-        guard !video.isEmpty, !audio.isEmpty else {
+        guard !video.isEmpty, let ownTrack = audio.first else {
             AppLogger.youtube.info("No adaptive video this device plays and AAC audio to compose (\(video.count, privacy: .public) video, \(audio.count, privacy: .public) audio)")
             return nil
         }
         do {
             async let videoPlaylists = playlists(for: video)
-            async let audioPlaylists = playlists(for: audio)
-            let (videos, audios) = try await (videoPlaylists, audioPlaylists)
-            guard let text = master(video: videos, audio: audios),
+            async let ownPlaylist = playlists(for: [ownTrack])
+            let dubs = await dubPlaylists(for: Array(audio.dropFirst()))
+            let (videos, own) = try await (videoPlaylists, ownPlaylist)
+            guard let text = master(video: videos, audio: own + dubs),
                   let url = await LoopbackPlaylistServer.shared.publish(text) else { return nil }
             composed.insert(url)
+            if fromPlayerAnswer { direct.insert(url) }
             upstreamVideos[url] = video
-            AppLogger.youtube.info("Composed an HLS master from adaptive formats: \(videos.count, privacy: .public) sizes, \(audios.count, privacy: .public) audio tracks")
+            AppLogger.youtube.info("Composed an HLS master from adaptive formats: \(videos.count, privacy: .public) sizes (\(Set(videos.map { String($0.codecs.prefix(4)) }).sorted().joined(separator: ", "), privacy: .public)), \(own.count + dubs.count, privacy: .public) audio tracks (\(dubs.count, privacy: .public) read on demand)")
             return url
         } catch {
             AppLogger.youtube.error("Couldn't compose the adaptive streams: \(error.localizedDescription) (\(error.logCode, privacy: .public))")
@@ -124,8 +166,15 @@ enum YouTubeAdaptiveStreams {
     /// it, VP9 (through the remux) where neither reaches; HDR over SDR (when
     /// the player presents HDR), AV1 over H.264, then the higher bit rate.
     static func pickVideo(_ formats: [YouTubeAdaptiveFormat]) -> [YouTubeAdaptiveFormat] {
-        pickVideo(formats, decodesAV1: VTIsHardwareDecodeSupported(kCMVideoCodecType_AV1),
-                  presentsHDR: AVPlayer.eligibleForHDRPlayback)
+        pickVideo(formats, decodesAV1: decodesAV1, presentsHDR: AVPlayer.eligibleForHDRPlayback)
+    }
+
+    /// This chip decodes AV1 in hardware. `youtube.decodesAV1` overrides it,
+    /// to try a chip without it (an iPhone 15 or older, an Apple TV, an M2
+    /// Mac or Vision Pro) on one that has it.
+    static var decodesAV1: Bool {
+        HypnosDefaults.store.object(forKey: "youtube.decodesAV1") as? Bool
+            ?? VTIsHardwareDecodeSupported(kCMVideoCodecType_AV1)
     }
 
     /// Most WebM files composed at once (each is a remux session).
@@ -147,7 +196,12 @@ enum YouTubeAdaptiveStreams {
             return best.values.sorted { ($0.height ?? 0, $0.framesPerSecond ?? 0) > ($1.height ?? 0, $1.framesPerSecond ?? 0) }
         }
         if decodesAV1 {
-            return best(usable.filter { !$0.isWebM && ($0.codecs.hasPrefix("avc1") || $0.codecs.hasPrefix("av01")) })
+            // The sizes H.264 and AV1 reach, then VP9 (the remux) for any size
+            // above them that only VP9 has, as a chip without AV1 gets it.
+            let native = best(usable.filter { !$0.isWebM && ($0.codecs.hasPrefix("avc1") || $0.codecs.hasPrefix("av01")) })
+            let reach = native.map { min($0.width ?? 0, $0.height ?? 0) }.max() ?? 0
+            let above = best(usable.filter { isVP9($0) && min($0.width ?? 0, $0.height ?? 0) > reach })
+            return Array(above.prefix(maximumWebMVariants)) + native
         }
         let hdrVP9 = usable.filter { isVP9($0) && $0.videoRange != "SDR" && min($0.width ?? 0, $0.height ?? 0) >= 720 }
         if !hdrVP9.isEmpty {
@@ -197,15 +251,10 @@ enum YouTubeAdaptiveStreams {
                         }
                         return (index, Playlist(format: format, url: url, bandwidth: format.bitrate, codecs: summary.video.codecs))
                     }
-                    let sidx = try await fetch(format.url, range: format.indexRange)
-                    let segments = try SegmentIndex.segments(sidx: sidx, sidxOffset: format.indexRange.lowerBound)
-                    guard !segments.isEmpty else { throw SegmentIndex.Failure("no fragments") }
-                    let text = await YouTubeSurround.mediaPlaylist(uri: format.url.absoluteString, initRange: format.initRange,
-                                                                   segments: segments)
+                    let (text, bandwidth) = try await mediaPlaylist(for: format)
                     guard let url = await LoopbackPlaylistServer.shared.publish(text) else {
                         throw YouTubeInnertubeError.unreadable
                     }
-                    let bandwidth = SegmentIndex.peakBandwidth(segments) ?? format.bitrate
                     return (index, Playlist(format: format, url: url, bandwidth: bandwidth, codecs: format.codecs))
                 }
             }
@@ -214,6 +263,46 @@ enum YouTubeAdaptiveStreams {
             return all
         }
         return made.sorted { $0.0 < $1.0 }.map(\.1)
+    }
+
+    /// A file's media playlist (its fragments as byte-range segments) and its
+    /// peak bit rate, from the `sidx` the format names.
+    private static func mediaPlaylist(for format: YouTubeAdaptiveFormat) async throws -> (text: String, bandwidth: Int) {
+        let sidx = try await fetch(format.url, range: format.indexRange)
+        let segments = try SegmentIndex.segments(sidx: sidx, sidxOffset: format.indexRange.lowerBound)
+        guard !segments.isEmpty else { throw SegmentIndex.Failure("no fragments") }
+        let text = YouTubeSurround.mediaPlaylist(uri: format.url.absoluteString, initRange: format.initRange, segments: segments)
+        return (text, SegmentIndex.peakBandwidth(segments) ?? format.bitrate)
+    }
+
+    /// The dubbed tracks as renditions whose playlists are made on request:
+    /// `<folder>/<n>.m3u8` reads track n's index when the player first asks.
+    /// A failed read answers 404 and is tried again on the next request.
+    private static func dubPlaylists(for formats: [YouTubeAdaptiveFormat]) async -> [Playlist] {
+        guard !formats.isEmpty else { return [] }
+        let made = Mutex<[Int: String]>([:])
+        let folder = await LoopbackHTTPServer.shared.register(prefix: "yt-audio-\(UUID().uuidString)") { path in
+            guard let index = path.split(separator: ".").first.flatMap({ Int($0) }), formats.indices.contains(index) else { return nil }
+            var text = made.withLock { $0[index] }
+            if text == nil {
+                do {
+                    text = try await mediaPlaylist(for: formats[index]).text
+                    made.withLock { $0[index] = text }
+                } catch {
+                    AppLogger.youtube.error("Couldn't read a dubbed track's index: \(error.localizedDescription) (\(error.logCode, privacy: .public))")
+                    return nil
+                }
+            }
+            return text.map { .init(contentType: "application/vnd.apple.mpegurl", body: Data($0.utf8)) }
+        }
+        guard let folder else {
+            AppLogger.youtube.error("Couldn't serve the dubbed tracks on loopback; they are left out")
+            return []
+        }
+        return formats.enumerated().map { index, format in
+            Playlist(format: format, url: folder.appendingPathComponent("\(index).m3u8"),
+                     bandwidth: format.bitrate, codecs: format.codecs)
+        }
     }
 
     private static func fetch(_ url: URL, range: ClosedRange<Int>) async throws -> Data {
@@ -245,8 +334,11 @@ enum YouTubeAdaptiveStreams {
                 attributes.set("LANGUAGE", quoted: language)
             }
             attributes.set("CHANNELS", quoted: String(track.format.channels ?? 2))
+            // The video's own track plays; a dub is listed in the audio menu
+            // but never chosen for the system's language, which would play
+            // it in place of the original.
             attributes.set("DEFAULT", bare: index == 0 ? "YES" : "NO")
-            attributes.set("AUTOSELECT", bare: "YES")
+            attributes.set("AUTOSELECT", bare: index == 0 ? "YES" : "NO")
             attributes.set("URI", quoted: track.url.absoluteString)
             lines.append("#EXT-X-MEDIA:" + attributes.serialized)
         }

@@ -834,6 +834,9 @@ final class VideoWindowModel {
     @ObservationIgnored var youTubeSurroundTask: Task<Void, Never>?
     /// The surround stream failed to play: this video stays stereo.
     @ObservationIgnored var youTubeSurroundRefused = false
+    /// The composed master (the player answer's own files) failed to play:
+    /// this video plays YouTube's own master (`dropYouTubeDirectFormats`).
+    @ObservationIgnored var youTubeDirectRefused = false
     /// When the master playing was last read from YouTube. A player that
     /// fails on a stream older than a moment resolves the video again
     /// (`recoverYouTubeStream`) instead of falling back to WebKit.
@@ -2208,6 +2211,7 @@ final class VideoWindowModel {
         if recoverYouTubeStream(reason: "the native player failed on it") { return }
         if dropYouTubeHDR(reason: "the native player couldn't play the HDR variants") { return }
         if dropYouTubeSurround(reason: "the native player couldn't play the surround stream") { return }
+        if dropYouTubeDirectFormats(reason: "the native player couldn't play the composed formats") { return }
         #endif
         notePlaybackRefusal(remuxedStreamURL != nil
             ? "the native player failed on the remux made on this device"
@@ -2343,6 +2347,7 @@ final class VideoWindowModel {
                 #if HYPNOS_YOUTUBE
                 if !isPlayable, self.dropYouTubeHDR(reason: "the HDR variants aren't decodable") { return }
                 if !isPlayable, self.dropYouTubeSurround(reason: "the surround stream isn't decodable") { return }
+                if !isPlayable, self.dropYouTubeDirectFormats(reason: "the composed formats aren't decodable") { return }
                 #endif
                 // The big screen needs AVFoundation; don't mount WebKit (and
                 // play its sound) on the way to the transcode.

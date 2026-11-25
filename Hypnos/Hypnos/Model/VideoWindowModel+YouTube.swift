@@ -85,6 +85,16 @@ extension VideoWindowModel {
         return true
     }
 
+    /// True when the window is reopening the video from YouTube's own master
+    /// because the master composed from the player answer's files wouldn't
+    /// play. Once: a master that fails too goes on to the next fallback.
+    func dropYouTubeDirectFormats(reason: String) -> Bool {
+        guard let id = youTubeID, !youTubeDirectRefused, YouTubeAdaptiveStreams.isDirect(video.streamURL) else { return false }
+        youTubeDirectRefused = true
+        reopenYouTube(id, reason: reason)
+        return true
+    }
+
     /// How long after its master was read a stream counts as possibly
     /// retired, so that a player failing on it resolves the video again.
     /// Shorter than any lifetime seen (a 404 seven minutes in), longer than
@@ -122,7 +132,7 @@ extension VideoWindowModel {
         youTubeRefreshTask?.cancel()
         youTubeRefreshTask = Task { [weak self] in
             do {
-                let resolution = try await YouTubeResolver.resolve(id)
+                let resolution = try await YouTubeResolver.resolve(id, direct: !(self?.youTubeDirectRefused ?? false))
                 guard let self, !Task.isCancelled, self.youTubeID == id else { return }
                 if self.currentTime > 1, !self.isYouTubeLive {
                     self.carryPositionToNextRenderer(reason: "YouTube stream reopened")
@@ -183,17 +193,22 @@ extension VideoWindowModel {
     /// master with it spliced in at the playhead. Only from YouTube's own
     /// master, not one already spliced or the backend's stream.
     private func startYouTubeSurround() {
+        // From YouTube's own master, or one composed from the video's files
+        // (`YouTubeAdaptiveStreams`): not one already spliced, or the backend's.
         guard YouTubeSurround.isEnabled, !youTubeSurroundRefused, let id = youTubeID, !isYouTubeLive,
-              let master = youTubeMaster, master.url.host != "127.0.0.1" else { return }
+              let master = youTubeMaster,
+              master.url.host != "127.0.0.1" || YouTubeAdaptiveStreams.isComposed(master.url) else { return }
+        let keepsDubs = YouTubeAdaptiveStreams.isComposed(master.url)
         youTubeSurroundTask?.cancel()
         youTubeSurroundTask = Task { [weak self] in
             defer { if !Task.isCancelled { self?.youTubeSurroundTask = nil } }
             guard let surround = await YouTubeSurround.audio(for: id),
-                  let composed = YouTubeManifestComposer.compose(master: master.text, surround: surround),
+                  let composed = YouTubeManifestComposer.compose(master: master.text, surround: surround, keepingAlternates: keepsDubs),
                   let url = await LoopbackPlaylistServer.shared.publish(composed) else { return }
             guard let self, !Task.isCancelled, self.youTubeID == id, self.youTubeMaster?.url == master.url,
                   !self.youTubeSurroundRefused else { return }
             AppLogger.youtube.info("Switching to \(surround.channels, privacy: .public)-channel \(surround.codecs, privacy: .public) at \(self.currentTime, format: .fixed(precision: 1), privacy: .public) s")
+            if keepsDubs { YouTubeAdaptiveStreams.noteDerived(url, from: master.url) }
             self.youTubeMaster = (url, composed)
             await self.playChosenYouTubeRendition(swapping: true)
         }

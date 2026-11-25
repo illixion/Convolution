@@ -39,6 +39,9 @@ struct YouTubeResolution: Sendable {
         case device
         /// Composed from the iOS client's adaptive formats (made for kids).
         case adaptive
+        /// Composed from the visionOS client's own adaptive formats, which
+        /// play when its HLS master's playlists don't (`YouTubeAdaptiveStreams`).
+        case direct
         case backend
         /// YouTube's mobile player, read from its page (`YouTubeMobilePlayer`).
         case page
@@ -62,8 +65,24 @@ enum YouTubeResolveError: LocalizedError {
 
 @MainActor
 enum YouTubeResolver {
-    /// Resolves `id` down the chain.
-    static func resolve(_ id: YouTubeVideoID) async throws -> YouTubeResolution {
+    private static let directFormatsKey = "youtube.directFormats"
+
+    /// Play a video from the files the player answer lists (composed into an
+    /// HLS master on the device) rather than from YouTube's own HLS master.
+    /// On unless turned off. YouTube's master is built by YouTube and can be
+    /// wrong for one video while the files are fine (2026-11-25, `0RVDs1N39ZQ`:
+    /// a day-old video with 21 dubbed tracks, 404 for every audio playlist and
+    /// most video ones, every file in the same answer serving whole), and the
+    /// files give the same picture sizes with the original-language track
+    /// first and the dubs still listed.
+    static var prefersDirectFormats: Bool {
+        HypnosDefaults.store.object(forKey: directFormatsKey) as? Bool ?? true
+    }
+
+    /// Resolves `id` down the chain. `direct: false` skips the composed
+    /// formats and plays YouTube's own master (the fallback after the
+    /// composed one failed to play).
+    static func resolve(_ id: YouTubeVideoID, direct: Bool = true) async throws -> YouTubeResolution {
         // Before the backend fallback too, so a refused device call doesn't
         // turn into a request elsewhere.
         try YouTubeConsent.require()
@@ -85,6 +104,17 @@ enum YouTubeResolver {
                 }
                 try? await Task.sleep(for: .milliseconds(250))
             }
+        }
+
+        // The player answer's own files, composed here: not a guess about
+        // whether YouTube's master works, a source that doesn't depend on it.
+        // A step that fails (no AAC, no index) falls through to the master.
+        if direct, prefersDirectFormats, let info, info.status == "OK", !info.isLive, !info.adaptiveFormats.isEmpty,
+           let master = await YouTubeAdaptiveStreams.resolve(YouTubeAdaptiveInfo(info: info, formats: info.adaptiveFormats), fromPlayerAnswer: true) {
+            AppLogger.youtube.info("Resolved on device from the direct formats")
+            YouTubeLiveStreams.note(id, isLive: false)
+            YouTubeVideoFacts.shared.note(info)
+            return YouTubeResolution(video: makeVideo(id: id, info: info, streamURL: master), source: .direct)
         }
 
         if let info, info.isPlayable, let hls = info.hlsURL {
@@ -165,7 +195,9 @@ enum YouTubeResolver {
         // A copy cut to one rendition is as stale as the master it came from.
         if url.host == "127.0.0.1" {
             guard LoopbackPlaylistServer.shared.isLive(url) else { return true }
-            return YouTubeRenditions.source(of: url).map(needsRefresh) ?? false
+            if let source = YouTubeRenditions.source(of: url) { return needsRefresh(source) }
+            // A master composed from files: they expire like any YouTube URL.
+            return YouTubeAdaptiveStreams.upstreamURL(behind: url).map(needsRefresh) ?? false
         }
         guard url.host?.hasSuffix("googlevideo.com") == true else { return false }
         // `…/expire/1791556239/…` in the path, or `expire=` in the query.

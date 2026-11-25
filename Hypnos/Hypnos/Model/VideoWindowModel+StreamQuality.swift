@@ -359,6 +359,7 @@ extension VideoWindowModel {
         youTubeSurroundTask?.cancel()
         youTubeSurroundTask = nil
         youTubeSurroundRefused = false
+        youTubeDirectRefused = false
         #endif
         updatePictureResolutionCap()
     }
