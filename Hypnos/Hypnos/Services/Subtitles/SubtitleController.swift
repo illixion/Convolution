@@ -889,23 +889,46 @@ final class SubtitleController {
     }
 
     /// `old` and `new` together in start order, each cue once.
-    private static func merged(_ old: [RAVESubtitleCue], _ new: [RAVESubtitleCue]) -> [RAVESubtitleCue] {
-        guard !old.isEmpty else { return new }
-        var seen = Set(old.map(CueKey.init))
-        var all = old
-        for cue in new where seen.insert(CueKey(cue)).inserted { all.append(cue) }
-        return all.sorted { $0.start < $1.start }
+    ///
+    /// The same caption arrives from overlapping runs, and its end can differ
+    /// between them: a run cut off before the clear that ends a PGS caption
+    /// gives it a made-up end (start + `PGSSupFile.maximumSeconds`), the next
+    /// run the real one. Keyed on the end too, both were kept, and the stale
+    /// one drew over the caption after it (Shrek 3D at 5:45: four lines
+    /// stacked under the picture, two bitmaps overprinted in it). A caption is
+    /// one cue by its start and content; the earliest end seen is the truest,
+    /// since a made-up end is always a maximum. Bitmap captions of one track
+    /// then never run into the next: each display set replaces the screen's.
+    static func merged(_ old: [RAVESubtitleCue], _ new: [RAVESubtitleCue]) -> [RAVESubtitleCue] {
+        guard !old.isEmpty else { return endingAtNextBitmap(new) }
+        var byKey: [CueKey: RAVESubtitleCue] = [:]
+        for cue in old + new {
+            let key = CueKey(cue)
+            if let have = byKey[key], have.end <= cue.end { continue }
+            byKey[key] = cue
+        }
+        return endingAtNextBitmap(byKey.values.sorted { ($0.start, $0.end) < ($1.start, $1.end) })
+    }
+
+    /// Each bitmap cue cut off where the next bitmap cue starts.
+    static func endingAtNextBitmap(_ cues: [RAVESubtitleCue]) -> [RAVESubtitleCue] {
+        var cues = cues
+        var next: Double?
+        for index in cues.indices.reversed() where cues[index].image != nil {
+            if let next, cues[index].end > next, next > cues[index].start { cues[index].end = next }
+            next = cues[index].start
+        }
+        return cues
     }
 
     private struct CueKey: Hashable {
         let start: Int
-        let end: Int
-        let text: String
+        /// A bitmap's id, else the text.
+        let content: String
 
         init(_ cue: RAVESubtitleCue) {
             start = Int((cue.start * 1000).rounded())
-            end = Int((cue.end * 1000).rounded())
-            text = cue.plainText
+            content = cue.image.map { "image \($0.id)" } ?? cue.plainText
         }
     }
 }
