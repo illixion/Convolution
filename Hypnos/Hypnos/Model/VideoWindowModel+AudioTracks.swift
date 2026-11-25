@@ -24,6 +24,7 @@
  */
 
 import AVFoundation
+import CoreMedia
 import DebugTrace
 import Foundation
 import MatroskaRemux
@@ -49,6 +50,7 @@ extension VideoWindowModel {
     /// Lists the tracks again: the player or the stream changed.
     func refreshAudioTracks() {
         audioTracksTask?.cancel()
+        readPlayingAudio()
         if objectAudioActive {
             // What is heard is the objects; the player's own sound is silent.
             let film = objectAudioPlayer
@@ -98,6 +100,46 @@ extension VideoWindowModel {
                 self.followAudioSelection(item: item, group: group)
             }
         }
+    }
+
+    /// Reads what the item's audio decodes to once it has tracks (an HLS item's appear as it loads),
+    /// so the info panel can say "5.1" only when the player really decodes six channels.
+    func readPlayingAudio() {
+        playingAudioTask?.cancel()
+        guard !objectAudioActive, let item = audioPlayer?.currentItem else {
+            notePlayingAudio(nil)
+            return
+        }
+        notePlayingAudio(nil)
+        playingAudioTask = Task { [weak self, weak item] in
+            for _ in 0..<60 {
+                guard !Task.isCancelled, let item else { return }
+                if item.status == .failed { break }
+                if let audio = await Self.decodedAudio(of: item) {
+                    self?.notePlayingAudio(audio)
+                    return
+                }
+                try? await Task.sleep(for: .milliseconds(250))
+            }
+        }
+    }
+
+    /// The item's audio track as decoded, the one with the most channels when it has several.
+    private static func decodedAudio(of item: AVPlayerItem) async -> PlayingAudio? {
+        var best: PlayingAudio?
+        for itemTrack in item.tracks {
+            guard let track = itemTrack.assetTrack, track.mediaType == .audio,
+                  let descriptions = try? await track.load(.formatDescriptions) else { continue }
+            for description in descriptions {
+                guard let basic = CMAudioFormatDescriptionGetStreamBasicDescription(description)?.pointee,
+                      basic.mChannelsPerFrame > 0 else { continue }
+                let audio = PlayingAudio(channels: Int(basic.mChannelsPerFrame),
+                                         codec: PlayingAudio.codecName(CMFormatDescriptionGetMediaSubType(description)),
+                                         sampleRate: basic.mSampleRate)
+                if audio.channels > (best?.channels ?? 0) { best = audio }
+            }
+        }
+        return best
     }
 
     /// Lists `player`'s audible options as the menu; returns its item and

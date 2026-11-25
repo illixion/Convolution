@@ -13,7 +13,9 @@
  fallback someone chose (a quality cap, AI 3D's 1080p), orange when
  something failed on the way. The second is the picture: size, rate and
  dynamic range, the range as the frames say it (named with the source's
- metadata: HDR10+, Dolby Vision 8.1). The third, only when it matters, is
+ metadata: HDR10+, Dolby Vision 8.1), and "5.1" after it when the player decodes more than two
+ channels (named by what the item decodes to, so it is what plays, not what
+ the file claims). The third, only when it matters, is
  why: the first reason, or what the picture lost ("Tone-mapped from Dolby
  Vision 8.1"). A tap shows the details: what the server's encoder copies
  and converts, the file as the server read it, and every reason.
@@ -124,7 +126,8 @@ struct PlaybackInfoPanel: View {
     }
 
     private var accessibilityText: String {
-        [info.route.title, info.server, info.readout, info.headline].compactMap { $0 }.joined(separator: ", ")
+        [info.route.title, info.server, info.readout, info.audio.flatMap { $0.isSurround ? "\($0.layout) surround audio" : nil }, info.headline]
+            .compactMap { $0 }.joined(separator: ", ")
     }
 }
 
@@ -165,6 +168,15 @@ struct PlaybackInfoDetailsView: View {
                             if let note = range.note { row("", note) }
                         }
                         if info.picture == nil, info.range == nil { row("", "Waiting for the first frame") }
+                    }
+                }
+
+                if let audio = info.audio {
+                    section("Audio") {
+                        Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 14, verticalSpacing: 6) {
+                            row("Playing", audio.details)
+                            if audio.isSurround { row("", "\(audio.channels) channels decoded") }
+                        }
                     }
                 }
 

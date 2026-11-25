@@ -12,6 +12,52 @@
 
 import Foundation
 
+/// The audio the player decodes now: what the info panel names ("5.1 · EC-3").
+struct PlayingAudio: Equatable {
+    var channels: Int
+    /// "EC-3", "AAC".
+    var codec: String
+    var sampleRate: Double
+
+    /// "5.1", "7.1", "Stereo", "Mono", "4 channels".
+    var layout: String {
+        switch channels {
+        case 1: "Mono"
+        case 2: "Stereo"
+        case 6: "5.1"
+        case 8: "7.1"
+        default: "\(channels) channels"
+        }
+    }
+
+    /// Surround, as against stereo or mono.
+    var isSurround: Bool { channels > 2 }
+
+    /// "5.1 · EC-3 · 48 kHz".
+    var details: String {
+        let rate = sampleRate.truncatingRemainder(dividingBy: 1000) == 0
+            ? String(format: "%.0f kHz", sampleRate / 1000) : String(format: "%.1f kHz", sampleRate / 1000)
+        return [layout, codec, sampleRate > 0 ? rate : nil].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    /// A readable name for a Core Audio format code (`'ec-3'` → "EC-3").
+    static func codecName(_ code: UInt32) -> String {
+        let text = String(bytes: [24, 16, 8, 0].map { UInt8((code >> $0) & 0xFF) }, encoding: .macOSRoman)?
+            .trimmingCharacters(in: .whitespaces) ?? ""
+        switch text.lowercased() {
+        case "ec-3": return "EC-3"
+        case "ac-3": return "AC-3"
+        case "aac", "mp4a": return "AAC"
+        case "opus": return "Opus"
+        case "alac": return "ALAC"
+        case "flac": return "FLAC"
+        case "mp3", ".mp3": return "MP3"
+        case "": return "Audio"
+        default: return text.uppercased()
+        }
+    }
+}
+
 struct PlaybackInfo: Equatable {
     enum Route: Equatable {
         /// The renderer is still being chosen.
@@ -103,6 +149,8 @@ struct PlaybackInfo: Equatable {
     var transcode: LibraryTranscodeInfo?
     /// "HEVC Main 10 · 10-bit · Dolby Vision 8.1 · 4.4 Mbps · MKV".
     var source: String?
+    /// The audio the player decodes, once it says.
+    var audio: PlayingAudio?
 
     /// The one line under the readout: the first reason, else a range note.
     var headline: String? {
@@ -113,7 +161,8 @@ struct PlaybackInfo: Equatable {
 
     /// "1920×1080 · 23.976 fps · HDR10".
     var readout: String? {
-        let parts = [picture, range.map(Self.rangeText)].compactMap { $0 }
+        // Surround is worth a mention in the corner; stereo is the usual case and stays in the details.
+        let parts = [picture, range.map(Self.rangeText), audio.flatMap { $0.isSurround ? $0.layout : nil }].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 

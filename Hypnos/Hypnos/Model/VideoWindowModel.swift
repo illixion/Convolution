@@ -299,6 +299,7 @@ final class VideoWindowModel {
     @ObservationIgnored var libraryAudioStreamIndex: (itemId: String, index: Int)?
     @ObservationIgnored var libraryAudioTracks: (itemId: String, tracks: [LibraryAudioTrack])?
     @ObservationIgnored var audioTracksTask: Task<Void, Never>?
+    @ObservationIgnored var playingAudioTask: Task<Void, Never>?
     /// Each listed track's option paired with its Stable Audio copy's
     /// (`VideoWindowModel+AudioTracks`); empty when there are none.
     var stableAudioPairs: [Int: Int] = [:]
@@ -550,6 +551,15 @@ final class VideoWindowModel {
     /// What the equalizer found on the playing item's audio: a tap, the stream path (HLS), or why
     /// neither (`AudioEQMenu` says so). Nil until known, and while a new item loads.
     private(set) var audioEQResult: EQAttachResult?
+
+    /// What the playing item's audio decodes to (channels, codec), for the info panel; nil until the
+    /// item says, and while a new one loads (`readPlayingAudio`).
+    private(set) var playingAudio: PlayingAudio?
+
+    func notePlayingAudio(_ audio: PlayingAudio?) {
+        guard playingAudio != audio else { return }
+        playingAudio = audio
+    }
 
     func noteAudioEQ(_ result: EQAttachResult?) {
         guard audioEQResult != result else { return }

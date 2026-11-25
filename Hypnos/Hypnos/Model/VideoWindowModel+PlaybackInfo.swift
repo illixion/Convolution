@@ -107,7 +107,7 @@ extension VideoWindowModel {
         return PlaybackInfo(route: route, severity: severity, server: server, reasons: reasons,
                             picture: pictureDetails, range: range, rangeFromFrames: pictureFrameRange != nil,
                             transcode: route.isServerConversion ? serverTranscode : nil,
-                            source: librarySourceSummary)
+                            source: librarySourceSummary, audio: playingAudio)
     }
 
     /// The route the picture takes now.

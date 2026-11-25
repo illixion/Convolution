@@ -455,6 +455,18 @@ struct VideoWindowView: View {
             }
             #endif
 
+            // Between the renderer being chosen and its first frame the window had nothing to show (a
+            // transparent window for a second or two while the first segment loads, longer on a resume
+            // deep in a file): the same "Loading video..." as before the renderer, until the picture
+            // arrives or the stall card below takes over.
+            if !appModel.allWindowsHidden, windowModel.playbackFailure == nil, !windowModel.isLoadStalled,
+               windowModel.playbackRenderer == .nativeMetal, windowModel.pictureSize == nil,
+               !windowModel.showsStereoPicture {
+                FirstFrameSpinner()
+                    .padding(.bottom, ornamentBottomPadding)
+                    .accessibilityIdentifier("video.firstFrameSpinner")
+            }
+
             if !appModel.allWindowsHidden,
                windowModel.playbackFailure != nil || windowModel.isLoadStalled {
                 loadStatusCard
@@ -1182,5 +1194,25 @@ struct VideoWindowView: View {
         case .background: "background"
         @unknown default: "unknown"
         }
+    }
+}
+
+/// The loading indicator over a video that has a renderer but no picture yet. It fades in after a
+/// moment, so a video that starts at once doesn't flash it.
+private struct FirstFrameSpinner: View {
+    @State private var shown = false
+
+    var body: some View {
+        ProgressView("Loading video...")
+            #if os(visionOS)
+            .padding(28)
+            .glassBackgroundEffect(in: .rect(cornerRadius: 22))
+            #endif
+            .opacity(shown ? 1 : 0)
+            .allowsHitTesting(false)
+            .task {
+                try? await Task.sleep(for: .milliseconds(250))
+                withAnimation(.easeIn(duration: 0.25)) { shown = true }
+            }
     }
 }
