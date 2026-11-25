@@ -1231,13 +1231,23 @@ struct FilmTransport: View {
         .accessibilityIdentifier("player.viewMode")
     }
 
-    /// "1920×1080 · 23.976 fps" for the picture tier playing.
+    /// "1920×1080 · 23.976 fps" for the picture tier playing; twice the rate while Smooth Motion
+    /// doubles it, which is what the screen is shown.
     private var pictureDetails: String? {
         guard let format = player.video.format else { return nil }
         let size = CMVideoFormatDescriptionGetDimensions(format)
         guard size.width > 0, size.height > 0 else { return nil }
         return VideoPictureFormat(width: Int(size.width), height: Int(size.height),
-                                  framesPerSecond: player.video.frameRate).summary
+                                  framesPerSecond: shownFrameRate).summary
+    }
+
+    /// The source rate, or twice it while Smooth Motion doubles the picture (visionOS).
+    private var shownFrameRate: Double? {
+        #if os(visionOS)
+        player.video.frameRate.map { $0 * (player.video.doublesFrameRate ? 2 : 1) }
+        #else
+        player.video.frameRate
+        #endif
     }
 
     /// The playback choices, each at its priority: on the bar (`onBar`) the
