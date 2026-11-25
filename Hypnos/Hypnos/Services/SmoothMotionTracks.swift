@@ -44,6 +44,16 @@ enum SmoothMotionTracks {
         return await coordinatorFields(coordinator, source: source, startSeconds: startSeconds, payload: payload)
     }
 
+    /// A Blu-ray worker makes only the pieces around the current playlist
+    /// position. The film's display clock includes the first clip's IN time.
+    static func liveMVCFields(id: String, filmTime: Double, origin: Double,
+                              payload: AnalysisCoordinator.Payload) async -> AnalysisTrackFieldProvider? {
+        guard let coordinator = await AnalysisCoordinator.resolve(), !Task.isCancelled else { return nil }
+        return await coordinatorFields(coordinator, source: .jellyfin(id: id),
+                                       startSeconds: max(0, filmTime - origin),
+                                       timeOffset: -origin, payload: payload)
+    }
+
     /// The fields for a 2D title (flat, or played as AI 3D): only an
     /// analysis coordinator makes them (`smooth-motion-2d`, the whole
     /// picture's flow), while it plays. Nil without a coordinator, or for a
@@ -87,10 +97,11 @@ enum SmoothMotionTracks {
 
     private static func coordinatorFields(_ coordinator: AnalysisCoordinator, source: AnalysisSource, startSeconds: Double,
                                           workload: String = AnalysisCoordinator.smoothMotion3D,
+                                          timeOffset: Double = 0,
                                           payload: AnalysisCoordinator.Payload? = nil) async -> AnalysisTrackFieldProvider? {
         guard let (track, status) = await coordinatorTrack(coordinator, source: source, startSeconds: startSeconds,
                                                            workload: workload, payload: payload) else { return nil }
-        return AnalysisTrackFieldProvider(lookup: track, frameRate: status.frameRate,
+        return AnalysisTrackFieldProvider(lookup: track, frameRate: status.frameRate, timeOffset: timeOffset,
                                           needsDisparity: workload == AnalysisCoordinator.smoothMotion3D,
                                           inflate: AnalysisDeflate.inflate)
     }
@@ -100,6 +111,10 @@ enum SmoothMotionTracks {
     private static func coordinatorTrack(_ coordinator: AnalysisCoordinator, source: AnalysisSource, startSeconds: Double,
                                          workload: String,
                                          payload: AnalysisCoordinator.Payload? = nil) async -> (StreamingAnalysisTrack, AnalysisCoordinator.Status)? {
+        let scopedReporter = payload?.playbackSession.map { _ in
+            AnalysisPlayheadReporter(coordinator: coordinator, source: source, workload: workload,
+                                     startSeconds: startSeconds, payload: payload)
+        }
         let status: AnalysisCoordinator.Status
         do {
             status = try await coordinator.playing(source: source, seconds: startSeconds, workload: workload,
@@ -109,8 +124,8 @@ enum SmoothMotionTracks {
             AppLogger.filmPlayer.info("Analysis server: no \(workload, privacy: .public) track for \(source.server, privacy: .public) (\(error.logCode, privacy: .public))")
             return nil
         }
-        guard status.chunks > 0, status.chunkSeconds > 0 else { return nil }
-        let reporter = AnalysisPlayheadReporter(coordinator: coordinator, source: source, workload: workload,
+        guard !Task.isCancelled, status.chunks > 0, status.chunkSeconds > 0 else { return nil }
+        let reporter = scopedReporter ?? AnalysisPlayheadReporter(coordinator: coordinator, source: source, workload: workload,
                                                 startSeconds: startSeconds, payload: payload)
         let track = StreamingAnalysisTrack(chunkSeconds: status.chunkSeconds, chunkCount: status.chunks,
                                            retrySeconds: 1.5, partialRefetchSeconds: 1.5,

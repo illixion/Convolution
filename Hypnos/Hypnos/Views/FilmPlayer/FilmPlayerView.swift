@@ -73,6 +73,14 @@ struct FilmPlayerView: View {
     /// This film's Smooth Motion choice in AI 3D; nil follows Settings → AI
     /// Features: the default, then Smart Activation by the film's frame rate.
     @State private var smoothMotionOverride: Bool?
+    @State private var liveMVCFields: AnalysisTrackFieldProvider?
+    private var stereoFields: AnalysisTrackFieldProvider? {
+        session.liveMVCAnalysisAvailable ? liveMVCFields : session.sharedFields
+    }
+    private var liveMVCRequestID: String? {
+        guard stereoSource != nil, stereoLayout != nil, smoothMotion, session.liveMVCAnalysisAvailable else { return nil }
+        return session.loadedItem?.id
+    }
     private var smoothMotion: Bool { smoothMotionOverride ?? smartSmoothMotion ?? appModel.smoothMotion }
     /// The device power and strain conditions when this film opened.
     @State private var smartConditions = SmartActivation.Conditions.current
@@ -90,7 +98,10 @@ struct FilmPlayerView: View {
     }
     /// The 3D picture can have in-between frames: a flat film made 3D
     /// always, a 3D film's own pair only with a Smooth Motion track for it.
-    private var smoothMotionApplies: Bool { stereoLayout == nil || session.sharedFields != nil }
+    private var smoothMotionApplies: Bool {
+        stereoLayout == nil || stereoFields != nil || session.liveMVCAnalysisAvailable
+    }
+    private var interpolatesStereo: Bool { smoothMotion && (stereoLayout == nil || stereoFields != nil) }
     /// Set while a 3D film plays as real 3D (eyes cropped from the frame);
     /// nil while a flat film plays as fake-3D.
     @State private var stereoLayout: PackedStereoLayout?
@@ -151,6 +162,7 @@ struct FilmPlayerView: View {
             }
             .onDisappear {
                 #if os(visionOS)
+                liveMVCFields = nil
                 stopStereo(keepingPosition: false)
                 #endif
                 // A window closing after the next film window appeared (seen
@@ -273,24 +285,18 @@ struct FilmPlayerView: View {
                     startStereo()
                 }
             }
-            .onChange(of: smoothMotion) { _, _ in
-                if stereoSource != nil, smoothMotionApplies {
+            .onChange(of: interpolatesStereo) { _, _ in
+                if stereoSource != nil {
                     stopStereo(keepingPosition: false)
                     startStereo()
                 }
             }
             // 48 fps in 3D asks the display for 96 Hz rather than landing
             // unevenly on 90.
-            .onChange(of: stereoSource != nil && smoothMotion && smoothMotionApplies, initial: true) { _, doubled in
+            .onChange(of: stereoSource != nil && interpolatesStereo, initial: true) { _, doubled in
                 player.video.doublesFrameRate = doubled
             }
-            // A disc's track can be indexed after 3D started.
-            .onChange(of: session.sharedFields.map(ObjectIdentifier.init)) { _, _ in
-                if stereoSource != nil, stereoLayout != nil, smoothMotion {
-                    stopStereo(keepingPosition: false)
-                    startStereo()
-                }
-            }
+            .task(id: liveMVCRequestID) { await updateLiveMVCFields() }
             // A 2D film's track arriving after AI 3D started is handed to the running picture.
             .onChange(of: session.monoSharedFields.map(ObjectIdentifier.init)) { _, _ in
                 if stereoSource != nil, stereoLayout == nil, smoothMotion {
@@ -386,6 +392,18 @@ struct FilmPlayerView: View {
         showPictureNotice(stereoLayout == nil
             ? "AI 3D can't keep up with this film's picture. 2D plays smoothly."
             : "3D can't keep up with this film's picture. 2D plays smoothly.")
+    }
+
+    private func updateLiveMVCFields() async {
+        liveMVCFields = nil
+        guard liveMVCRequestID != nil else { return }
+        let fields = await session.liveMVCFields()
+        guard !Task.isCancelled else { return }
+        liveMVCFields = fields
+        if fields == nil {
+            smoothMotionOverride = false
+            showPictureNotice("Smooth Motion couldn’t start. Check Compute Assistance.")
+        }
     }
 
     private func showPictureNotice(_ text: String) {
@@ -538,10 +556,10 @@ struct FilmPlayerView: View {
                         packedStereo: stereoLayout,
                         squareCorners: !appModel.roundedCorners,
                         subtitles: stereoSubtitles,
-                        interpolatesFrames: smoothMotion,
+                        interpolatesFrames: interpolatesStereo,
                         speed: player.speed,
                         // A 2D film in AI 3D gets its 2D track (pairs it doesn't cover: the device's own).
-                        sharedFields: stereoLayout != nil ? session.sharedFields : session.monoSharedFields,
+                        sharedFields: stereoLayout != nil ? stereoFields : session.monoSharedFields,
                         onUnavailable: { failure in
                             guard stereoSource === source else { return }
                             stopStereo()

@@ -104,6 +104,10 @@ struct AnalysisCoordinator: Sendable {
         var stream: [String: any Sendable]?
         var stashClient: StashAPIClient?
         var stereoFallback: StereoscopicFormat?
+        var maxAheadSeconds: Double?
+        /// An opt-in stream can be toggled twice on the same title while its
+        /// last stop is still in flight.
+        var playbackSession: UUID?
     }
 
     let transport: Transport
@@ -263,8 +267,8 @@ struct AnalysisCoordinator: Sendable {
                  payload: Payload? = nil) async throws -> Status {
         var body: [String: any Sendable] = [
             "server": source.server, "id": source.id, "workload": workload,
-            "seconds": max(seconds, 0), "rate": rate, "player": playerName(for: workload),
-            "maxAheadSeconds": Self.maxAheadSeconds,
+            "seconds": max(seconds, 0), "rate": rate, "player": playerName(for: workload, session: payload?.playbackSession),
+            "maxAheadSeconds": payload?.maxAheadSeconds ?? Self.maxAheadSeconds,
         ]
         // A coordinator with no server key describes nothing itself and takes
         // this; one with a key ignores it.
@@ -296,10 +300,11 @@ struct AnalysisCoordinator: Sendable {
     /// This device stopped playing `source` for `workload`. Including `id` and
     /// `workload` ensures a late stop from a previous video can't cancel a newly
     /// opened video's playhead on the coordinator.
-    func stopped(source: AnalysisSource = .jellyfin(id: ""), workload: String = smoothMotion3D) async {
+    func stopped(source: AnalysisSource = .jellyfin(id: ""), workload: String = smoothMotion3D,
+                 session: UUID? = nil) async {
         _ = try? await send("POST", "v1/playing", json: [
             "server": source.server, "id": source.id, "workload": workload,
-            "seconds": 0, "player": playerName(for: workload), "stopped": true,
+            "seconds": 0, "player": playerName(for: workload, session: session), "stopped": true,
         ])
     }
 
@@ -307,7 +312,10 @@ struct AnalysisCoordinator: Sendable {
     /// title with several workloads at once (fields, depth, gain grids), so each
     /// reports under its own name; otherwise one would overwrite or stop the
     /// others. The Quest port names them the same way.
-    private func playerName(for workload: String) -> String { "\(player)/\(workload)" }
+    private func playerName(for workload: String, session: UUID?) -> String {
+        let name = "\(player)/\(workload)"
+        return session.map { "\(name)/\($0.uuidString)" } ?? name
+    }
 
     /// Whether the coordinator answers and lets this device play (a check for Settings).
     func check() async throws -> Bool {
@@ -353,8 +361,8 @@ final class AnalysisPlayheadReporter: @unchecked Sendable {
     }
 
     deinit {
-        let coordinator = coordinator, source = source, workload = workload
-        Task.detached(priority: .utility) { await coordinator.stopped(source: source, workload: workload) }
+        let coordinator = coordinator, source = source, workload = workload, session = payload?.playbackSession
+        Task.detached(priority: .utility) { await coordinator.stopped(source: source, workload: workload, session: session) }
     }
 
     /// Called on the player's thread for every frame; sends only now and then.
@@ -372,13 +380,13 @@ final class AnalysisPlayheadReporter: @unchecked Sendable {
         lastSent = (seconds, now)
         lock.unlock()
         let coordinator = coordinator, source = source, workload = workload, payload = payload
-        Task.detached(priority: .utility) { [weak self] in
+        Task.detached(priority: .utility) { [self] in
             do {
                 try await coordinator.playing(source: source, seconds: seconds, workload: workload, payload: payload)
             } catch {
                 AppLogger.filmPlayer.info("Analysis server (\(workload, privacy: .public)): didn't take the playhead (\(error.logCode, privacy: .public))")
             }
-            self?.finishedSending()
+            finishedSending()
         }
     }
 

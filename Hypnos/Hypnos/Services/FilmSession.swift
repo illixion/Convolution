@@ -446,11 +446,36 @@ final class FilmSession {
         return true
     }
 
+    /// A network Blu-ray follows the same playlist in the worker and player.
+    var liveMVCAnalysisAvailable: Bool {
+        guard let disc = player.video.pictureSource as? MVCPictureSource, disc.isStereo,
+              !disc.sourceURL.isFileURL, Self.isServerItem(loadedItem?.id) else { return false }
+        return !AnalysisServerStore.enabledServers().isEmpty
+    }
+
+    func liveMVCFields() async -> AnalysisTrackFieldProvider? {
+        guard liveMVCAnalysisAvailable, let item = loadedItem,
+              let disc = player.video.pictureSource as? MVCPictureSource,
+              let serverURL, let token = effectiveToken else { return nil }
+        let rate = disc.frameRateFraction
+        let media: [String: any Sendable] = [
+            "durationSeconds": disc.durationSeconds - disc.originSeconds,
+            "frameRate": ["num": Int64(rate.num), "den": rate.den],
+            "codec": "mvc", "stereo": "mvc",
+            "identity": "\(disc.summary):\(disc.durationSeconds)",
+        ]
+        let payload = AnalysisCoordinator.Payload(
+            media: media, credentials: ["jellyfin": ["url": serverURL.absoluteString, "key": token]],
+            maxAheadSeconds: 12, playbackSession: UUID())
+        return await SmoothMotionTracks.liveMVCFields(id: item.id, filmTime: player.currentTime,
+                                                      origin: disc.originSeconds, payload: payload)
+    }
+
     private func loadSharedFields() {
         sharedFieldsTask?.cancel()
         sharedFields = nil
         monoSharedFields = nil
-        guard let item = loadedItem else { return }
+        guard let item = loadedItem, !liveMVCAnalysisAvailable else { return }
         sharedFieldsTask = Task { [weak self] in
             let fields = await SmoothMotionTracks.fields(name: item.name, id: item.id)
             guard !Task.isCancelled, let self, self.loadedItem?.id == item.id else { return }

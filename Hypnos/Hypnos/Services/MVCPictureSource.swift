@@ -75,6 +75,7 @@ final class MVCPictureSource: FilmPictureSource, @unchecked Sendable {
     /// The file's base view is the right eye (Matroska StereoMode 14).
     private let swapsEyes: Bool
     private let frameDuration: CMTime
+    var frameRateFraction: (num: Int32, den: Int64) { (frameDuration.timescale, frameDuration.value) }
     private let queue = DispatchQueue(label: "com.illixion.hypnos.mvc-decode", qos: .userInitiated)
     private let lock = NSLock()
     private var current: FrameChannel?
