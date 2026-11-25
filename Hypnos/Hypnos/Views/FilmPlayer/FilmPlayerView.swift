@@ -74,8 +74,11 @@ struct FilmPlayerView: View {
     /// Features: the default, then Smart Activation by the film's frame rate.
     @State private var smoothMotionOverride: Bool?
     @State private var liveMVCFields: AnalysisTrackFieldProvider?
-    private var stereoFields: AnalysisTrackFieldProvider? {
-        session.liveMVCAnalysisAvailable ? liveMVCFields : session.sharedFields
+    /// Handed over at the start and filled as the coordinator answers, so the
+    /// picture doesn't restart when the first fields arrive (`DeferredSharedFields`).
+    @State private var liveMVCDeferred = DeferredSharedFields()
+    private var stereoFields: SharedFieldProvider? {
+        session.liveMVCAnalysisAvailable ? liveMVCDeferred : session.sharedFields
     }
     private var liveMVCRequestID: String? {
         guard stereoSource != nil, stereoLayout != nil, smoothMotion, session.liveMVCAnalysisAvailable else { return nil }
@@ -163,6 +166,7 @@ struct FilmPlayerView: View {
             .onDisappear {
                 #if os(visionOS)
                 liveMVCFields = nil
+                liveMVCDeferred.target = nil
                 stopStereo(keepingPosition: false)
                 #endif
                 // A window closing after the next film window appeared (seen
@@ -396,10 +400,12 @@ struct FilmPlayerView: View {
 
     private func updateLiveMVCFields() async {
         liveMVCFields = nil
+        liveMVCDeferred.target = nil
         guard liveMVCRequestID != nil else { return }
         let fields = await session.liveMVCFields()
         guard !Task.isCancelled else { return }
         liveMVCFields = fields
+        liveMVCDeferred.target = fields
         if fields == nil {
             smoothMotionOverride = false
             showPictureNotice("Smooth Motion couldn’t start. Check Compute Assistance.")
