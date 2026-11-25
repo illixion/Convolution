@@ -833,6 +833,12 @@ final class VideoWindowModel {
     @ObservationIgnored var youTubeMaster: (url: URL, text: String)?
     /// Under Auto, the picture height 3D load has lowered the cap to.
     var youTubeAutoHeight: Int?
+    /// Under Auto, the one rendition the window serves the player. Auto used
+    /// to hand AVPlayer the whole ladder and let it choose, and it chose 720p
+    /// for a video whose 4K played fine (its estimate from small range
+    /// requests is low). Auto now starts at the best the window may show and
+    /// steps down only when the stream stalls (`stepDownYouTubeAuto`).
+    var youTubeAutoServedHeight: Int?
     #endif
     #if HYPNOS_YOUTUBE
     /// Resolving a YouTube video again, reading its renditions, and
@@ -2643,8 +2649,13 @@ final class VideoWindowModel {
         // different video cancels the carry itself.
         // Keep shielding progress reports until the asynchronous seek lands.
         // Clearing on dispatch lets the next zero-time report erase the target.
-        guard duration.isFinite, duration > 0 else { return true }
-        let target = min(carried.time, max(0, duration - 0.5))
+        // A stream whose length isn't known to the player yet (an event
+        // playlist indexing as it goes) still has the length the window
+        // learned from the video, which is enough to place the seek.
+        let knownDuration = duration.isFinite && duration > 0 ? duration
+            : (self.duration.isFinite && self.duration > 0 ? self.duration : 0)
+        guard knownDuration > 0 else { return true }
+        let target = min(carried.time, max(0, knownDuration - 0.5))
         let tolerance = carried.requested ? 2.0 : 0.1
         if abs(reportedTime - target) <= tolerance {
             carriedPosition = nil

@@ -84,7 +84,7 @@ enum PlayerWindowChromeMetrics {
     static let stereoControlsGap: CGFloat = 44
     /// The strip follows the window's width within these limits.
     static let minimumStripWidth: CGFloat = 760
-    static let maximumStripWidth: CGFloat = 1180
+    static let maximumStripWidth: CGFloat = 1500
 
     /// The strip's width for a window this wide (in 20 pt steps); nil before it is known.
     static func stripWidth(forWindowWidth width: CGFloat) -> CGFloat? {

@@ -124,6 +124,14 @@ extension VideoWindowModel {
     }
 
     private func evaluateStall() {
+        #if HYPNOS_YOUTUBE
+        if youTubeID != nil {
+            // YouTube's Auto serves one rendition and steps down on stalls.
+            guard youTubeChosenHeight == nil, !isChangingQuality, playbackFailure == nil else { return }
+            if stallMonitor.update(waiting: isBuffering, at: .now) { stepDownYouTubeAuto(reason: "kept stalling") }
+            return
+        }
+        #endif
         guard adaptsQuality else { return }
         if stallMonitor.update(waiting: isBuffering, at: .now) {
             stepDownQuality(reason: "kept stalling")
@@ -134,10 +142,23 @@ extension VideoWindowModel {
     /// under Auto a stream that hasn't started by then steps down.
     func armStartupQualityWatch() {
         startupQualityTask?.cancel()
-        guard offersQualityChoice else { return }
+        #if HYPNOS_YOUTUBE
+        let youTube = youTubeID != nil
+        #else
+        let youTube = false
+        #endif
+        guard offersQualityChoice || youTube else { return }
         startupQualityTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(StreamStallMonitor.startupTimeout))
-            guard !Task.isCancelled, let self, self.adaptsQuality, !self.hasPresentedVideo else { return }
+            guard !Task.isCancelled, let self, !self.hasPresentedVideo else { return }
+            #if HYPNOS_YOUTUBE
+            if self.youTubeID != nil {
+                // The master is read a moment after the window opens; step only once it is.
+                if self.youTubeChosenHeight == nil, self.youTubeMaster != nil { self.stepDownYouTubeAuto(reason: "didn't start") }
+                return
+            }
+            #endif
+            guard self.adaptsQuality else { return }
             self.stepDownQuality(reason: "didn't start")
         }
     }
@@ -356,6 +377,7 @@ extension VideoWindowModel {
         youTubeRenditions = []
         youTubeMaster = nil
         youTubeAutoHeight = nil
+        youTubeAutoServedHeight = nil
         youTubeSurroundTask?.cancel()
         youTubeSurroundTask = nil
         youTubeSurroundRefused = false

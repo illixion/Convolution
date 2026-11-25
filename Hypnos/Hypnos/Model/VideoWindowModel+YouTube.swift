@@ -173,6 +173,12 @@ extension VideoWindowModel {
                     self.youTubeAutoHeight = maximumHeight.flatMap { limit in
                         renditions.first { $0.height <= limit }?.height
                     }
+                    // Auto starts at the best rendition allowed (kept lower if a
+                    // stall already stepped it down for this video).
+                    let limit = maximumHeight ?? .max
+                    self.youTubeAutoServedHeight = self.youTubeAutoServedHeight
+                        .flatMap { held in renditions.first { $0.height <= min(held, limit) }?.height }
+                        ?? renditions.first { $0.height <= limit }?.height
                 }
                 AppLogger.youtube.info("Renditions: \(renditions.map(\.title).joined(separator: ", "), privacy: .public); playing \(self.youTubeChosenHeight.map { "\($0)p" } ?? "Auto", privacy: .public)\(YouTubeRenditions.offersHDR(text) ? " in HDR" : "", privacy: .public)")
             } else {
@@ -221,7 +227,7 @@ extension VideoWindowModel {
     private func playChosenYouTubeRendition(swapping: Bool) async {
         guard let master = youTubeMaster else { return }
         var target = master.url
-        let height = youTubeChosenHeight
+        let height = youTubeChosenHeight ?? youTubeAutoServedHeight
         let hdr = YouTubeRenditions.prefersHDR
         if height != nil || master.url.host != "127.0.0.1" ||
             YouTubeRenditions.offersHDR(master.text, preferringHDR: hdr) {
@@ -345,6 +351,10 @@ extension VideoWindowModel {
         YouTubeQuality.preferred = boundedHeight.map(YouTubeQuality.level(height:)) ?? .auto
         youTubeChosenHeight = boundedHeight
         youTubeAutoHeight = autoHeight
+        // Auto starts again from the best rendition allowed.
+        youTubeAutoServedHeight = boundedHeight == nil
+            ? youTubeRenditions.first { $0.height <= (pseudo3DEnabled ? 1080 : .max) }?.height
+            : nil
         dismissQualityNotice()
         AppLogger.youtube.info("Quality set to \(height.map { "\($0)p" } ?? "Auto", privacy: .public)")
         updatePictureResolutionCap()
@@ -354,6 +364,24 @@ extension VideoWindowModel {
         youTubeSwapTask = Task { [weak self] in
             await self?.playChosenYouTubeRendition(swapping: true)
         }
+    }
+
+    /// Under Auto the stream kept stalling (or never started) at the served
+    /// rendition: serve the next one down, at the playhead.
+    func stepDownYouTubeAuto(reason: String) {
+        guard youTubeID != nil, youTubeChosenHeight == nil, youTubeMaster != nil, !isChangingQuality else { return }
+        let current = youTubeAutoServedHeight ?? youTubeRenditions.first?.height ?? 0
+        stallMonitor.noteStepped(at: .now)
+        guard let next = youTubeRenditions.first(where: { $0.height < current }) else {
+            AppLogger.youtube.info("Auto quality: stream \(reason, privacy: .public) at \(current, privacy: .public)p; nothing lower to try")
+            showQualityNotice("Still buffering at the lowest quality")
+            return
+        }
+        AppLogger.youtube.info("Auto quality: stream \(reason, privacy: .public) at \(current, privacy: .public)p; stepping down to \(next.height, privacy: .public)p")
+        youTubeAutoServedHeight = next.height
+        showQualityNotice("Quality lowered to \(YouTubeRendition.badge(next.height)) to keep playing")
+        youTubeSwapTask?.cancel()
+        youTubeSwapTask = Task { [weak self] in await self?.playChosenYouTubeRendition(swapping: true) }
     }
 
     /// 3D can't keep up with a YouTube picture `pictureHeight` high: under
@@ -366,6 +394,11 @@ extension VideoWindowModel {
         let next = 1080
         AppLogger.youtube.info("3D couldn't keep up at \(current, privacy: .public) lines; capping at \(next, privacy: .public)p")
         youTubeAutoHeight = next
+        if let served = youTubeRenditions.first(where: { $0.height <= next })?.height, served != youTubeAutoServedHeight {
+            youTubeAutoServedHeight = served
+            youTubeSwapTask?.cancel()
+            youTubeSwapTask = Task { [weak self] in await self?.playChosenYouTubeRendition(swapping: true) }
+        }
         updatePictureResolutionCap()
         showQualityNotice("Quality lowered to \(next)p so 3D plays smoothly")
         return true

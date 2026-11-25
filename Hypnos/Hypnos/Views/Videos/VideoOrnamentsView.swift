@@ -114,10 +114,19 @@ struct VideoOrnamentsView: View {
     private func barItems(room: Int) -> some View {
         viewModeMenu
         qualityMenu
+        // Priorities: each step up adds a few buttons, so a narrower strip loses
+        // them a few at a time. Room 1 used to hold eight at once (a YouTube
+        // video's strip jumped from four buttons to too wide, and showed four
+        // however much room it had).
         if room >= 1 {
             subtitleMenu
             audioMenu
             speedMenu
+        }
+        #if HYPNOS_YOUTUBE && !os(tvOS)
+        if room >= 1 { youTubeDetailsMenu }
+        #endif
+        if room >= 2 {
             #if !os(visionOS)
             audioEQMenu
             #endif
@@ -129,11 +138,6 @@ struct VideoOrnamentsView: View {
             // the manager recreates the Menu ~30-60×/sec, refreshing the open
             // dropdown and dropping taps.
             ConversionStatusRow(videoIdentity: video.identity)
-        }
-        #if HYPNOS_YOUTUBE && !os(tvOS)
-        if room >= 1 { youTubeDetailsMenu }
-        #endif
-        if room >= 2 {
             LoopControls(windowModel: windowModel)
             // Info (rating & metadata) is Stash-only: the sheet fetches
             // scene detail by id and edits it through GraphQL, so there is
@@ -160,13 +164,13 @@ struct VideoOrnamentsView: View {
             if room < 1 {
                 subtitleMenu
                 audioMenu
-                    speedMenu
-                #if !os(visionOS)
-                audioEQMenu
-                #endif
-                sleepTimerMenu
-                ConversionStatusRow(videoIdentity: video.identity)
+                speedMenu
             }
+            #if !os(visionOS)
+            audioEQMenu
+            #endif
+            sleepTimerMenu
+            ConversionStatusRow(videoIdentity: video.identity)
             LoopControls(windowModel: windowModel)
             Divider()
         }
