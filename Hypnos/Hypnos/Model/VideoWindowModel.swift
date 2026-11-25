@@ -1552,6 +1552,9 @@ final class VideoWindowModel {
         endHandled = false
         #if HYPNOS_YOUTUBE
         cancelYouTubeAutoplay()
+        youTubeRefreshTask?.cancel()
+        youTubeRenditionTask?.cancel()
+        youTubeSwapTask?.cancel()
         youTubeNext = nil
         youTubeNextFor = nil
         #endif
@@ -1603,8 +1606,6 @@ final class VideoWindowModel {
         isFlipped = false
         currentAdjustments = VisualAdjustments()
         loopController.reset()
-        resolvePlaybackRenderer()
-
         // Reset playback state (the player reloads as a fresh autoplay at the
         // default mute state)
         currentTime = 0
@@ -1619,6 +1620,16 @@ final class VideoWindowModel {
         armLoadStallWatch()
         refreshObjectAudio()
         resetStreamQualityState()
+        #if HYPNOS_YOUTUBE
+        if prepareYouTubeStream() {
+            playbackRendererTask?.cancel()
+            playbackRenderer = .resolving
+        } else {
+            resolvePlaybackRenderer()
+        }
+        #else
+        resolvePlaybackRenderer()
+        #endif
         armStartupQualityWatch()
     }
 
@@ -2592,6 +2603,12 @@ final class VideoWindowModel {
     /// playhead must survive that, both on screen and in what progress
     /// reporting sends to the server.
     @ObservationIgnored private var carriedPosition: (time: Double, requested: Bool)?
+
+    #if HYPNOS_YOUTUBE
+    var isResumingYouTubePosition: Bool {
+        youTubeID != nil && carriedPosition?.requested == true
+    }
+    #endif
 
     /// Called each second while the window buffers: a native player waiting
     /// on a server's progressive file with no new bytes for a while is

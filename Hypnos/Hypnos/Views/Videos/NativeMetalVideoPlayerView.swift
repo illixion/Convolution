@@ -293,9 +293,15 @@ struct NativeMetalVideoPlayerView {
             playbackModel.pauseCommand = { [weak coordinator] in
                 coordinator?.pause()
             }
+            #if HYPNOS_YOUTUBE
+            playbackModel.seekCommand = { [weak coordinator, weak playbackModel] time in
+                coordinator?.seek(to: time, resumingYouTube: playbackModel?.isResumingYouTubePosition == true)
+            }
+            #else
             playbackModel.seekCommand = { [weak coordinator] time in
                 coordinator?.seek(to: time)
             }
+            #endif
             #if HYPNOS_YOUTUBE
             playbackModel.flashbackScanCommand = { [weak coordinator] sensitivity in
                 coordinator?.flashbackCandidates(sensitivity: sensitivity) ?? []
@@ -953,9 +959,19 @@ struct NativeMetalVideoPlayerView {
             player.play()
         }
 
-        func seek(to seconds: Double) {
+        func seek(to seconds: Double, resumingYouTube: Bool = false) {
             let time = CMTime(seconds: seconds, preferredTimescale: 600)
             framePresenter?.reset()
+            if resumingYouTube {
+                // Watch history is already approximate. A sample-accurate HLS
+                // seek can make AVFoundation decode extra frames before resuming.
+                let tolerance = CMTime(seconds: 1, preferredTimescale: 600)
+                let start = ContinuousClock.now
+                player?.seek(to: time, toleranceBefore: tolerance, toleranceAfter: tolerance) { finished in
+                    AppLogger.videoWindow.info("YouTube resume seek: \(finished ? "completed" : "interrupted", privacy: .public) in \(String(describing: start.duration(to: .now)), privacy: .public)")
+                }
+                return
+            }
             player?.seek(to: time, toleranceBefore: .zero, toleranceAfter: .zero)
         }
 
@@ -1370,20 +1386,26 @@ struct NativeMetalVideoPlayerView {
                 }
             }
 #endif
-            guard needsPictureRedraw,
+            guard needsPictureRedraw, let pixelBuffer = lastPixelBuffer else { return }
+            if dynamicRange == .unknown {
+                noteDynamicRange(of: pixelBuffer)
+                if usesSystemLayer {
+                    reportSizeIfNeeded(pixelBuffer)
+                    return
+                }
+            }
+            // The frame that identifies HDR came from the initial BGRA output.
+            // Wait for the half-float output before drawing to the HDR layer.
+            guard CVPixelBufferGetPixelFormatType(pixelBuffer) == outputPixelFormat,
                   let drawable = view.currentDrawable,
+                  drawable.texture.pixelFormat == view.colorPixelFormat,
                   let finalPassDesc = view.currentRenderPassDescriptor,
                   let commandBuffer = renderer.commandQueue.makeCommandBuffer() else { return }
-            guard let pixelBuffer = lastPixelBuffer,
-                  let sourceTexture = makeTexture(from: pixelBuffer, cache: textureCache) else {
+            guard let sourceTexture = makeTexture(from: pixelBuffer, cache: textureCache) else {
                 return
             }
             reportSizeIfNeeded(pixelBuffer)
             updateUpscalingGate(drawableWidth: drawable.texture.width, drawableHeight: drawable.texture.height)
-            if dynamicRange == .unknown {
-                noteDynamicRange(of: pixelBuffer)
-                if usesSystemLayer { return }
-            }
             if newFrame, appliesDolbyVisionScenes { noteDolbyVisionScene(of: pixelBuffer) }
 
             let sharpen = Float(visualAdjustments.clampedSharpenAmount)
@@ -1571,15 +1593,19 @@ struct NativeMetalVideoPlayerView {
                 }
             }
             if !system { configureMetalView(for: dynamicRange) }
-            guard system != usesSystemLayer else { return }
-            usesSystemLayer = system
-            showSystemLayer(system)
+            let changedLayer = system != usesSystemLayer
+            if changedLayer {
+                usesSystemLayer = system
+                showSystemLayer(system)
+            }
             if system {
                 // Nothing pulls frames while the system layer shows; an
                 // attached output would still convert every one.
+                guard changedLayer else { return }
                 removeOutputs()
             } else {
                 let format = dynamicRange.isHDR ? kCVPixelFormatType_64RGBAHalf : kCVPixelFormatType_32BGRA
+                guard changedLayer || format != outputPixelFormat else { return }
                 if pictureLent { outputPixelFormat = format } else { useOutput(pixelFormat: format) }
             }
             rebuildFramePresenter()
