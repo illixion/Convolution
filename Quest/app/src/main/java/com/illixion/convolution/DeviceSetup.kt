@@ -12,6 +12,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
 import kotlinx.coroutines.CancellationException
@@ -127,7 +129,7 @@ internal object DeviceSetupWire {
 }
 
 @Composable
-internal fun DeviceSetupPanel(onImport: (JSONObject) -> String, onClose: () -> Unit) {
+internal fun DeviceSetupPanel(lifecycle: Lifecycle, onImport: (JSONObject) -> String, onClose: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val importPayload by rememberUpdatedState(onImport)
     var retry by remember { mutableIntStateOf(0) }
@@ -135,22 +137,24 @@ internal fun DeviceSetupPanel(onImport: (JSONObject) -> String, onClose: () -> U
     var status by remember { mutableStateOf("Starting Device Setup…") }
     var finished by remember { mutableStateOf(false) }
 
-    LaunchedEffect(retry) {
-        finished = false
-        code = null
-        status = "Starting Device Setup…"
-        try {
-            receiveSetup(context, onCode = { code = it; status = "" }, onImport = { importPayload(it) })
-            status = "Settings received."
-            finished = true
-        } catch (cancelled: kotlinx.coroutines.TimeoutCancellationException) {
-            status = "Setup code expired."
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            status = "Could not receive settings. Check that both devices are on the same network."
-        } finally {
+    LaunchedEffect(retry, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            if (finished) return@repeatOnLifecycle
             code = null
+            status = "Starting Device Setup…"
+            try {
+                receiveSetup(context, onCode = { code = it; status = "" }, onImport = { importPayload(it) })
+                status = "Settings received."
+                finished = true
+            } catch (cancelled: kotlinx.coroutines.TimeoutCancellationException) {
+                status = "Setup code expired."
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                status = "Could not receive settings. Check that both devices are on the same network."
+            } finally {
+                code = null
+            }
         }
     }
 

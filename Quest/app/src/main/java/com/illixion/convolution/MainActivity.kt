@@ -130,7 +130,7 @@ class MainActivity : ComponentActivity() {
                 fallbackStrategy = WindowFallback.Inline,
             ) {
                 if (receivingSetup) {
-                    DeviceSetupPanel(onImport = ::importDeviceSetup, onClose = { receivingSetup = false })
+                    DeviceSetupPanel(lifecycle = lifecycle, onImport = ::importDeviceSetup, onClose = { receivingSetup = false })
                 } else {
                     SpatialSettingsPanel(
                         onClose = { settingsOpen = false },
