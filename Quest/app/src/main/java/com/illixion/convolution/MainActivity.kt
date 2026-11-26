@@ -13,9 +13,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
@@ -61,6 +63,7 @@ class MainActivity : ComponentActivity() {
     private var fixture: JSONObject? = null
     private val setupStore by lazy { SetupStore(this) }
     private var stashRevision by mutableIntStateOf(0)
+    @OptIn(ExperimentalComposeUiApi::class)
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         val prefs = getPreferences(0)
@@ -74,20 +77,26 @@ class MainActivity : ComponentActivity() {
         setContent {
           var settingsOpen by remember { mutableStateOf(false) }
           var receivingSetup by remember { mutableStateOf(false) }
+          val openSetup = { receivingSetup = true; settingsOpen = true }
           var mainTab by rememberSaveable { mutableStateOf(MainTab.Library) }
           var server by remember { mutableStateOf(LibrarySession.server) }
           var username by remember { mutableStateOf("") }; var password by remember { mutableStateOf("") }
           SpatialScene(theme = { content -> ConvolutionTheme(content) }) {
             val layoutSupported = LocalSpatialSupported.current
             LaunchedEffect(layoutSupported) { Log.i("ConvolutionLayout", "spatial_windows_supported=$layoutSupported") }
-            Column(Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxSize().semantics { testTagsAsResourceId = BuildConfig.DEBUG }) {
                 Box(Modifier.fillMaxWidth().weight(1f)) {
                     if (mainTab != MainTab.Library) {
                         key(stashRevision) {
-                            StashPictures(albums = mainTab == MainTab.Albums, modifier = Modifier.fillMaxSize())
+                            StashPictures(
+                                albums = mainTab == MainTab.Albums,
+                                onSetup = openSetup,
+                                modifier = Modifier.fillMaxSize(),
+                            )
                         }
                     } else if (LibrarySession.authorization.isEmpty()) {
-                        SignInPanel(server, { server = it }, username, { username = it }, password, { password = it }, busy, status) {
+                        SignInPanel(server, { server = it }, username, { username = it }, password, { password = it },
+                            busy, status, onSetup = openSetup) {
                             val secret = password
                             password = ""
                             signIn(server, username, secret)

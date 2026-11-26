@@ -229,11 +229,12 @@ and AV sync. Quest 2/3 performance results determine supported disc profiles.
 The first Stash slice shares GraphQL request construction, photo and album
 queries, wire models and basic filter construction with the Apple app. Quest
 has independent Pictures and Albums destinations with flat photo browsing and
-viewing. The Meta VR UI Set provides navigation and search controls within the
-existing Layout SDK window. Remaining photo work includes shared advanced
-filters, slideshows, GPU display and Compute Assist stereo stills. Use the
-Apple workflows as the UI reference and verify the Horizon presentation on
-both headsets, including the older-OS window fallback.
+viewing. The Meta VR UI Set provides navigation, search, timed slideshows of the
+active view and photo adjustment controls within the existing Layout SDK window.
+Use Meta Spatial Simulator for Home UI changes. Remaining photo work includes
+shared advanced filters, portable slideshow profiles, and Compute Assist stereo
+stills. Use the Apple workflows as the UI reference and verify the Horizon
+presentation on both headsets, including the older-OS window fallback.
 
 ## Validation and maintenance gates
 

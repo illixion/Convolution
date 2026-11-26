@@ -17,8 +17,12 @@ records the current code-sharing gaps, correctness findings and ordered next ste
   address and optional API key from either tab. The app keeps the key in
   Android Keystore-backed storage. Browse or search a paged photo grid, or
   open a Stash gallery from Albums. Tap a picture to view it and move through
-  the loaded results. Apple and Quest share the GraphQL requests and response
-  models in RAVEMediaCore. Stereo photos and slideshows are future work.
+  the results, including across page boundaries. Start a photo slideshow from
+  the active search or album, or from the current photo. The viewer offers
+  Brightness, Contrast and Saturation controls and a per-photo interval.
+  Apple and Quest share the GraphQL requests and response models in
+  RAVEMediaCore. The Quest slideshow runs in the Home window. Stereo photos
+  and the Apple slideshow profiles remain future work.
 
 - `RAVESDK/RAVEMediaCore`: subtitle parsing, stream quality / stall rules,
   Jellyfin HTTP request construction, Up Next ordering and skip-segment policy.
@@ -191,6 +195,31 @@ blends.
 
 None of this has run on a headset yet (2026-11-07): the pairing UI, the
 renderer in both presentations and its frame time are open device checks.
+
+## Run in Meta Spatial Simulator
+
+On Apple silicon, the [Meta VR CLI](https://developers.meta.com/vr/essentials/metavr-install/)
+can run the standard Home activities from the existing Quest APK. Install
+the Android Emulator and SDK platform-tools, then run:
+
+```sh
+metavr tools install spatialsim
+metavr ssim start --no-device-auth
+metavr ssim status
+# Replace emulator-5554 with the simulator serial shown by the status command.
+metavr -d emulator-5554 app install Quest/app/build/outputs/apk/debug/app-debug.apk
+adb -s emulator-5554 reverse tcp:9998 tcp:9998
+adb -s emulator-5554 reverse tcp:8097 tcp:8097
+metavr -d emulator-5554 app launch com.illixion.convolution.quest
+metavr -d emulator-5554 capture screenshot -o build/quest-home.png
+```
+
+Start the disposable Stash and Jellyfin services first when testing browse or
+playback. Use `metavr ui wait` and `ui tap` for visible controls. The DEBUG APK
+exposes Stash photo item, viewer position and slideshow toggle tags as resource
+IDs. The Settings child window may require screenshot-guided coordinates.
+Meta Spatial Simulator runs the Home UI, including flat video. The immersive
+player opens the simulator's unsupported screen and requires headset testing.
 
 ## Run on USB
 

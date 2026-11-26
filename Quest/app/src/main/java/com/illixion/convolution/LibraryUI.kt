@@ -25,6 +25,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import metavrx.uiset.compose.button.ButtonStyle
 import metavrx.uiset.compose.button.LabelButton
 import metavrx.uiset.compose.input.SearchBar
+import metavrx.uiset.compose.input.TextField as VrTextField
 import metavrx.uiset.compose.theme.UiSetTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -137,23 +138,24 @@ fun LibraryBrowser(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SignInPanel(
     server: String, onServer: (String) -> Unit, username: String, onUsername: (String) -> Unit,
-    password: String, onPassword: (String) -> Unit, busy: Boolean, status: String, onSignIn: () -> Unit,
+    password: String, onPassword: (String) -> Unit, busy: Boolean, status: String,
+    onSetup: () -> Unit, onSignIn: () -> Unit,
 ) {
-    Row(Modifier.fillMaxSize().background(Ink).padding(36.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f).padding(end = 48.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text("CONVOLUTION", style = MaterialTheme.typography.labelLarge, color = Accent, fontWeight = FontWeight.Bold)
-            Text("Connect Jellyfin to browse your films and shows.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Surface(Modifier.width(400.dp), shape = RoundedCornerShape(24.dp), color = CardInk) {
+    Box(Modifier.fillMaxSize().padding(20.dp).verticalScroll(rememberScrollState()), contentAlignment = Alignment.Center) {
+        Surface(Modifier.widthIn(max = 480.dp).fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = CardInk) {
             Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Sign in to Jellyfin", style = MaterialTheme.typography.titleLarge)
-                OutlinedTextField(server, onServer, label = { Text("Server URL") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(username, onUsername, label = { Text("Username") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                VrTextField(value = server, onValueChange = onServer, label = "Server URL", modifier = Modifier.fillMaxWidth())
+                VrTextField(value = username, onValueChange = onUsername, label = "Username", modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(password, onPassword, label = { Text("Password") }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
-                Button(enabled = !busy, onClick = onSignIn, modifier = Modifier.fillMaxWidth()) { Text("Sign in") }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LabelButton(label = "Sign in", enabled = !busy, onClick = onSignIn)
+                    LabelButton(label = "Receive settings", enabled = !busy, onClick = onSetup, style = ButtonStyle.Secondary)
+                }
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 if (status.isNotBlank()) Text(status, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
