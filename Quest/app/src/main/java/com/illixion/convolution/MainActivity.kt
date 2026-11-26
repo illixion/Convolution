@@ -11,7 +11,11 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
@@ -27,6 +31,12 @@ import metavrx.layout.window.compose.SpatialWindow
 import metavrx.layout.window.compose.layout.WindowModifier
 import metavrx.layout.window.compose.layout.size
 import metavrx.layout.window.compose.state.WindowFallback
+import metavrx.uiset.compose.button.ButtonStyle
+import metavrx.uiset.compose.button.LabelButton
+
+private enum class MainTab(val label: String) {
+    Pictures("Pictures"), Albums("Albums"), Library("Library")
+}
 
 /** Authentication/catalog state survives switching presentations, but not process death. */
 internal object LibrarySession {
@@ -59,38 +69,61 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
           var settingsOpen by remember { mutableStateOf(false) }
+          var mainTab by rememberSaveable { mutableStateOf(MainTab.Library) }
           var server by remember { mutableStateOf(LibrarySession.server) }
           var username by remember { mutableStateOf("") }; var password by remember { mutableStateOf("") }
           SpatialScene(theme = { content -> ConvolutionTheme(content) }) {
             val layoutSupported = LocalSpatialSupported.current
             LaunchedEffect(layoutSupported) { Log.i("ConvolutionLayout", "spatial_windows_supported=$layoutSupported") }
-            if (LibrarySession.authorization.isEmpty()) {
-                SignInPanel(server, { server = it }, username, { username = it }, password, { password = it }, busy, status) {
-                    val secret = password; password = ""; signIn(server, username, secret)
+            Column(Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxWidth().weight(1f)) {
+                    if (mainTab != MainTab.Library) {
+                        StashPictures(albums = mainTab == MainTab.Albums, modifier = Modifier.fillMaxSize())
+                    } else if (LibrarySession.authorization.isEmpty()) {
+                        SignInPanel(server, { server = it }, username, { username = it }, password, { password = it }, busy, status) {
+                            val secret = password
+                            password = ""
+                            signIn(server, username, secret)
+                        }
+                    } else {
+                        LibraryBrowser(
+                            items = LibrarySession.catalog, selected = selected, status = status, busy = busy,
+                            shelves = LibrarySession.homeShelves,
+                            searchItems = LibrarySession.searchResults,
+                            onSelect = { selected = it }, onBack = { selected = null }, onPlay = { item, quality ->
+                                if (quality == "choose") qualityTarget = item else prepare(item, quality)
+                            },
+                            onLoadMore = { searchMode -> loadMore(searchMode) },
+                            onSearch = ::search,
+                            onStateChange = ::changeState,
+                            onDownload = ::downloadForOffline,
+                            onOpenPlayer = ::openExisting,
+                        )
+                    }
                 }
-            } else {
-                LibraryBrowser(
-                    items = LibrarySession.catalog, selected = selected, status = status, busy = busy,
-                    shelves = LibrarySession.homeShelves,
-                    searchItems = LibrarySession.searchResults,
-                    onSelect = { selected = it }, onBack = { selected = null }, onPlay = { item, quality ->
-                        if (quality == "choose") qualityTarget = item else prepare(item, quality)
-                    },
-                    onLoadMore = { searchMode -> loadMore(searchMode) },
-                    onSearch = ::search,
-                    onStateChange = ::changeState,
-                    onDownload = ::downloadForOffline,
-                    onSignOut = { signOut(); settingsOpen = false },
-                    onOpenSettings = { settingsOpen = true },
-                    onOpenPlayer = ::openExisting,
-                )
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+                ) {
+                    MainTab.entries.forEach { tab ->
+                        LabelButton(label = tab.label, onClick = { mainTab = tab },
+                            modifier = Modifier.semantics { selected = mainTab == tab },
+                            style = if (tab == mainTab) ButtonStyle.Primary else ButtonStyle.Secondary)
+                    }
+                    LabelButton(label = "Settings", onClick = { settingsOpen = true }, style = ButtonStyle.Secondary)
+                }
             }
             if (settingsOpen) SpatialWindow(
                 key = "convolution-settings",
                 modifier = WindowModifier.size(480.dp, 720.dp),
                 fallbackStrategy = WindowFallback.Inline,
             ) {
-                SpatialSettingsPanel(onClose = { settingsOpen = false }, onSignOut = { signOut(); settingsOpen = false }, spatialWindowsSupported = layoutSupported)
+                SpatialSettingsPanel(
+                    onClose = { settingsOpen = false },
+                    onSignOut = if (LibrarySession.userID.isEmpty()) null else {
+                        { signOut(); settingsOpen = false }
+                    },
+                )
             }
             subtitles?.let { plan ->
                 val tracks=plan.optJSONArray("subtitles").objects().filter {it.optBoolean("playable")}

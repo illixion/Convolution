@@ -12,12 +12,18 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.delay
 import metavr.view.SurfaceControlExt
 import metavr.view.SurfaceViewExt
 import metavrx.os.MetaVrOsSdkVersion
+import metavrx.uiset.compose.button.ButtonStyle
+import metavrx.uiset.compose.button.LabelButton
+import metavrx.uiset.compose.slider.Slider as VrSlider
+import metavrx.uiset.compose.slider.SliderSize
+import metavrx.uiset.compose.theme.UiSetTheme
 import org.json.JSONObject
 
 /** Kept behind the version guard so OS classes are never loaded on older Horizon. */
@@ -39,8 +45,9 @@ val PLAYBACK_SPEEDS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
 /** "1×", "1.25×", "0.5×". */
 fun speedLabel(speed: Float): String = (if (speed % 1f == 0f) speed.toInt().toString() else speed.toString()) + "×"
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun PlayerControls(session: PlaybackSession, spatial: Boolean, switchMode: () -> Unit, leave: () -> Unit) {
+fun PlayerControls(session: PlaybackSession, spatial: Boolean, switchMode: () -> Unit, leave: () -> Unit) = UiSetTheme {
     var position by remember { mutableDoubleStateOf(session.position()) }
     var duration by remember { mutableDoubleStateOf(session.duration()) }
     var paused by remember { mutableStateOf(session.paused()) }
@@ -51,20 +58,26 @@ fun PlayerControls(session: PlaybackSession, spatial: Boolean, switchMode: () ->
     LaunchedEffect(session) {
         while (true) { position = session.position(); duration = session.duration(); paused = session.paused(); skip=session.skipSuggestion(); speed = session.speed(); delay(200) }
     }
-    Surface(color = MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.large) {
+    Surface(color = Color(0xFF1D1D26), contentColor = Color.White,
+        shape = MaterialTheme.shapes.large) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(session.title(), style = MaterialTheme.typography.titleLarge)
-            if (duration > 0) Slider(
+            if (duration > 0) VrSlider(
+                modifier = Modifier.fillMaxWidth(), contentDescription = "Playback position", size = SliderSize.Small,
                 value = scrub ?: position.toFloat().coerceIn(0f,duration.toFloat()),
                 onValueChange = { scrub = it }, valueRange = 0f..duration.toFloat(),
                 onValueChangeFinished = { scrub?.let { session.seekTo(it.toDouble()) }; scrub = null })
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Button(onClick = { session.seekVideo(-10) }) { Text("−10s") }
-                Button(onClick = { session.toggleVideo() }) { Text(if (paused) "Play" else "Pause") }
-                Button(onClick = { session.seekVideo(10) }) { Text("+10s") }
-                skip?.let { suggestion -> Button(onClick={session.skipSegment()}) {Text(suggestion.optString("title","Skip segment"))} }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                LabelButton(label = "−10s", style = ButtonStyle.Secondary, onClick = { session.seekVideo(-10) })
+                LabelButton(label = if (paused) "Play" else "Pause", style = ButtonStyle.Primary,
+                    onClick = { session.toggleVideo() })
+                LabelButton(label = "+10s", style = ButtonStyle.Secondary, onClick = { session.seekVideo(10) })
+                skip?.let { suggestion ->
+                    LabelButton(label = suggestion.optString("title", "Skip segment"), onClick = { session.skipSegment() })
+                }
                 Box {
-                    OutlinedButton(onClick = { choosingSpeed = true }) { Text(speedLabel(speed)) }
+                    LabelButton(label = speedLabel(speed), style = ButtonStyle.Secondary, onClick = { choosingSpeed = true })
                     DropdownMenu(expanded = choosingSpeed, onDismissRequest = { choosingSpeed = false }) {
                         PLAYBACK_SPEEDS.forEach { choice ->
                             DropdownMenuItem(
@@ -74,8 +87,9 @@ fun PlayerControls(session: PlaybackSession, spatial: Boolean, switchMode: () ->
                         }
                     }
                 }
-                OutlinedButton(onClick = switchMode, enabled = !spatial || session.packing() == 0 || WindowStereo.supported()) { Text(if (spatial) "Window" else "Spatial view") }
-                OutlinedButton(onClick = leave) { Text("Library") }
+                LabelButton(label = if (spatial) "Window" else "Spatial view", style = ButtonStyle.Secondary,
+                    onClick = switchMode, enabled = !spatial || session.packing() == 0 || WindowStereo.supported())
+                LabelButton(label = "Library", style = ButtonStyle.Secondary, onClick = leave)
             }
             Text("${position.toInt()/60}:${(position.toInt()%60).toString().padStart(2,'0')} / ${duration.toInt()/60}:${(duration.toInt()%60).toString().padStart(2,'0')}")
         }

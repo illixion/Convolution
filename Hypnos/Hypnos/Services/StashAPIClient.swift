@@ -6,6 +6,7 @@
 
 import DebugTrace
 import Foundation
+import RAVEUI
 import VergenceApple
 
 /// Configuration for Stash server connection
@@ -152,39 +153,11 @@ actor StashAPIClient {
         let endpoint = graphQLEndpoint
         AppLogger.stashAPI.debug("Making request to: \(endpoint, privacy: .private)")
 
-        var request = URLRequest(url: endpoint)
-        request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-
-        if let apiKey = config.apiKey, !apiKey.isEmpty {
-            // Mirrors `AppModel.updateStashMediaCredential`'s two cases: a
-            // plain Stash API key authenticates via Stash's own `ApiKey`
-            // header (`pkg/session.ApiKeyHeader` in Stash's source — verified
-            // against a real instance that `Authorization: Bearer <key>` gets
-            // a flat 401 there, which is exactly what silently broke this
-            // client against any Stash requiring login, even though the
-            // media/stream paths kept working via the `?apikey=` query
-            // param). A `Bearer …`-prefixed value is the manual escape hatch
-            // for a reverse proxy in front of Stash (Cloudflare Access,
-            // Authelia, …) that wants a real `Authorization: Bearer` token;
-            // that one is sent verbatim, not reinterpreted as a Stash key.
-            if apiKey.lowercased().hasPrefix("bearer ") {
-                request.setValue(apiKey, forHTTPHeaderField: "Authorization")
-            } else {
-                request.setValue(apiKey, forHTTPHeaderField: "ApiKey")
-            }
-            AppLogger.stashAPI.debug("Using API key authentication")
+        let request = try StashPhotoGraphQL.request(server: config.serverURL, apiKey: config.apiKey,
+                                                    query: query, variables: variables)
+        if let body = request.httpBody {
+            AppLogger.stashAPI.debug("Request body: \(String(decoding: body, as: UTF8.self), privacy: .private)")
         }
-
-        var body: [String: Any] = ["query": query]
-        if let variables = variables {
-            body["variables"] = variables
-        }
-
-        let bodyData = try JSONSerialization.data(withJSONObject: body)
-        request.httpBody = bodyData
-
-        AppLogger.stashAPI.debug("Request body: \(String(data: bodyData, encoding: .utf8) ?? "nil", privacy: .private)")
 
         do {
             let (data, response) = try await session.data(for: request)
@@ -242,44 +215,9 @@ actor StashAPIClient {
 
     // MARK: - Image Queries
 
-    struct FindImagesResponse: Decodable {
-        let findImages: FindImagesResult
-    }
-
-    struct FindImagesResult: Decodable {
-        let count: Int
-        let images: [StashImage]
-    }
-
-    struct StashImage: Decodable {
-        let id: String
-        let title: String?
-        let rating100: Int?
-        let o_counter: Int?
-        let paths: StashImagePaths
-        let files: [StashImageFile]?
-        let visual_files: [StashVisualFile]?
-    }
-
-    struct StashImagePaths: Decodable {
-        let thumbnail: String?
-        let image: String?
-    }
-
-    struct StashImageFile: Decodable {
-        let width: Int?
-        let height: Int?
-    }
-
-    struct StashVisualFile: Decodable {
-        let typename: String?
-        let path: String?
-
-        enum CodingKeys: String, CodingKey {
-            case typename = "__typename"
-            case path
-        }
-    }
+    typealias FindImagesResponse = StashPhotoGraphQL.FindImagesResponse
+    typealias FindImagesResult = StashPhotoGraphQL.FindImagesResult
+    typealias StashImage = StashPhotoGraphQL.StashImage
 
     func findImages(page: Int, perPage: Int, query: String? = nil) async throws -> FindImagesResult {
         try await findImages(page: page, perPage: perPage, filter: nil, query: query)
@@ -291,42 +229,9 @@ actor StashAPIClient {
     ///   3D filter, whose set is known locally and cannot be expressed as an
     ///   `ImageFilterType` at all.
     func findImages(page: Int, perPage: Int, filter: ImageFilterCriteria?, query: String? = nil, ids: [String]? = nil) async throws -> FindImagesResult {
-        let graphQLQuery = """
-        query FindImages($filter: FindFilterType, $image_filter: ImageFilterType, $ids: [ID!]) {
-            findImages(filter: $filter, image_filter: $image_filter, ids: $ids) {
-                count
-                images {
-                    id
-                    title
-                    rating100
-                    o_counter
-                    paths {
-                        thumbnail
-                        image
-                    }
-                    files {
-                        width
-                        height
-                    }
-                    visual_files {
-                        __typename
-                        ... on ImageFile {
-                            path
-                        }
-                        ... on VideoFile {
-                            path
-                        }
-                    }
-                }
-            }
-        }
-        """
-
-        // Build FindFilterType
-        var filterVariables: [String: Any] = [
-            "page": page,
-            "per_page": perPage
-        ]
+        var filterVariables = StashPhotoGraphQL.pageFilter(
+            page: page, size: perPage, query: filter == nil ? query : nil
+        )
 
         // Apply sort from filter or use defaults
         if let filter = filter {
@@ -343,13 +248,6 @@ actor StashAPIClient {
             if !filter.searchTerm.isEmpty {
                 filterVariables["q"] = filter.searchTerm
             }
-        } else {
-            filterVariables["sort"] = "created_at"
-            filterVariables["direction"] = "DESC"
-
-            if let query = query, !query.isEmpty {
-                filterVariables["q"] = query
-            }
         }
 
         var variables: [String: Any] = ["filter": filterVariables]
@@ -363,10 +261,9 @@ actor StashAPIClient {
 
             // Gallery filter
             if !filter.galleryIds.isEmpty {
-                imageFilter["galleries"] = [
-                    "value": filter.galleryIds,
-                    "modifier": filter.galleryModifier.rawValue
-                ]
+                imageFilter["galleries"] = StashPhotoGraphQL.galleryCriterion(
+                    ids: filter.galleryIds, modifier: filter.galleryModifier.rawValue
+                )
             }
 
             // O Count filter
@@ -426,156 +323,31 @@ actor StashAPIClient {
             }
         }
 
-        let response: FindImagesResponse = try await self.query(graphQLQuery, variables: variables)
+        let response: FindImagesResponse = try await self.query(StashPhotoGraphQL.images, variables: variables)
         return response.findImages
     }
 
-    struct FindImageByIDResponse: Decodable {
-        let findImage: StashImage?
-    }
+    typealias FindImageByIDResponse = StashPhotoGraphQL.FindImageByIDResponse
 
     /// Fetch a single image by its Stash ID (used by the `hypnos://image?id=`
     /// callback). Mirrors the field selection of `findImages` so the result can be
     /// mapped by the same `GraphQLImageSource.makeGalleryImage(from:)`.
     func findImage(id: String) async throws -> StashImage? {
-        let graphQLQuery = """
-        query FindImage($id: ID!) {
-            findImage(id: $id) {
-                id
-                title
-                rating100
-                o_counter
-                paths {
-                    thumbnail
-                    image
-                }
-                files {
-                    width
-                    height
-                }
-                visual_files {
-                    __typename
-                    ... on ImageFile {
-                        path
-                    }
-                    ... on VideoFile {
-                        path
-                    }
-                }
-            }
-        }
-        """
-        let response: FindImageByIDResponse = try await self.query(graphQLQuery, variables: ["id": id])
+        let response: FindImageByIDResponse = try await self.query(StashPhotoGraphQL.image, variables: ["id": id])
         return response.findImage
     }
 
     // MARK: - Gallery Queries (for autocomplete)
 
-    struct FindGalleriesResponse: Decodable {
-        let findGalleries: FindGalleriesResult
-    }
-
-    struct FindGalleriesResult: Decodable {
-        let count: Int
-        let galleries: [StashGallery]
-    }
-
-    struct StashGallery: Decodable {
-        let id: String
-        let title: String?
-        let folder: StashGalleryFolder?
-        let files: [StashGalleryFile]?
-        /// Optional despite being non-null in the schema, so an older server
-        /// that omits it decodes rather than failing the whole query.
-        let image_count: Int?
-        let cover: StashGalleryCover?
-
-        /// The name to show for a gallery.
-        ///
-        /// Stash galleries frequently have no title — a folder-based gallery
-        /// carries its identity in the path — so the name is derived, in
-        /// descending order of how much the user would recognise it: the title,
-        /// the folder's own name, the directory containing the first file, and
-        /// finally the id, which at least identifies it uniquely.
-        ///
-        /// Lives on the model because both the filter autocomplete and the
-        /// Albums browser need it and had no business each deriving it.
-        var displayName: String {
-            if let title, !title.isEmpty {
-                return title
-            }
-            if let lastComponent = folder?.path.components(separatedBy: "/").last,
-               !lastComponent.isEmpty {
-                return lastComponent
-            }
-            if let firstFile = files?.first {
-                let components = firstFile.path.components(separatedBy: "/")
-                if components.count >= 2 {
-                    return components[components.count - 2]
-                }
-                if let fileName = components.last, !fileName.isEmpty {
-                    return fileName
-                }
-            }
-            return "Gallery \(id)"
-        }
-    }
-
-    struct StashGalleryFolder: Decodable {
-        let path: String
-    }
-
-    struct StashGalleryFile: Decodable {
-        let path: String
-    }
-
-    struct StashGalleryCover: Decodable {
-        let paths: StashGalleryCoverPaths?
-    }
-
-    struct StashGalleryCoverPaths: Decodable {
-        let thumbnail: String?
-    }
+    typealias FindGalleriesResponse = StashPhotoGraphQL.FindGalleriesResponse
+    typealias FindGalleriesResult = StashPhotoGraphQL.FindGalleriesResult
+    typealias StashGallery = StashPhotoGraphQL.StashGallery
 
     func findGalleries(query: String? = nil, page: Int = 1, perPage: Int? = nil) async throws -> FindGalleriesResult {
-        let graphQLQuery = """
-        query FindGalleries($filter: FindFilterType) {
-            findGalleries(filter: $filter) {
-                count
-                galleries {
-                    id
-                    title
-                    folder {
-                        path
-                    }
-                    files {
-                        path
-                    }
-                    image_count
-                    cover {
-                        paths {
-                            thumbnail
-                        }
-                    }
-                }
-            }
-        }
-        """
-
         // Determine page size: use larger limit when searching to ensure comprehensive results
         let pageSize = perPage ?? (query != nil && !(query?.isEmpty ?? true) ? 100 : 25)
-        var filterVariables: [String: Any] = [
-            "page": page,
-            "per_page": pageSize,
-            "sort": "title",
-            "direction": "ASC"
-        ]
-
-        if let query = query, !query.isEmpty {
-            filterVariables["q"] = query
-        }
-
-        let response: FindGalleriesResponse = try await self.query(graphQLQuery, variables: ["filter": filterVariables])
+        let filterVariables = StashPhotoGraphQL.pageFilter(page: page, size: pageSize, query: query, albums: true)
+        let response: FindGalleriesResponse = try await self.query(StashPhotoGraphQL.galleries, variables: ["filter": filterVariables])
         return response.findGalleries
     }
 

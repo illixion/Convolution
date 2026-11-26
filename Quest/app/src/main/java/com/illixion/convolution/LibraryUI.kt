@@ -22,6 +22,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import metavrx.uiset.compose.button.ButtonStyle
+import metavrx.uiset.compose.button.LabelButton
+import metavrx.uiset.compose.input.SearchBar
+import metavrx.uiset.compose.theme.UiSetTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
@@ -40,7 +44,9 @@ fun ConvolutionTheme(content: @Composable () -> Unit) {
         onSurfaceVariant = Color(0xFFC8C4D0)
     )
     MaterialTheme(colorScheme = colors) {
-        Surface(color = colors.background, contentColor = colors.onBackground) { content() }
+        UiSetTheme {
+            Surface(color = colors.background, contentColor = colors.onBackground) { content() }
+        }
     }
 }
 
@@ -51,7 +57,7 @@ fun LibraryBrowser(
     onLoadMore: (Boolean) -> Unit, onSearch: (String) -> Unit,
     onStateChange: (JSONObject, Boolean?, Boolean?) -> Unit,
     onDownload: (JSONObject) -> Unit,
-    onSignOut: () -> Unit, onOpenSettings: () -> Unit, onOpenPlayer: () -> Unit,
+    onOpenPlayer: () -> Unit,
 ) {
     var tab by remember { mutableStateOf("Home") }
     var searchText by remember { mutableStateOf("") }
@@ -68,18 +74,15 @@ fun LibraryBrowser(
                 Spacer(Modifier.width(18.dp))
             }
             Column(Modifier.weight(1f)) {
-                Text(if (selected == null) "CONVOLUTION" else "LIBRARY  /  ${selected.optString("type", "MOVIE").uppercase()}", style = MaterialTheme.typography.labelMedium, color = Accent, fontWeight = FontWeight.Bold)
-                Text(if (selected == null) tab else selected.optString("name"), style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            if (selected == null) {
-                TextButton(onClick = onOpenSettings) { Text("Settings") }
-                TextButton(onClick = onSignOut) { Text("Sign out") }
+                Text(if (selected == null) "Library" else selected.optString("name"), style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         Spacer(Modifier.height(14.dp))
 
         if (selected != null) {
-            DetailPage(selected, busy, onPlay, onStateChange, onDownload)
+            Box(Modifier.weight(1f)) {
+                DetailPage(selected, busy, onPlay, onStateChange, onDownload)
+            }
         } else {
             LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(22.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
                 if (tab == "Home" && shelves.isNotEmpty()) {
@@ -98,8 +101,11 @@ fun LibraryBrowser(
                 } else {
                     if(tab == "Search") item {
                         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                            OutlinedTextField(searchText,{searchText=it},label={Text("Search Jellyfin")},singleLine=true,modifier=Modifier.weight(1f))
-                            Button(enabled=!busy && searchText.isNotBlank(),onClick={onSearch(searchText)}) {Text("Search")}
+                            SearchBar(query = searchText, onQueryChange = { searchText = it },
+                                placeholder = "Search Jellyfin", modifier = Modifier.weight(1f),
+                                onSearch = { if (!busy && searchText.isNotBlank()) onSearch(searchText) })
+                            LabelButton(label = "Search", enabled = !busy && searchText.isNotBlank(),
+                                onClick = { onSearch(searchText) }, style = ButtonStyle.Secondary)
                         }
                     }
                     item { Shelf(if (tab == "Episodes") "Episodes" else if(tab=="Search") "Results" else "Movies", active, onSelect, large = true) }
@@ -119,9 +125,11 @@ fun LibraryBrowser(
             Surface(shape = CircleShape, color = Color(0xFF26252E)) {
                 Row(Modifier.padding(horizontal = 14.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     listOf("Home", "Movies", "Episodes", "Search").forEach { destination ->
-                        TextButton(onClick = { tab = destination; if (selected != null) onBack() }) {
-                            Text(destination, color = if (tab == destination) Accent else MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
+                        LabelButton(
+                            label = destination,
+                            onClick = { tab = destination; if (selected != null) onBack() },
+                            style = if (tab == destination) ButtonStyle.Primary else ButtonStyle.Secondary,
+                        )
                     }
                 }
             }
@@ -137,7 +145,6 @@ fun SignInPanel(
     Row(Modifier.fillMaxSize().background(Ink).padding(36.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end = 48.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text("CONVOLUTION", style = MaterialTheme.typography.labelLarge, color = Accent, fontWeight = FontWeight.Bold)
-            Text("Your library,\nin your space.", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.SemiBold)
             Text("Connect Jellyfin to browse your films and shows.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Surface(Modifier.width(400.dp), shape = RoundedCornerShape(24.dp), color = CardInk) {
@@ -160,12 +167,11 @@ private fun FeaturedTitle(item: JSONObject, onSelect: (JSONObject) -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Poster(item, Modifier.width(145.dp).fillMaxHeight())
             Column(Modifier.weight(1f).padding(horizontal = 26.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("FEATURED FROM YOUR LIBRARY", style = MaterialTheme.typography.labelMedium, color = Accent)
                 Text(item.optString("name"), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(metadata(item), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(item.optString("overview").ifBlank { "Open details to see playback options." }, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Button(onClick = { onSelect(item) }, modifier = Modifier.padding(end = 24.dp)) { Text("View details") }
+            LabelButton(label = "View details", onClick = { onSelect(item) }, modifier = Modifier.padding(end = 24.dp))
         }
     }
 }
@@ -229,7 +235,8 @@ private fun DetailPage(item: JSONObject, busy: Boolean, onPlay: (JSONObject, Str
                 Text(metadata(item), style = MaterialTheme.typography.titleMedium, color = Accent)
                 Text(item.optString("overview").ifBlank { "No description is available for this title." }, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button(enabled = !busy, onClick = { onPlay(item, "preferred") }) { Text(if (item.optDouble("position") > 30.0) "Resume" else "Play") }
+                    LabelButton(label = if (item.optDouble("position") > 30.0) "Resume" else "Play",
+                        enabled = !busy, onClick = { onPlay(item, "preferred") }, style = ButtonStyle.Primary)
                     OutlinedButton(enabled = !busy, onClick = { onPlay(item, "original") }) { Text("Original quality") }
                 }
                 TextButton(enabled = !busy, onClick = { onPlay(item, "choose") }) { Text("More playback options") }
@@ -265,19 +272,20 @@ private fun PlaybackDock(onOpen: () -> Unit) {
 }
 
 @Composable
-fun SpatialSettingsPanel(onClose: () -> Unit, onSignOut: () -> Unit, spatialWindowsSupported: Boolean) {
+fun SpatialSettingsPanel(onClose: () -> Unit, onSignOut: (() -> Unit)?) {
     Surface(Modifier.fillMaxSize(), color = Color(0xFF24232C), shape = RoundedCornerShape(24.dp)) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) { Text("CONVOLUTION", style = MaterialTheme.typography.labelSmall, color = Accent); Text("Settings", style = MaterialTheme.typography.headlineMedium) }
-                IconPill("×", onClose)
+                Text("Settings", Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium)
+                LabelButton(label = "Close", onClick = onClose, style = ButtonStyle.Secondary)
             }
             SettingsRow("Playback", "Choose stream quality and subtitle language before playback.")
             SettingsRow("Presentation", "Play beside Home, or switch to the movable spatial screen.")
             SettingsRow("Library", "Jellyfin · ${LibrarySession.catalog.size} titles")
             AnalysisSettingsSection()
-            OutlinedButton(onClick = onSignOut) { Text("Sign out") }
-            Text(if (spatialWindowsSupported) "This settings panel is a separate Horizon window. Drag it beside your library." else "This headset is using the inline settings fallback because spatial windows are unavailable.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (onSignOut != null) {
+                LabelButton(label = "Sign out of Jellyfin", onClick = onSignOut, style = ButtonStyle.Secondary)
+            }
         }
     }
 }

@@ -1,13 +1,24 @@
 # Convolution on Quest
 
-An Android shell calling portable Swift, with Home-window and spatial
-presentations of Jellyfin playback. This is a development app,
-not the complete Quest port.
+An Android shell calling portable Swift, with a flat Stash Pictures and Albums
+browser and Home-window and spatial presentations of Jellyfin playback. This
+is a development app.
 
 The [architecture review and parity roadmap](../docs/plans/quest-parity-roadmap.md)
 records the current code-sharing gaps, correctness findings and ordered next steps.
 
 ## Architecture
+
+- The Home window uses Meta VR Layout SDK and the Meta VR UI Set for top-level
+  navigation, search and primary actions. The bottom destinations follow
+  Convolution's Pictures, Albums and Library workflows. Settings can open as a
+  secondary Horizon window.
+- Pictures and Albums connect to Stash independently of Jellyfin. Enter the
+  address and optional API key from either tab. The app keeps the key in
+  Android Keystore-backed storage. Browse or search a paged photo grid, or
+  open a Stash gallery from Albums. Tap a picture to view it and move through
+  the loaded results. Apple and Quest share the GraphQL requests and response
+  models in RAVEMediaCore. Stereo photos and slideshows are future work.
 
 - `RAVESDK/RAVEMediaCore`: subtitle parsing, stream quality / stall rules,
   Jellyfin HTTP request construction, Up Next ordering and skip-segment policy.

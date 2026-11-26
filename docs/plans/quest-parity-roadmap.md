@@ -54,7 +54,7 @@ JSON/global-state design before adding object audio or additional sources.
 | Priority | Finding and evidence | Required outcome |
 | --- | --- | --- |
 | P0 | Downloads, saved plans and offline positions in `MainActivity.kt` are keyed only by item ID. Plans erase server/user identity; `syncOfflineProgress` sends every queued record using the newly signed-in account. | Namespace records by stable server/account/item identity, preserve non-secret ownership metadata and sync only the owning account. Migrate or quarantine legacy records rather than guessing their owner. |
-| P0 | `QuestCore.swift` filters chapters to recognized skip names **before** finding the next boundary. Apple `JellyfinLibrary.chapterSegments` finds boundaries among all chapters. An Intro at 0, ordinary Chapter at 90 and Credits at 3600 becomes a 3600-second intro on Quest. | Share the entire chapter-to-segment algorithm. Its end is the next chapter, including ordinary/unnamed chapters, or runtime; validate times and minimum lengths. |
+| Fixed | Apple and Quest share chapter boundaries in `LibrarySegmentSkipPolicy.chapterSegments`. A named intro ends at the next timestamp, including an ordinary or unnamed chapter. | Portable regression tests cover both boundary cases. |
 | P0 | `PlaybackSession.switchQuality` receives a newly generated `playSessionID` but replaces only URL/quality. Reports continue using the old ID; outgoing transcodes have no explicit cleanup path. Core planning also hardcodes `DeviceId=convolution-quest`, although login has a generated device ID. | Keep a stable logical playback identity while tracking each server stream/job identity separately. Use the installation's device ID, report the active stream correctly and retire replaced jobs without resetting the playhead. |
 | P1 | `signIn` publishes a nonempty authorization header before authentication succeeds; errors do not clear it. The UI uses nonempty authorization to select the signed-in screen. `signOut` leaves home/search shelves and paging state behind. | Explicit authentication state; commit the account only after successful login, clear all account state/caches on logout, reject stale completions from an earlier account generation. |
 | P1 | `RAVEQuestCore` has its own Jellyfin DTOs, list requests, playback URL construction and download routing. Apple uses PlaybackInfo, remux/object-audio/disc routing and richer permission/offline behavior. Shared HTTP construction alone does not share that backend. | One portable server client and planner, with platform capability input. Apple and Quest become adapters around it. |
@@ -225,6 +225,15 @@ and AV sync. Quest 2/3 performance results determine supported disc profiles.
 - Apple-specific features such as Photos integration are capability
   differences, not promised replicas. (The RoboFrame viewer this roadmap once
   listed was removed from Hypnos on 2026-10-16.)
+
+The first Stash slice shares GraphQL request construction, photo and album
+queries, wire models and basic filter construction with the Apple app. Quest
+has independent Pictures and Albums destinations with flat photo browsing and
+viewing. The Meta VR UI Set provides navigation and search controls within the
+existing Layout SDK window. Remaining photo work includes shared advanced
+filters, slideshows, GPU display and Compute Assist stereo stills. Use the
+Apple workflows as the UI reference and verify the Horizon presentation on
+both headsets, including the older-OS window fallback.
 
 ## Validation and maintenance gates
 

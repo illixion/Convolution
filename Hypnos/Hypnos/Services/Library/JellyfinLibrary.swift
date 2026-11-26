@@ -1304,7 +1304,10 @@ actor JellyfinLibrary: MediaServerLibrary {
 
         let userId = try await resolveUserId()
         let dto: JFItem = try await get("Users/\(userId)/Items/\(itemId)")
-        let fromChapters = Self.chapterSegments(dto.Chapters ?? [], runtimeTicks: dto.RunTimeTicks)
+        let fromChapters = LibrarySegmentSkipPolicy.chapterSegments(
+            (dto.Chapters ?? []).map { ($0.Name, $0.StartPositionTicks) },
+            runtimeTicks: dto.RunTimeTicks
+        )
         if fromChapters.isEmpty {
             // Why a title offers no skip, for the device log: no segment
             // provider plugin answered (nil = the endpoint itself failed, as
@@ -1316,24 +1319,6 @@ actor JellyfinLibrary: MediaServerLibrary {
 
     private static func segmentKind(_ type: String?) -> LibraryMediaSegment.Kind? {
         LibraryMediaSegment.Kind.serverType(type)
-    }
-
-    /// A chapter whose name says what it is runs to the next chapter (or
-    /// the end). "Chapter 3" and the like say nothing and are skipped.
-    private static func chapterSegments(_ chapters: [JFChapter], runtimeTicks: Int64?) -> [LibraryMediaSegment] {
-        let ordered = chapters.compactMap { chapter -> (name: String, start: Int64)? in
-            guard let name = chapter.Name, let start = chapter.StartPositionTicks else { return nil }
-            return (name, start)
-        }.sorted { $0.start < $1.start }
-        var segments: [LibraryMediaSegment] = []
-        for (index, chapter) in ordered.enumerated() {
-            guard let kind = chapterKind(chapter.name) else { continue }
-            let end = index + 1 < ordered.count ? ordered[index + 1].start : (runtimeTicks ?? 0)
-            guard end > chapter.start else { continue }
-            segments.append(LibraryMediaSegment(kind: kind, startSeconds: Double(chapter.start) / 10_000_000,
-                                                endSeconds: Double(end) / 10_000_000))
-        }
-        return segments
     }
 
     static func chapterKind(_ name: String) -> LibraryMediaSegment.Kind? {
