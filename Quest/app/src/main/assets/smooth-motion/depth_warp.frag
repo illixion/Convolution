@@ -9,6 +9,7 @@
 precision highp float;
 uniform sampler2D frame;       // upright in GL's convention
 uniform sampler2D depthMap;
+uniform bool frameTopDown;     // Android bitmap upload, rather than video FBO
 uniform float edgeFill;        // 1: fill uncovered strips
 in vec2 sourceUV;
 in float stretch;
@@ -27,5 +28,5 @@ vec2 fillEdge(vec2 tc) {
 
 void main() {
     vec2 tc = edgeFill > 0.5 ? fillEdge(sourceUV) : sourceUV;
-    color = vec4(texture(frame, vec2(tc.x, 1.0 - tc.y)).rgb, 1.0);
+    color = vec4(texture(frame, vec2(tc.x, frameTopDown ? tc.y : 1.0 - tc.y)).rgb, 1.0);
 }

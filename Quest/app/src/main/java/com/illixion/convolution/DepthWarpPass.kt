@@ -11,12 +11,9 @@ import java.nio.ByteOrder
  * eye of a 2D frame from an `ai-3d-depth` map, nearer geometry occluding
  * farther under the depth test, uncovered strips filled from beside them.
  *
- * Not wired into playback yet: the Quest port has no AI 3D presentation (the
- * roadmap's step 6 holds 2D-to-3D), so nothing asks the coordinator for
- * `ai-3d-depth` today. When it does, a 2D title's SBS output is two
- * [drawEye] calls, left half then right, into a target with a depth buffer,
- * shown through the same stereo composition packed titles use. Create and
- * use on a GL thread with a current ES 3 context.
+ * Still photos use the same warp as a future film depth track. SBS output
+ * is two [drawEye] calls into a target with a depth buffer, left then right.
+ * Create and use on a GL thread with a current ES 3 context.
  */
 class DepthWarpPass(context: Context) {
     /** Vergence's defaults: Convolution's Subtle strength and convergence, the studio budget. */
@@ -77,7 +74,7 @@ class DepthWarpPass(context: Context) {
      * framebuffer's viewport ([x], [y], [width], [height]), which must have a
      * depth attachment; the caller clears colour and depth first.
      */
-    fun drawEye(frame: Int, left: Boolean, x: Int, y: Int, width: Int, height: Int) {
+    fun drawEye(frame: Int, left: Boolean, x: Int, y: Int, width: Int, height: Int, frameTopDown: Boolean = false) {
         GLES30.glViewport(x, y, width, height)
         GLES30.glEnable(GLES30.GL_DEPTH_TEST)
         GLES30.glDepthFunc(GLES30.GL_LESS)
@@ -85,6 +82,7 @@ class DepthWarpPass(context: Context) {
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, frame)
         GLES30.glUniform1i(at("frame"), 0)
+        GLES30.glUniform1i(at("frameTopDown"), if (frameTopDown) 1 else 0)
         GLES30.glActiveTexture(GLES30.GL_TEXTURE1)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, depthTexture)
         GLES30.glUniform1i(at("depthMap"), 1)

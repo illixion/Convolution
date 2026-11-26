@@ -21,8 +21,7 @@ records the current code-sharing gaps, correctness findings and ordered next ste
   the active search or album, or from the current photo. The viewer offers
   Brightness, Contrast and Saturation controls and a per-photo interval.
   Apple and Quest share the GraphQL requests and response models in
-  RAVEMediaCore. The Quest slideshow runs in the Home window. Stereo photos
-  and the Apple slideshow profiles remain future work.
+  RAVEMediaCore. The Quest slideshow runs in the Home window.
 
 - `RAVESDK/RAVEMediaCore`: subtitle parsing, stream quality / stall rules,
   Jellyfin HTTP request construction, Up Next ordering and skip-segment policy.
@@ -92,6 +91,24 @@ Quest download metadata and pending watch progress are tied to a Jellyfin
 server and user. Older downloads without ownership are excluded.
 
 ## Build
+
+### AI 3D for Stash photos
+
+Open a photo and select **AI 3D** on Horizon SDK 207 or newer. The first use
+offers the roughly 100 MB Depth Anything V2 Small LiteRT model. The download
+is pinned and checksum-verified, and photos stay on the headset. This mode
+also carries across slides in the current slideshow. Recent depth maps are
+kept in a bounded in-memory cache. **Show 2D** restores the flat viewer and
+its adjustments.
+
+On the tested Quest 3 build, the LiteRT GPU delegate rejected a tensor shape
+in the full model and the app used the CPU. Standalone CPU inference took
+about six seconds on a test photo. The photo stays visible in 2D while depth
+is prepared, or if inference or stereo rendering fails. A smaller or
+GPU-compatible export, Vergence-assisted photos, and AI 3D for films remain
+separate work.
+
+### Toolchain
 
 Install matching **open-source Swift 6.3.3** and its Android Swift SDK. Apple's
 Xcode toolchain cannot cross-compile this target. Follow the official

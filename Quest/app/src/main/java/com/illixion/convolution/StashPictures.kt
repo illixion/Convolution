@@ -155,7 +155,11 @@ private fun StashGrid(
     var playing by remember { mutableStateOf(false) }
     var waitingForNextPage by remember { mutableStateOf(false) }
     var displaySeconds by rememberSaveable { mutableIntStateOf(5) }
-    var imageSettled by remember(selectedIndex) { mutableStateOf(false) }
+    var stereo by remember { mutableStateOf(false) }
+    var confirmModelDownload by remember { mutableStateOf(false) }
+    var imageSettled by remember(selectedIndex, stereo) { mutableStateOf(false) }
+    val context = LocalContext.current
+    val supportsStereo = remember { WindowStereo.supported() }
     val gridState = rememberLazyGridState()
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val hasMore = page.toLong() * PAGE_SIZE < total
@@ -194,6 +198,7 @@ private fun StashGrid(
     fun goBack() {
         playing = false
         waitingForNextPage = false
+        stereo = false
         selectedIndex = -1
     }
 
@@ -209,8 +214,9 @@ private fun StashGrid(
         }
     }
 
-    LaunchedEffect(playing, selectedIndex, imageSettled, displaySeconds, lifecycleState, waitingForNextPage) {
-        if (playing && imageSettled && !waitingForNextPage && lifecycleState.isAtLeast(Lifecycle.State.RESUMED)) {
+    LaunchedEffect(playing, selectedIndex, imageSettled, displaySeconds, lifecycleState, waitingForNextPage, confirmModelDownload) {
+        if (playing && imageSettled && !waitingForNextPage && !confirmModelDownload &&
+            lifecycleState.isAtLeast(Lifecycle.State.RESUMED)) {
             delay(displaySeconds * 1000L)
             advance()
         }
@@ -253,6 +259,7 @@ private fun StashGrid(
                         key(opened.id) {
                             StashImage(connection, opened.image, opened.title, Modifier.weight(1f).fillMaxHeight(),
                                 fullSize = true, adjustment = photoColorFilter(brightness, contrast, saturation),
+                                stereo = stereo,
                                 onSettled = { imageSettled = true })
                         }
                         if (adjusting && sidePanel) controls(Modifier.width(300.dp))
@@ -289,11 +296,31 @@ private fun StashGrid(
                         }
                     }
                 }
-                LabelButton(label = if (adjusting) "Hide adjustments" else "Adjustments",
+                if (supportsStereo) LabelButton(label = if (stereo) "Show 2D" else "AI 3D",
+                    modifier = Modifier.testTag("stash-photo-ai3d"),
+                    style = ButtonStyle.Secondary, onClick = {
+                        if (stereo) stereo = false
+                        else if (PhotoDepth.installed(context)) { adjusting = false; stereo = true }
+                        else confirmModelDownload = true
+                    })
+                if (!stereo) LabelButton(label = if (adjusting) "Hide adjustments" else "Adjustments",
                     style = ButtonStyle.Secondary, onClick = { adjusting = !adjusting })
             }
             if (waitingForNextPage) LinearProgressIndicator(Modifier.fillMaxWidth())
         }
+        if (confirmModelDownload) AlertDialog(
+            onDismissRequest = { confirmModelDownload = false },
+            title = { Text("Download AI 3D model?") },
+            text = { Text("Download the 100 MB Depth Anything V2 Small model. Photo depth is generated on this headset.") },
+            confirmButton = {
+                LabelButton(label = "Download", onClick = {
+                    confirmModelDownload = false
+                    adjusting = false
+                    stereo = true
+                })
+            },
+            dismissButton = { TextButton(onClick = { confirmModelDownload = false }) { Text("Cancel") } },
+        )
         return
     }
 
@@ -377,13 +404,16 @@ private fun requestPage(connection: StashConnection, albums: Boolean, albumId: S
 @Composable
 private fun StashImage(
     connection: StashConnection, path: String, title: String, modifier: Modifier, fullSize: Boolean = false,
-    adjustment: ColorFilter? = null, onSettled: () -> Unit = {},
+    adjustment: ColorFilter? = null, stereo: Boolean = false, onSettled: () -> Unit = {},
 ) {
+    val context = LocalContext.current
     var image by remember(connection, path) { mutableStateOf<Bitmap?>(null) }
     var loading by remember(connection, path) { mutableStateOf(true) }
     var scale by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
     val settled by rememberUpdatedState(onSettled)
+    var depth by remember(image, stereo) { mutableStateOf<ByteArray?>(null) }
+    var depthFailed by remember(image, stereo) { mutableStateOf(false) }
     LaunchedEffect(connection, path, fullSize) {
         try {
             image = withContext(Dispatchers.IO) { readImage(connection, path, if (fullSize) 2048 else 384) }
@@ -393,10 +423,24 @@ private fun StashImage(
             image = null
         }
         loading = false
+    }
+    LaunchedEffect(image, stereo, loading) {
+        if (loading) return@LaunchedEffect
+        val photo = image
+        if (stereo && photo != null) {
+            try {
+                depth = PhotoDepth.estimate(context.applicationContext, photo)
+                return@LaunchedEffect // The first stereo frame starts the slideshow timer.
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                depthFailed = true
+            }
+        }
         settled()
     }
     var frame = modifier.background(MaterialTheme.colorScheme.surfaceVariant)
-    if (fullSize) frame = frame.pointerInput(path) {
+    if (fullSize && !stereo) frame = frame.pointerInput(path) {
         detectTransformGestures { _, pan, zoom, _ ->
             scale = (scale * zoom).coerceIn(1f, 4f)
             val maxX = size.width * (scale - 1f) / 2
@@ -406,7 +450,12 @@ private fun StashImage(
     }
     Box(frame.clipToBounds(), contentAlignment = Alignment.Center) {
         val bitmap = image
+        val stereoDepth = depth
         when {
+            bitmap != null && stereoDepth != null && !depthFailed -> StereoPhoto(bitmap, stereoDepth) { okay ->
+                depthFailed = !okay
+                settled()
+            }
             bitmap != null -> Image(bitmap.asImageBitmap(), contentDescription = title.ifBlank { "Stash picture" },
                 modifier = Modifier.fillMaxSize().graphicsLayer {
                     clip = true
@@ -417,6 +466,16 @@ private fun StashImage(
                 }, contentScale = if (fullSize) ContentScale.Fit else ContentScale.Crop, colorFilter = adjustment)
             fullSize && loading -> CircularProgressIndicator()
             fullSize -> Text("Could not load picture.")
+        }
+        if (stereo && bitmap != null && (stereoDepth == null || depthFailed)) {
+            val message = when {
+                depthFailed -> "AI 3D unavailable. Showing 2D."
+                !PhotoDepth.installed(context) -> "Preparing AI 3D model…"
+                else -> "Preparing AI 3D…"
+            }
+            Surface(Modifier.align(Alignment.BottomCenter).padding(12.dp), shape = MaterialTheme.shapes.medium) {
+                Text(message, Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
+            }
         }
     }
 }

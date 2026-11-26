@@ -231,10 +231,15 @@ queries, wire models and basic filter construction with the Apple app. Quest
 has independent Pictures and Albums destinations with flat photo browsing and
 viewing. The Meta VR UI Set provides navigation, search, timed slideshows of the
 active view and photo adjustment controls within the existing Layout SDK window.
-Use Meta Spatial Simulator for Home UI changes. Remaining photo work includes
-shared advanced filters, portable slideshow profiles, and Compute Assist stereo
-stills. Use the Apple workflows as the UI reference and verify the Horizon
-presentation on both headsets, including the older-OS window fallback.
+Use Meta Spatial Simulator for Home UI changes. Stash photos and slideshows
+can generate local AI 3D with Depth Anything V2 Small and use the existing
+Horizon SBS composition path. The Quest 3 produced a stereo frame with the
+CPU inference fallback. The tested GPU delegate rejected the full model,
+and Hexagon HTP initialization failed in a separate sideloaded probe. The
+simulator can show the packed buffer. Stereo comfort and eye order still
+need a headset check. Remaining work includes a GPU-compatible export,
+shared advanced filters, portable slideshow profiles, Compute Assist depth
+for photos and films, and comparison with the Apple photo renderer.
 
 ## Validation and maintenance gates
 
