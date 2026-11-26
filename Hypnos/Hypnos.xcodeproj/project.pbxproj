@@ -7,6 +7,11 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		F10000000000000000000002 /* RAVEWatch in Frameworks */ = {isa = PBXBuildFile; productRef = F10000000000000000000001 /* RAVEWatch */; };
+		F1000000000000000000001D /* RAVEWatch in Frameworks */ = {isa = PBXBuildFile; productRef = F1000000000000000000001A /* RAVEWatch */; };
+		F1000000000000000000001E /* RAVEMediaCore in Frameworks */ = {isa = PBXBuildFile; productRef = F1000000000000000000001B /* RAVEMediaCore */; };
+		F1000000000000000000001F /* RAVESearch in Frameworks */ = {isa = PBXBuildFile; productRef = F1000000000000000000001C /* RAVESearch */; };
+		F1000000000000000000002C /* RAVEWatch in Frameworks */ = {isa = PBXBuildFile; productRef = F1000000000000000000002B /* RAVEWatch */; };
 		AA1900000000000000000001 /* TopShelfContentProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1900000000000000000002 /* TopShelfContentProvider.swift */; };
 		AA1900000000000000000003 /* HypnosTopShelf.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = AA1900000000000000000004 /* HypnosTopShelf.appex */; platformFilters = (tvos, ); settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 		AA05000000000000000000B3 /* RAVEDiagnostics in Frameworks */ = {isa = PBXBuildFile; productRef = AA05000000000000000000B2 /* RAVEDiagnostics */; };
@@ -38,6 +43,13 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		F1000000000000000000002A /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 077865122D811C5500BCF113 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = F10000000000000000000013;
+			remoteInfo = HypnosWatch;
+		};
 		AA1900000000000000000005 /* PBXContainerItemProxy */ = {isa = PBXContainerItemProxy; containerPortal = 077865122D811C5500BCF113 /* Project object */; proxyType = 1; remoteGlobalIDString = AA1900000000000000000006; remoteInfo = HypnosTopShelf; };
 		AA08000000000000000000EB /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -49,6 +61,8 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		F10000000000000000000010 /* HypnosWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HypnosWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		F10000000000000000000020 /* HypnosWatchTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = HypnosWatchTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		AA1900000000000000000002 /* TopShelfContentProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TopShelfContentProvider.swift; sourceTree = "<group>"; };
 		AA1900000000000000000004 /* HypnosTopShelf.appex */ = {isa = PBXFileReference; explicitFileType = wrapper.app-extension; includeInIndex = 0; path = HypnosTopShelf.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		0778651A2D811C5500BCF113 /* Hypnos.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Hypnos.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -62,6 +76,13 @@
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		F10000000000000000000012 /* Exceptions for "HypnosWatch" folder in "HypnosWatch" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = F10000000000000000000013 /* HypnosWatch */;
+		};
 		077865282D811C5600BCF113 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
@@ -72,15 +93,47 @@
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
+		F10000000000000000000011 /* HypnosWatch */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				F10000000000000000000012 /* Exceptions for "HypnosWatch" folder in "HypnosWatch" target */,
+			);
+			path = HypnosWatch;
+			sourceTree = "<group>";
+		};
+		F10000000000000000000021 /* HypnosWatchTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = HypnosWatchTests;
+			sourceTree = "<group>";
+		};
 		0778651C2D811C5500BCF113 /* Hypnos */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (077865282D811C5600BCF113 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, ); explicitFileTypes = {}; explicitFolders = (); path = Hypnos; sourceTree = "<group>"; };
 		AA08000000000000000000E3 /* HypnosUITests */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = HypnosUITests; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		F10000000000000000000018 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F1000000000000000000001D /* RAVEWatch in Frameworks */,
+				F1000000000000000000001E /* RAVEMediaCore in Frameworks */,
+				F1000000000000000000001F /* RAVESearch in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F10000000000000000000027 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F1000000000000000000002C /* RAVEWatch in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		077865172D811C5500BCF113 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				F10000000000000000000002 /* RAVEWatch in Frameworks */,
 				AA05000000000000000000B3 /* RAVEDiagnostics in Frameworks */,
 				AA05000000000000000000C3 /* RAVEPanel in Frameworks */,
 				AA05000000000000000000D3 /* RAVESharedSpace in Frameworks */,
@@ -135,6 +188,8 @@
 		0778651B2D811C5500BCF113 /* Products */ = {
 			isa = PBXGroup;
 			children = (
+				F10000000000000000000010 /* HypnosWatch.app */,
+				F10000000000000000000020 /* HypnosWatchTests.xctest */,
 				0778651A2D811C5500BCF113 /* Hypnos.app */,
 				AA1900000000000000000004 /* HypnosTopShelf.appex */,
 				AA08000000000000000000E2 /* HypnosUITests.xctest */,
@@ -194,6 +249,7 @@
 			);
 			name = Hypnos;
 			packageProductDependencies = (
+				F10000000000000000000001 /* RAVEWatch */,
 				AA05000000000000000000B2 /* RAVEDiagnostics */,
 				AA05000000000000000000C2 /* RAVEPanel */,
 				AA05000000000000000000D2 /* RAVESharedSpace */,
@@ -257,6 +313,55 @@
 			productReference = AA08000000000000000000E2 /* HypnosUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
+		F10000000000000000000013 /* HypnosWatch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F10000000000000000000014 /* Build configuration list for PBXNativeTarget "HypnosWatch" */;
+			buildPhases = (
+				F10000000000000000000017 /* Sources */,
+				F10000000000000000000018 /* Frameworks */,
+				F10000000000000000000019 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				F10000000000000000000011 /* HypnosWatch */,
+			);
+			name = HypnosWatch;
+			packageProductDependencies = (
+				F1000000000000000000001A /* RAVEWatch */,
+				F1000000000000000000001B /* RAVEMediaCore */,
+				F1000000000000000000001C /* RAVESearch */,
+			);
+			productName = HypnosWatch;
+			productReference = F10000000000000000000010 /* HypnosWatch.app */;
+			productType = "com.apple.product-type.application";
+		};
+		F10000000000000000000022 /* HypnosWatchTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F10000000000000000000023 /* Build configuration list for PBXNativeTarget "HypnosWatchTests" */;
+			buildPhases = (
+				F10000000000000000000026 /* Sources */,
+				F10000000000000000000027 /* Frameworks */,
+				F10000000000000000000028 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				F10000000000000000000029 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				F10000000000000000000021 /* HypnosWatchTests */,
+			);
+			name = HypnosWatchTests;
+			packageProductDependencies = (
+				F1000000000000000000002B /* RAVEWatch */,
+			);
+			productName = HypnosWatchTests;
+			productReference = F10000000000000000000020 /* HypnosWatchTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -301,6 +406,8 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
+				F10000000000000000000013 /* HypnosWatch */,
+				F10000000000000000000022 /* HypnosWatchTests */,
 				077865192D811C5500BCF113 /* Hypnos */,
 				AA08000000000000000000E1 /* HypnosUITests */,
 				AA1900000000000000000006 /* HypnosTopShelf */,
@@ -313,6 +420,8 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXResourcesBuildPhase section */
+		F10000000000000000000019 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		F10000000000000000000028 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 		AA1900000000000000000013 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 		077865182D811C5500BCF113 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
@@ -374,6 +483,8 @@
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		F10000000000000000000017 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		F10000000000000000000026 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 		AA1900000000000000000011 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (AA1900000000000000000001 /* TopShelfContentProvider.swift in Sources */, ); runOnlyForDeploymentPostprocessing = 0; };
 		077865162D811C5500BCF113 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
@@ -398,6 +509,11 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		F10000000000000000000029 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = F10000000000000000000013 /* HypnosWatch */;
+			targetProxy = F1000000000000000000002A /* PBXContainerItemProxy */;
+		};
 		AA1900000000000000000009 /* PBXTargetDependency */ = {isa = PBXTargetDependency; platformFilters = (tvos, ); target = AA1900000000000000000006 /* HypnosTopShelf */; targetProxy = AA1900000000000000000005 /* PBXContainerItemProxy */; };
 		AA08000000000000000000EA /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
@@ -666,6 +782,98 @@
 		};
 		AA1900000000000000000014 /* Debug */ = {isa = XCBuildConfiguration; baseConfigurationReference = AA1900000000000000000020 /* TopShelf.xcconfig */; buildSettings = { APPLICATION_EXTENSION_API_ONLY = YES; CODE_SIGN_ENTITLEMENTS = TopShelf/TopShelf.entitlements; CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 1; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_FILE = TopShelf/Info.plist; IPHONEOS_DEPLOYMENT_TARGET = 26.0; LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks", ); MARKETING_VERSION = 1.0; PRODUCT_NAME = "$(TARGET_NAME)"; SDKROOT = appletvos; SKIP_INSTALL = YES; SUPPORTED_PLATFORMS = "appletvos appletvsimulator"; SWIFT_VERSION = 6.0; TARGETED_DEVICE_FAMILY = 3; TVOS_DEPLOYMENT_TARGET = 26.2; }; name = Debug; };
 		AA1900000000000000000015 /* Release */ = {isa = XCBuildConfiguration; baseConfigurationReference = AA1900000000000000000020 /* TopShelf.xcconfig */; buildSettings = { APPLICATION_EXTENSION_API_ONLY = YES; CODE_SIGN_ENTITLEMENTS = TopShelf/TopShelf.entitlements; CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 1; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_FILE = TopShelf/Info.plist; IPHONEOS_DEPLOYMENT_TARGET = 26.0; LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks", ); MARKETING_VERSION = 1.0; PRODUCT_NAME = "$(TARGET_NAME)"; SDKROOT = appletvos; SKIP_INSTALL = YES; SUPPORTED_PLATFORMS = "appletvos appletvsimulator"; SWIFT_VERSION = 6.0; TARGETED_DEVICE_FAMILY = 3; TVOS_DEPLOYMENT_TARGET = 26.2; }; name = Release; };
+		F10000000000000000000015 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = HypnosWatch/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Convolution;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.illixion.spatialstash.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) $(YOUTUBE_CONDITION)";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Debug;
+		};
+		F10000000000000000000016 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = HypnosWatch/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Convolution;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.illixion.spatialstash.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) $(YOUTUBE_CONDITION)";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Release;
+		};
+		F10000000000000000000024 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.illixion.spatialstash.watchkitapp.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) $(YOUTUBE_CONDITION)";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/HypnosWatch.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/HypnosWatch";
+				WATCHOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Debug;
+		};
+		F10000000000000000000025 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.illixion.spatialstash.watchkitapp.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) $(YOUTUBE_CONDITION)";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/HypnosWatch.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/HypnosWatch";
+				WATCHOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -697,6 +905,24 @@
 			defaultConfigurationName = Release;
 		};
 		AA1900000000000000000010 /* Build configuration list for HypnosTopShelf */ = {isa = XCConfigurationList; buildConfigurations = (AA1900000000000000000014 /* Debug */, AA1900000000000000000015 /* Release */, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		F10000000000000000000014 /* Build configuration list for PBXNativeTarget "HypnosWatch" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F10000000000000000000015 /* Debug */,
+				F10000000000000000000016 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F10000000000000000000023 /* Build configuration list for PBXNativeTarget "HypnosWatchTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F10000000000000000000024 /* Debug */,
+				F10000000000000000000025 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
@@ -859,6 +1085,11 @@
 			package = FF53DB263485AD6DE8BF39A4 /* XCLocalSwiftPackageReference "../../DebugTrace" */;
 			productName = DebugTraceUI;
 		};
+		F10000000000000000000001 /* RAVEWatch */ = {isa = XCSwiftPackageProductDependency; package = AA01000000000000000000A1 /* XCLocalSwiftPackageReference "../../RAVESDK" */; productName = RAVEWatch; };
+		F1000000000000000000001A /* RAVEWatch */ = {isa = XCSwiftPackageProductDependency; package = AA01000000000000000000A1 /* XCLocalSwiftPackageReference "../../RAVESDK" */; productName = RAVEWatch; };
+		F1000000000000000000001B /* RAVEMediaCore */ = {isa = XCSwiftPackageProductDependency; package = AA01000000000000000000A1 /* XCLocalSwiftPackageReference "../../RAVESDK" */; productName = RAVEMediaCore; };
+		F1000000000000000000001C /* RAVESearch */ = {isa = XCSwiftPackageProductDependency; package = AA01000000000000000000A1 /* XCLocalSwiftPackageReference "../../RAVESDK" */; productName = RAVESearch; };
+		F1000000000000000000002B /* RAVEWatch */ = {isa = XCSwiftPackageProductDependency; package = AA01000000000000000000A1 /* XCLocalSwiftPackageReference "../../RAVESDK" */; productName = RAVEWatch; };
 /* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 077865122D811C5500BCF113 /* Project object */;
