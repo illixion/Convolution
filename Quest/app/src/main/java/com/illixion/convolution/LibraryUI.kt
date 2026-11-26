@@ -272,7 +272,7 @@ private fun PlaybackDock(onOpen: () -> Unit) {
 }
 
 @Composable
-fun SpatialSettingsPanel(onClose: () -> Unit, onSignOut: (() -> Unit)?) {
+fun SpatialSettingsPanel(onClose: () -> Unit, onSignOut: (() -> Unit)?, onSetup: () -> Unit, setupEnabled: Boolean) {
     Surface(Modifier.fillMaxSize(), color = Color(0xFF24232C), shape = RoundedCornerShape(24.dp)) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -282,6 +282,7 @@ fun SpatialSettingsPanel(onClose: () -> Unit, onSignOut: (() -> Unit)?) {
             SettingsRow("Playback", "Choose stream quality and subtitle language before playback.")
             SettingsRow("Presentation", "Play beside Home, or switch to the movable spatial screen.")
             SettingsRow("Library", "Jellyfin · ${LibrarySession.catalog.size} titles")
+            LabelButton(label = "Device Setup", onClick = onSetup, enabled = setupEnabled)
             AnalysisSettingsSection()
             if (onSignOut != null) {
                 LabelButton(label = "Sign out of Jellyfin", onClick = onSignOut, style = ButtonStyle.Secondary)

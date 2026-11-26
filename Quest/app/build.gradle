@@ -47,5 +47,6 @@ dependencies {
     implementation 'androidx.media3:media3-exoplayer-hls:1.5.1'
     // TLS 1.2 with an external PSK for the Vergence coordinator's paired channel (Conscrypt has no PSK client).
     implementation 'org.bouncycastle:bctls-jdk18on:1.78.1'
+    implementation 'com.google.zxing:core:3.5.4'
     testImplementation 'junit:junit:4.13.2'
 }

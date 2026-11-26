@@ -69,6 +69,24 @@ records the current code-sharing gaps, correctness findings and ordered next ste
   texture is drawn into an eye buffer. Packed SBS/OU content uses one cropped
   quad per eye. Captions use a transparent surface slightly nearer the viewer.
 
+## Receive settings from another Convolution
+
+On Quest, open **Settings → Device Setup**. With both devices on the same
+local network, scan the Quest's QR code with the iPhone or iPad Camera, or
+use **Settings → Device Setup → Scan a Photo of the Code** in Convolution
+on the sending device. The code can be scanned from a headset cast or a
+captured image. Select Stash and any signed-in Jellyfin account you want to
+send, then confirm. Clear Nextcloud and Jellyfin entries that contain only
+a server API key, which this port cannot import.
+
+Quest receives the existing RAVEDeviceSetup v1 transfer over Bonjour with
+an ephemeral X25519 HPKE key and an authenticated reply. The QR expires
+after three minutes or when the screen closes. The imported accounts are
+saved in Android Keystore-backed storage and applied without re-entering
+a password or key. The Jellyfin sign-out action removes its saved token.
+Quest download metadata and pending watch progress are tied to a Jellyfin
+server and user. Older downloads without ownership are excluded.
+
 ## Build
 
 Install matching **open-source Swift 6.3.3** and its Android Swift SDK. Apple's
@@ -186,9 +204,11 @@ adb shell am start -n com.illixion.convolution.quest/com.illixion.convolution.Ma
 ```
 
 Open Convolution from Unknown Sources if the launcher panel is not visible.
-Sign in to Jellyfin, choose a title, quality and subtitle track. Credentials
-remain in memory for this app session; only the server URL and subtitle language
-are saved. The app allows HTTP for local development servers.
+Sign in to Jellyfin or receive a sign-in through Device Setup, then choose a
+title, quality and subtitle track. Quest saves the access token with Android
+Keystore-backed storage for the next launch. The debug fixture's disposable
+sign-in stays in the app session. The app allows HTTP for local development
+servers.
 
 Home and spatial modes use the same Play/Pause, ±10s and scrub controls. **Spatial
 view** enters the passthrough scene. **Window** returns through Horizon Home;

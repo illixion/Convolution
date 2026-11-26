@@ -25,6 +25,8 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
+import java.security.MessageDigest
+import kotlinx.coroutines.CancellationException
 import metavrx.layout.compose.SpatialScene
 import metavrx.layout.compose.LocalSpatialSupported
 import metavrx.layout.window.compose.SpatialWindow
@@ -41,7 +43,7 @@ private enum class MainTab(val label: String) {
 /** Authentication/catalog state survives switching presentations, but not process death. */
 internal object LibrarySession {
     var server = ""
-    var authorization = ""
+    var authorization by mutableStateOf("")
     var userID = ""
     var catalog by mutableStateOf<List<JSONObject>>(emptyList())
     var searchResults by mutableStateOf<List<JSONObject>>(emptyList())
@@ -57,6 +59,8 @@ class MainActivity : ComponentActivity() {
     private var qualityTarget by mutableStateOf<JSONObject?>(null)
     private var subtitles by mutableStateOf<JSONObject?>(null)
     private var fixture: JSONObject? = null
+    private val setupStore by lazy { SetupStore(this) }
+    private var stashRevision by mutableIntStateOf(0)
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         val prefs = getPreferences(0)
@@ -69,6 +73,7 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
           var settingsOpen by remember { mutableStateOf(false) }
+          var receivingSetup by remember { mutableStateOf(false) }
           var mainTab by rememberSaveable { mutableStateOf(MainTab.Library) }
           var server by remember { mutableStateOf(LibrarySession.server) }
           var username by remember { mutableStateOf("") }; var password by remember { mutableStateOf("") }
@@ -78,12 +83,18 @@ class MainActivity : ComponentActivity() {
             Column(Modifier.fillMaxSize()) {
                 Box(Modifier.fillMaxWidth().weight(1f)) {
                     if (mainTab != MainTab.Library) {
-                        StashPictures(albums = mainTab == MainTab.Albums, modifier = Modifier.fillMaxSize())
+                        key(stashRevision) {
+                            StashPictures(albums = mainTab == MainTab.Albums, modifier = Modifier.fillMaxSize())
+                        }
                     } else if (LibrarySession.authorization.isEmpty()) {
                         SignInPanel(server, { server = it }, username, { username = it }, password, { password = it }, busy, status) {
                             val secret = password
                             password = ""
                             signIn(server, username, secret)
+                        }
+                        if (!busy && setupStore.jellyfin() != null) {
+                            LabelButton(label = "Reconnect saved Jellyfin account", modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp),
+                                onClick = { setupStore.jellyfin()?.let(::restoreJellyfin) })
                         }
                     } else {
                         LibraryBrowser(
@@ -118,12 +129,18 @@ class MainActivity : ComponentActivity() {
                 modifier = WindowModifier.size(480.dp, 720.dp),
                 fallbackStrategy = WindowFallback.Inline,
             ) {
-                SpatialSettingsPanel(
-                    onClose = { settingsOpen = false },
-                    onSignOut = if (LibrarySession.userID.isEmpty()) null else {
-                        { signOut(); settingsOpen = false }
-                    },
-                )
+                if (receivingSetup) {
+                    DeviceSetupPanel(onImport = ::importDeviceSetup, onClose = { receivingSetup = false })
+                } else {
+                    SpatialSettingsPanel(
+                        onClose = { settingsOpen = false },
+                        onSignOut = if (busy || (LibrarySession.userID.isEmpty() && setupStore.jellyfin() == null)) null else {
+                            { signOut(); settingsOpen = false }
+                        },
+                        onSetup = { receivingSetup = true },
+                        setupEnabled = !busy,
+                    )
+                }
             }
             subtitles?.let { plan ->
                 val tracks=plan.optJSONArray("subtitles").objects().filter {it.optBoolean("playable")}
@@ -144,40 +161,115 @@ class MainActivity : ComponentActivity() {
             ) }
           }
         }
-        fixture?.let { signIn(it.getString("server"),it.getString("username"),it.getString("password")) }
-    }
-    private fun signOut() {
-        PlaybackSession.current()?.close()
-        selected = null; qualityTarget = null
-        LibrarySession.catalog = emptyList(); LibrarySession.authorization = ""; LibrarySession.userID = ""
-    }
-    private fun command(operation: String)=JSONObject().put("operation",operation).put("server",LibrarySession.server).put("authorization",LibrarySession.authorization).put("userID",LibrarySession.userID)
-    private fun signIn(server: String,name: String,secret: String) {
-        if(busy) return; busy=true; status="Signing in…"
-        LibrarySession.server=server.trim()
-        val prefs=getPreferences(0)
-        val device=prefs.getString("deviceID",null) ?: UUID.randomUUID().toString().also {prefs.edit().putString("deviceID",it).apply()}
-        LibrarySession.authorization="MediaBrowser Client=\"Convolution\", Device=\"Quest\", DeviceId=\"$device\", Version=\"0.2\""
-        lifecycleScope.launch {
-            try {
-                val catalog=withContext(Dispatchers.IO) {
-                    val login=CoreBridge.call(command("login").put("username",name).put("password",secret))
-                    LibrarySession.userID=login.getJSONObject("User").getString("Id")
-                    LibrarySession.authorization+=", Token=\"${login.getString("AccessToken")}\""
-                    val page = CoreBridge.call(command("catalog").put("startIndex",0).put("limit",40))
-                    val home = CoreBridge.call(command("home"))
-                    LibrarySession.nextCatalogIndex=page.optInt("nextStartIndex", -1)
-                    LibrarySession.homeShelves=home.getJSONArray("shelves").objects()
-                    syncOfflineProgress()
-                    page.getJSONArray("items").objects().onEach(::annotateDownloadState)
-                }
-                LibrarySession.catalog=catalog; busy=false; status="Choose a title"
-                prefs.edit().putString("server",LibrarySession.server).apply()
-                Log.i("ConvolutionCore","login_ok catalog_items=${catalog.size}")
-                fixture?.optString("playName")?.takeIf {it.isNotEmpty()}?.let {name -> catalog.firstOrNull {it.optString("name").contains(name)}?.let {prepare(it,"original")} }
-            } catch (e: Exception) { busy=false; status=e.message ?: "Sign-in failed" }
+        val developerFixture = fixture
+        if (developerFixture != null) {
+            signIn(developerFixture.getString("server"), developerFixture.getString("username"), developerFixture.getString("password"))
+        } else if (LibrarySession.authorization.isEmpty()) {
+            setupStore.jellyfin()?.let(::restoreJellyfin)
         }
     }
+
+    private fun clearLibrary() {
+        PlaybackSession.current()?.close()
+        selected = null
+        qualityTarget = null
+        subtitles = null
+        LibrarySession.catalog = emptyList()
+        LibrarySession.homeShelves = emptyList()
+        LibrarySession.searchResults = emptyList()
+        LibrarySession.nextCatalogIndex = -1
+        LibrarySession.nextSearchIndex = -1
+        LibrarySession.userID = ""
+        LibrarySession.authorization = ""
+    }
+
+    private fun signOut() {
+        setupStore.forgetJellyfin()
+        clearLibrary()
+    }
+
+    private fun importDeviceSetup(payload: JSONObject): String {
+        if (busy) return "Wait for Convolution to finish its current action, then send again."
+        val (hasStash, hasJellyfin) = setupStore.import(payload)
+        if (hasStash) stashRevision++
+        if (hasJellyfin) {
+            clearLibrary()
+            setupStore.jellyfin()?.let(::restoreJellyfin)
+        }
+        return ""
+    }
+
+    private fun command(operation: String) = command(operation, LibrarySession.server, LibrarySession.authorization, LibrarySession.userID)
+
+    private fun command(operation: String, server: String, authorization: String, userID: String) =
+        JSONObject().put("operation", operation).put("server", server)
+            .put("authorization", authorization).put("userID", userID)
+
+    private fun clientAuthorization(): String {
+        val prefs = getPreferences(0)
+        val device = prefs.getString("deviceID", null)
+            ?: UUID.randomUUID().toString().also { prefs.edit().putString("deviceID", it).apply() }
+        return "MediaBrowser Client=\"Convolution\", Device=\"Quest\", DeviceId=\"$device\", Version=\"0.2\""
+    }
+
+    private fun signIn(server: String, name: String, secret: String) = connectLibrary(rememberAccount = fixture == null) {
+        val address = server.trim()
+        val authorization = clientAuthorization()
+        val reply = CoreBridge.call(command("login", address, authorization, "")
+            .put("username", name).put("password", secret))
+        JellyfinConnection(address, reply.getJSONObject("User").getString("Id"), reply.getString("AccessToken"))
+    }
+
+    private fun restoreJellyfin(saved: JellyfinConnection) = connectLibrary { saved }
+
+    private fun connectLibrary(rememberAccount: Boolean = false, resolve: () -> JellyfinConnection) {
+        if (busy) return
+        busy = true
+        status = "Connecting to Jellyfin…"
+        val authorization = clientAuthorization()
+        lifecycleScope.launch {
+            try {
+                val (connection, page, home) = withContext(Dispatchers.IO) {
+                    val connection = resolve()
+                    val authenticated = "$authorization, Token=\"${connection.token}\""
+                    val request = command("catalog", connection.server, authenticated, connection.userId)
+                    val page = CoreBridge.call(request.put("startIndex", 0).put("limit", 40))
+                    val home = CoreBridge.call(command("home", connection.server, authenticated, connection.userId))
+                    Triple(connection, page, home)
+                }
+                if (rememberAccount) setupStore.saveJellyfin(connection)
+                LibrarySession.server = connection.server
+                LibrarySession.userID = connection.userId
+                LibrarySession.authorization = "$authorization, Token=\"${connection.token}\""
+                LibrarySession.nextCatalogIndex = page.optInt("nextStartIndex", -1)
+                LibrarySession.homeShelves = home.getJSONArray("shelves").objects()
+                val catalog = page.getJSONArray("items").objects().onEach(::annotateDownloadState)
+                LibrarySession.catalog = catalog
+                getPreferences(0).edit().putString("server", connection.server).apply()
+                withContext(Dispatchers.IO) { syncOfflineProgress() }
+                busy = false
+                status = "Choose a title"
+                Log.i("ConvolutionCore", "login_ok catalog_items=${catalog.size}")
+                fixture?.optString("playName")?.takeIf { it.isNotEmpty() }?.let { name ->
+                    catalog.firstOrNull { it.optString("name").contains(name) }?.let { prepare(it, "original") }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                busy = false
+                status = "Could not connect to Jellyfin. Check the server and sign-in."
+            }
+        }
+    }
+
+    private fun offlineScope(): String {
+        val account = "${LibrarySession.server.trimEnd('/')}\n${LibrarySession.userID}"
+        return MessageDigest.getInstance("SHA-256").digest(account.toByteArray())
+            .joinToString("") { "%02x".format(it.toInt() and 0xff) }
+    }
+
+    private fun offlinePrefs() = getSharedPreferences("library-downloads-${offlineScope()}", 0)
+
     private fun loadMore(searchMode:Boolean) {
         val start=if(searchMode) LibrarySession.nextSearchIndex else LibrarySession.nextCatalogIndex
         if(busy || start<0) return
@@ -217,7 +309,7 @@ class MainActivity : ComponentActivity() {
     }
     private fun annotateDownloadState(item:JSONObject) {
         val id=item.optString("id")
-        item.put("downloaded",getSharedPreferences("library-downloads",0).contains("download_$id"))
+        item.put("downloaded",offlinePrefs().contains("download_$id"))
     }
     private fun changeState(item:JSONObject, favorite:Boolean?=null, played:Boolean?=null) {
         if(busy) return
@@ -261,7 +353,7 @@ class MainActivity : ComponentActivity() {
         }
     }
     private fun offlinePlan(itemID:String):JSONObject? {
-        val prefs=getSharedPreferences("library-downloads",0)
+        val prefs=offlinePrefs()
         val downloadID=prefs.getLong("download_$itemID",-1L)
         if(downloadID<0) return null
         val manager=getSystemService(DownloadManager::class.java)
@@ -270,14 +362,14 @@ class MainActivity : ComponentActivity() {
             if(!cursor.moveToFirst() || cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))!=DownloadManager.STATUS_SUCCESSFUL) return null
             val mediaUri=cursor.getString(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_LOCAL_URI)) ?: return null
             val raw=prefs.getString("plan_$itemID",null) ?: return null
-            val plan=JSONObject(raw).put("url",mediaUri).put("offline",true).put("subtitles",JSONArray()).put("subtitlesOff",true)
+            val plan=JSONObject(raw).put("url",mediaUri).put("offline",true).put("offlineScope", offlineScope()).put("subtitles",JSONArray()).put("subtitlesOff",true)
             val position=prefs.getLong("offline_position_$itemID",-1L)
             if(position>=0) plan.put("position",position/1000.0)
             return plan
         }
     }
     private fun syncOfflineProgress() {
-        val prefs=getSharedPreferences("library-downloads",0)
+        val prefs=offlinePrefs()
         val pending=prefs.all.keys.filter {it.startsWith("offline_position_")}
         for(key in pending) {
             val itemID=key.removePrefix("offline_position_")
@@ -285,7 +377,7 @@ class MainActivity : ComponentActivity() {
             try {
                 val saved=JSONObject(raw)
                 val seconds=prefs.getLong(key,0L)/1000.0
-                val duration=saved.optDouble("duration")
+                val duration=saved.optDouble("runtimeSeconds", saved.optDouble("duration"))
                 val request=command("offlineProgress").put("itemID",itemID).put("position",seconds)
                     .put("played",duration>0 && seconds>=duration*0.9)
                 CoreBridge.call(request)
@@ -296,7 +388,7 @@ class MainActivity : ComponentActivity() {
     private fun downloadForOffline(item:JSONObject) {
         val itemID=item.optString("id")
         if(busy || itemID.isBlank()) return
-        val prefs=getSharedPreferences("library-downloads",0)
+        val prefs=offlinePrefs()
         if(prefs.contains("download_$itemID")) {
             val id=prefs.getLong("download_$itemID",-1L)
             if(id>=0) getSystemService(DownloadManager::class.java).remove(id)
@@ -313,7 +405,7 @@ class MainActivity : ComponentActivity() {
                 }
                 plan.put("itemID",itemID)
                 val tokenless=JSONObject(plan.toString()).put("authorization","").put("server","").put("userID","").put("url","")
-                val destination="Convolution_${download.getString("fileName")}".replace("..","")
+                val destination="Convolution_${offlineScope().take(16)}_${download.getString("fileName")}".replace("..","")
                 val request=DownloadManager.Request(Uri.parse(download.getString("url")))
                     .addRequestHeader("Authorization",LibrarySession.authorization)
                     .setTitle(item.optString("name","Convolution title"))
@@ -321,7 +413,7 @@ class MainActivity : ComponentActivity() {
                     .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                     .setDestinationInExternalFilesDir(this@MainActivity,Environment.DIRECTORY_MOVIES,destination)
                 val id=getSystemService(DownloadManager::class.java).enqueue(request)
-                getSharedPreferences("library-downloads",0).edit().putLong("download_$itemID",id).putString("plan_$itemID",tokenless.toString()).apply()
+                offlinePrefs().edit().putLong("download_$itemID",id).putString("plan_$itemID",tokenless.toString()).apply()
                 item.put("downloaded",true)
                 status="Download queued. Android will notify you when it is ready."
             } catch(e:Exception) {status=e.message ?: "Download unavailable"}

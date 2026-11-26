@@ -34,12 +34,13 @@ internal class SecureStore(context: Context, name: String) {
         }
     }
 
-    fun put(key: String, value: String?) {
+    fun put(key: String, value: String?, synchronous: Boolean = false) {
         if (value.isNullOrEmpty()) { prefs.edit().remove(key).apply(); return }
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, key())
         val sealed = cipher.iv + cipher.doFinal(value.toByteArray(Charsets.UTF_8))
-        prefs.edit().putString(key, Base64.encodeToString(sealed, Base64.NO_WRAP)).apply()
+        val edit = prefs.edit().putString(key, Base64.encodeToString(sealed, Base64.NO_WRAP))
+        if (synchronous) check(edit.commit()) else edit.apply()
     }
 
     private fun key(): SecretKey {

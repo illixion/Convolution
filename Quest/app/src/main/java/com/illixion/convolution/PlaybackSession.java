@@ -282,8 +282,11 @@ public final class PlaybackSession {
     private void report(String operation) {
         if (player == null) return;
         if (plan.optBoolean("offline")) {
-            context.getSharedPreferences("library-downloads",Context.MODE_PRIVATE).edit()
-                .putLong("offline_position_"+plan.optString("itemID"),player.getCurrentPosition()).apply();
+            String scope = plan.optString("offlineScope");
+            if (!scope.isEmpty()) {
+                context.getSharedPreferences("library-downloads-" + scope, Context.MODE_PRIVATE).edit()
+                    .putLong("offline_position_" + plan.optString("itemID"), player.getCurrentPosition()).apply();
+            }
             return;
         }
         try {

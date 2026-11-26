@@ -37,7 +37,6 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URI
 
-private data class StashConnection(val server: String, val key: String)
 private data class StashEntry(val id: String, val title: String, val thumbnail: String, val image: String)
 private data class StashPage(val entries: List<StashEntry>, val total: Int)
 private const val PAGE_SIZE = 40
@@ -46,8 +45,13 @@ private const val PAGE_SIZE = 40
 internal fun StashPictures(albums: Boolean, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences("stash", android.content.Context.MODE_PRIVATE) }
-    val secrets = remember(context) { SecureStore(context, "stash-secrets") }
-    var connection by remember { mutableStateOf(prefs.getString("server", null)?.let { StashConnection(it, secrets.get("apiKey").orEmpty()) }) }
+    val setup = remember(context) { SetupStore(context) }
+    val legacySecrets = remember(context) { SecureStore(context, "stash-secrets") }
+    var connection by remember {
+        mutableStateOf(setup.stash() ?: prefs.getString("server", null)?.let {
+            StashConnection(it, legacySecrets.get("apiKey").orEmpty())
+        })
+    }
     var editing by remember { mutableStateOf(connection == null) }
     var server by remember { mutableStateOf(connection?.server.orEmpty()) }
     var apiKey by remember { mutableStateOf(connection?.key.orEmpty()) }
@@ -74,9 +78,9 @@ internal fun StashPictures(albums: Boolean, modifier: Modifier = Modifier) {
                     } else {
                         try {
                             val key = apiKey.trim()
-                            secrets.put("apiKey", key)
-                            prefs.edit().putString("server", address).apply()
-                            connection = StashConnection(address, key)
+                            val updated = StashConnection(address, key)
+                            setup.saveStash(updated)
+                            connection = updated
                             setupError = ""
                             editing = false
                         } catch (_: Exception) {
