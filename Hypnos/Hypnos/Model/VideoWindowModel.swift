@@ -1869,7 +1869,11 @@ final class VideoWindowModel {
             return
         }
         pseudo3DEngageResumeTime = currentTime
+        #if HYPNOS_YOUTUBE
+        pseudo3DEngagePaused = youTubeID != nil && isPaused
+        #else
         pseudo3DEngagePaused = false
+        #endif
         pseudo3DDepthMode = .realtime
         enablePseudo3D()
     }
@@ -2635,15 +2639,22 @@ final class VideoWindowModel {
     }
 
     func carryPositionToNextRenderer(reason: String) {
-        guard currentTime > 1 else { return }
-        carriedPosition = (currentTime, false)
-        AppLogger.videoWindow.info("Carrying \(self.currentTime, format: .fixed(precision: 2))s to the next renderer: \(reason, privacy: .public)")
+        let time = carriedPosition?.time ?? currentTime
+        guard time > 1 else { return }
+        carriedPosition = (time, false)
+        AppLogger.videoWindow.info("Carrying \(time, format: .fixed(precision: 2))s to the next renderer: \(reason, privacy: .public)")
     }
 
     /// True when the report came from a new player that started short of the
     /// carried position; it has been sent there and the report is dropped.
     private func resumeCarriedPosition(reportedTime: Double, duration: Double) -> Bool {
         guard let carried = carriedPosition else { return false }
+        #if HYPNOS_YOUTUBE
+        if youTubeID != nil, playbackRenderer == .nativeMetal {
+            let player = showsStereoPicture ? stereoAudioPlayer : nativePlayer
+            guard player?.currentItem?.status == .readyToPlay else { return true }
+        }
+        #endif
         // A slow/reconnecting source can take longer than twenty seconds
         // to open. Keep the target until it arrives; an explicit seek or a
         // different video cancels the carry itself.
@@ -2896,6 +2907,17 @@ final class VideoWindowModel {
     /// (or just after a Library resume seek went to the player it replaced);
     /// starting at 0 then lost the place in the film.
     func stereoPlayerStart(fallback: Double? = nil) -> Double? {
+        #if HYPNOS_YOUTUBE
+        if youTubeID != nil, !isYouTubeLive {
+            let start = carriedPosition?.time ?? fallback ?? currentTime
+            pseudo3DEngageResumeTime = nil
+            // Keep the target until the HLS item acknowledges it. The
+            // engine's initial seek can precede the playlist becoming ready.
+            carriedPosition = start > 1 ? (start, false) : nil
+            AppLogger.videoWindow.info("Stereo player starts at \(start, format: .fixed(precision: 2))s")
+            return start
+        }
+        #endif
         let owed = carriedPosition?.time ?? (currentTime > 1 ? currentTime : nil)
         let start = takeStreamSwitchStart(fallback: fallback) ?? owed
         if start != nil { carriedPosition = nil }

@@ -53,6 +53,23 @@ enum AudioSessionConfig {
     }
     #endif
 
+    #if os(visionOS)
+    static var videoPlaybackNeedsActivation = false
+
+    /// A fresh play request after wake must reactivate the shared session
+    /// even if the window that was interrupted is still paused.
+    static func activateVideoPlaybackAfterInterruption() {
+        guard videoPlaybackNeedsActivation, !preserveVoiceCapture else { return }
+        do {
+            try AVAudioSession.sharedInstance().setActive(true)
+            videoPlaybackNeedsActivation = false
+            AppLogger.videoWindow.info("Audio session reactivated for video playback")
+        } catch {
+            AppLogger.videoWindow.error("Couldn't reactivate audio for video playback: \(error.logCode, privacy: .public)")
+        }
+    }
+    #endif
+
     /// Configure a mixable playback session. Idempotent; safe to call repeatedly.
     ///
     /// `AVAudioSession` doesn't exist on macOS — there is no per-app audio

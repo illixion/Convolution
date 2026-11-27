@@ -136,7 +136,6 @@ extension VideoWindowModel {
                 guard let self, !Task.isCancelled, self.youTubeID == id else { return }
                 if self.currentTime > 1, !self.isYouTubeLive {
                     self.carryPositionToNextRenderer(reason: "YouTube stream reopened")
-                    self.streamSwitchStart = self.currentTime
                 }
                 self.youTubeMaster = nil
                 self.readYouTubeRenditions(master: resolution.video.streamURL, resolvesRenderer: true)
@@ -238,12 +237,12 @@ extension VideoWindowModel {
                 AppLogger.youtube.error("Couldn't serve the YouTube master on loopback; playing the source master")
             }
         }
-        guard target != video.streamURL, youTubeMaster?.url == master.url else { return }
+        guard !Task.isCancelled, target != video.streamURL, youTubeMaster?.url == master.url,
+              height == (youTubeChosenHeight ?? youTubeAutoServedHeight) else { return }
         // A live stream rejoins at its live edge: its clock starts over with
         // each master, so there is no playhead to carry.
         if swapping, currentTime > 1, !isYouTubeLive {
             carryPositionToNextRenderer(reason: "YouTube quality change")
-            streamSwitchStart = currentTime
         }
         stallMonitor.noteStepped(at: .now)
         video.streamURL = target

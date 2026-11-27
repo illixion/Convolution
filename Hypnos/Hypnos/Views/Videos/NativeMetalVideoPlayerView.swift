@@ -287,6 +287,9 @@ struct NativeMetalVideoPlayerView {
         }
 
         if let playbackModel {
+            let playbackAttempt = playbackModel.playbackAttempt
+            let streamURL = playbackModel.activeStreamURL
+            let authorizedURL = videoURL
             playbackModel.playCommand = { [weak coordinator] in
                 coordinator?.play()
             }
@@ -357,8 +360,15 @@ struct NativeMetalVideoPlayerView {
             coordinator.onUpscaledSizeChanged = { [weak playbackModel] size in
                 playbackModel?.noteUpscaledPictureSize(size)
             }
-            coordinator.onPlaybackUpdate = { [weak playbackModel] state in
-                playbackModel?.applyPlaybackState(
+            coordinator.onPlaybackUpdate = { [weak playbackModel, weak coordinator] state in
+                // The model can request a replacement before SwiftUI updates this view.
+                // The outgoing player's final tick must not acknowledge the new seek.
+                guard let playbackModel, let coordinator,
+                      coordinator.loadedURL == authorizedURL, streamURL == playbackModel.activeStreamURL,
+                      coordinator.loadedIdentity == playbackModel.video.identity,
+                      playbackAttempt == playbackModel.playbackAttempt,
+                      !playbackModel.showsStereoPicture, playbackModel.playbackRenderer == .nativeMetal else { return }
+                playbackModel.applyPlaybackState(
                     currentTime: state.currentTime,
                     duration: state.duration,
                     paused: state.paused,
@@ -812,7 +822,14 @@ struct NativeMetalVideoPlayerView {
             // item.status = .failed and would otherwise be swallowed silently:
             // the view just stays transparent forever. Observe it so the
             // fallback path (WebKit) actually engages and the reason is logged.
-            statusObservation = item.observe(\.status, options: [.new]) { [weak self] observedItem, _ in
+            statusObservation = item.observe(\.status, options: [.initial, .new]) { [weak self] observedItem, _ in
+                if observedItem.status == .readyToPlay {
+                    Task { @MainActor [weak self] in
+                        guard let self, self.playerItem === observedItem else { return }
+                        self.reportPlaybackState()
+                    }
+                    return
+                }
                 guard observedItem.status == .failed else { return }
                 let message = observedItem.error?.localizedDescription ?? "unknown error"
                 // Domain and code (and the underlying one, which says why) are
@@ -865,9 +882,10 @@ struct NativeMetalVideoPlayerView {
             timeObserver = player.addPeriodicTimeObserver(
                 forInterval: CMTime(value: 1, timescale: 30),
                 queue: .main
-            ) { [weak self] time in
+            ) { [weak self, weak player] time in
                 MainActor.assumeIsolated {
-                    self?.handleTimeUpdate(time.seconds)
+                    guard let self, let player, self.player === player else { return }
+                    self.handleTimeUpdate(time.seconds)
                 }
             }
 
@@ -930,6 +948,9 @@ struct NativeMetalVideoPlayerView {
         func play() {
             isRoomActive = true
             intendsToPlay = true
+            #if os(visionOS)
+            if playbackModel != nil { AudioSessionConfig.activateVideoPlaybackAfterInterruption() }
+            #endif
             if !analysisBuffering { player?.play() }
             reportPlaybackState()
         }
@@ -967,8 +988,13 @@ struct NativeMetalVideoPlayerView {
                 // seek can make AVFoundation decode extra frames before resuming.
                 let tolerance = CMTime(seconds: 1, preferredTimescale: 600)
                 let start = ContinuousClock.now
-                player?.seek(to: time, toleranceBefore: tolerance, toleranceAfter: tolerance) { finished in
+                guard let player else { return }
+                player.seek(to: time, toleranceBefore: tolerance, toleranceAfter: tolerance) { [weak self, weak player] finished in
                     AppLogger.videoWindow.info("YouTube resume seek: \(finished ? "completed" : "interrupted", privacy: .public) in \(String(describing: start.duration(to: .now)), privacy: .public)")
+                    Task { @MainActor [weak self, weak player] in
+                        guard let self, let player, self.player === player else { return }
+                        self.reportPlaybackState()
+                    }
                 }
                 return
             }

@@ -109,6 +109,11 @@ enum AudioSessionWatch {
 
     private static func noteInterruption(type: UInt?, reason: UInt?, options: UInt?) {
         guard type == AVAudioSession.InterruptionType.began.rawValue else {
+            #if os(visionOS)
+            if type == AVAudioSession.InterruptionType.ended.rawValue {
+                AudioSessionConfig.videoPlaybackNeedsActivation = true
+            }
+            #endif
             let resume = options.map { AVAudioSession.InterruptionOptions(rawValue: $0).contains(.shouldResume) } ?? false
             record("interruption ended\(resume ? ", may resume" : "")")
             logger.info("Audio session interruption ended\(resume ? " (may resume)" : "", privacy: .public)")

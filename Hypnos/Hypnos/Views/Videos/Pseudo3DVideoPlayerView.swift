@@ -140,7 +140,11 @@ struct Pseudo3DVideoPlayerView: View {
                 home.addChild(engine.makeVideoEntity())
                 content.add(home)
                 playbackModel?.noteStereoEngine(engine)
+                engine.bindCommands(loopController: loopController, playbackModel: playbackModel)
                 engine.observeVideoSize(content: content)
+                if playbackModel != nil, isRoomActive, !startPaused {
+                    AudioSessionConfig.activateVideoPlaybackAfterInterruption()
+                }
                 engine.load(url: videoURL, roomActive: isRoomActive, depthMode: depthMode,
                             startAt: playbackModel?.stereoPlayerStart(fallback: startAtSeconds) ?? startAtSeconds,
                             startPaused: startPaused,
@@ -276,7 +280,6 @@ struct Pseudo3DVideoPlayerView: View {
             engine.startRate = Float(playbackModel?.playbackSpeed ?? 1)
             engine.loops = loops
             engine.onDurationKnown = onDurationKnown
-            engine.bindCommands(loopController: loopController, playbackModel: playbackModel)
             engine.configure(adjustments: visualAdjustments.stereoWarpAdjustments, settings: settings, isFlipped: isFlipped)
             engine.setRoomActive(isRoomActive)
             engine.setChromeOpen(chromeOpen, takesInput: chromeTakesInput)
@@ -385,14 +388,26 @@ extension Pseudo3DStereoEngine {
                 playbackModel?.noteStereoAudioPlayer(player)
             }
             onAudioEQResult = { [weak playbackModel] result in playbackModel?.noteAudioEQ(result) }
-            playbackModel.playCommand = { [weak self] in self?.play() }
+            playbackModel.playCommand = { [weak self] in
+                guard let self else { return }
+                AudioSessionConfig.activateVideoPlaybackAfterInterruption()
+                self.play()
+            }
             playbackModel.pauseCommand = { [weak self] in self?.pause() }
             playbackModel.seekCommand = { [weak self] t in self?.seek(to: t) }
             playbackModel.setMutedCommand = { [weak self] m in self?.setMuted(m) }
             playbackModel.setVolumeCommand = { [weak self] v in self?.setVolume(Float(v)) }
             playbackModel.setSpeedCommand = { [weak self] r in self?.setRate(Float(r)) }
-            onPlaybackUpdate = { [weak playbackModel] state in
-                playbackModel?.applyPlaybackState(
+            onPlaybackUpdate = { [weak playbackModel, weak self] state in
+                guard let playbackModel, let self, playbackModel.stereoEngine === self,
+                      playbackModel.showsStereoPicture else { return }
+                #if HYPNOS_YOUTUBE
+                if playbackModel.youTubeID != nil {
+                    let asset = last.player?.currentItem?.asset as? AVURLAsset
+                    guard asset?.url == playbackModel.authenticatedStreamURL else { return }
+                }
+                #endif
+                playbackModel.applyPlaybackState(
                     currentTime: state.currentTime,
                     duration: state.duration,
                     paused: state.paused,
