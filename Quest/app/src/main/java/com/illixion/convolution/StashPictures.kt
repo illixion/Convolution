@@ -414,6 +414,8 @@ private fun StashImage(
     val settled by rememberUpdatedState(onSettled)
     var depth by remember(image, stereo) { mutableStateOf<ByteArray?>(null) }
     var depthFailed by remember(image, stereo) { mutableStateOf(false) }
+    var stereoReady by remember(image, stereo) { mutableStateOf(false) }
+    var stereoSurfaceUsed by remember(image) { mutableStateOf(false) }
     LaunchedEffect(connection, path, fullSize) {
         try {
             image = withContext(Dispatchers.IO) { readImage(connection, path, if (fullSize) 2048 else 384) }
@@ -428,6 +430,7 @@ private fun StashImage(
         if (loading) return@LaunchedEffect
         val photo = image
         if (stereo && photo != null) {
+            stereoSurfaceUsed = true
             try {
                 depth = PhotoDepth.estimate(context.applicationContext, photo)
                 return@LaunchedEffect // The first stereo frame starts the slideshow timer.
@@ -438,6 +441,13 @@ private fun StashImage(
             }
         }
         settled()
+    }
+    LaunchedEffect(depth, stereoReady, depthFailed) {
+        if (depth != null && !stereoReady && !depthFailed) {
+            delay(5000)
+            depthFailed = true
+            settled()
+        }
     }
     var frame = modifier.background(MaterialTheme.colorScheme.surfaceVariant)
     if (fullSize && !stereo) frame = frame.pointerInput(path) {
@@ -451,11 +461,15 @@ private fun StashImage(
     Box(frame.clipToBounds(), contentAlignment = Alignment.Center) {
         val bitmap = image
         val stereoDepth = depth
-        when {
-            bitmap != null && stereoDepth != null && !depthFailed -> StereoPhoto(bitmap, stereoDepth) { okay ->
+        if (bitmap != null && stereoSurfaceUsed) {
+            StereoPhoto(bitmap, if (depthFailed) null else stereoDepth, visible = stereoReady && !depthFailed) { okay ->
+                stereoReady = okay
                 depthFailed = !okay
                 settled()
             }
+        }
+        when {
+            stereoReady && !depthFailed -> Unit
             bitmap != null -> Image(bitmap.asImageBitmap(), contentDescription = title.ifBlank { "Stash picture" },
                 modifier = Modifier.fillMaxSize().graphicsLayer {
                     clip = true

@@ -52,7 +52,10 @@ internal object PhotoDepth {
                 val pixelsBuffer = ByteBuffer.allocate(PIXELS * Int.SIZE_BYTES)
                 pixelsBuffer.asIntBuffer().put(pixels)
                 val key = MessageDigest.getInstance("SHA-256").digest(pixelsBuffer.array()).toHex()
-                cache[key]?.let { return@withContext it }
+                cache[key]?.let {
+                    Log.d("ConvolutionPhotoDepth", "depth_cache_hit")
+                    return@withContext it
+                }
                 val input = ByteBuffer.allocateDirect(3 * PIXELS * Float.SIZE_BYTES).order(ByteOrder.nativeOrder())
                 for (channel in 0..2) {
                     val shift = 16 - channel * 8
