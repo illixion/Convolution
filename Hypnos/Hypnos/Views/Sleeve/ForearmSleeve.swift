@@ -87,6 +87,7 @@ final class ForearmSleeve {
         didSet {
             guard arm != oldValue else { return }
             HypnosDefaults.store.set(arm.rawValue, forKey: Self.armKey)
+            resetPoseHistory()
         }
     }
 
@@ -173,12 +174,10 @@ final class ForearmSleeve {
         closeCurrent()
     }
 
-    /// Old-world samples would be treated as arm motion after an origin jump.
+    /// An origin or arm change invalidates both tracking and in-flight gestures.
     func resetPoseHistory() {
-        guard let wearer else { return }
-        wearer.gate.reset()
-        wearer.steadier.reset()
-        wearer.sleeve.follower.reset()
+        remote?.released()
+        wearer?.release()
     }
 
     private func closeCurrent() {
@@ -307,8 +306,12 @@ final class ForearmSleeve {
             // No head yet: nothing to turn a face toward.
             events = wearer.update(worn: nil, other: nil, head: SIMD3(0, 1.5, 0), showAllowed: false)
         }
-        for event in events { remote.handle(event, wearer) }
-        remote.stepped(wearer)
+        if allowed, simulatedAngle != nil || device != nil {
+            for event in events { remote.handle(event, wearer) }
+            remote.stepped(wearer)
+        } else {
+            remote.released()
+        }
         if wearer.isVisible != isVisible { isVisible = wearer.isVisible }
     }
 
@@ -334,9 +337,12 @@ final class ForearmSleeve {
     func press(_ tile: String, seconds: Double, fraction: Float?) {
         guard let wearer else { return }
         if let fraction {
-            wearer.sleeve.pressBegan(tile, now: CACurrentMediaTime(), source: .remote)
+            guard !wearer.sleeve.isPressed(tile, by: .remote) else { return }
+            let now = CACurrentMediaTime()
+            wearer.sleeve.pressBegan(tile, now: now, source: .remote)
+            guard wearer.sleeve.isPressed(tile, by: .remote) else { return }
             wearer.sleeve.setValue(tile, fraction: fraction, source: .remote)
-            wearer.sleeve.pressEnded(tile, now: CACurrentMediaTime())
+            wearer.sleeve.pressEnded(tile, now: now, source: .remote)
         } else {
             wearer.press(tile, seconds: seconds)
         }
