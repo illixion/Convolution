@@ -141,6 +141,7 @@ final class JellyfinAuth {
         HypnosDefaults.store.set(session?.userId, forKey: "jellyfin.userId")
         HypnosDefaults.store.set(session?.userName, forKey: "jellyfin.userName")
         KeychainStore.set(session?.accessToken, for: .jellyfinAccessToken)
+        HypnosWatchSync.shared.syncIfEnabled()
     }
 
     private nonisolated static func logout(serverURL: URL, token: String) async {

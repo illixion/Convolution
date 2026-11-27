@@ -43,6 +43,9 @@ struct SettingsTabView: View {
     @Environment(AppModel.self) private var appModel
     @Bindable private var film = FilmSession.shared
     @Bindable private var jellyfin = JellyfinAuth.shared
+    #if os(iOS)
+    @AppStorage(HypnosWatchSync.enabledKey, store: HypnosDefaults.store) private var syncServerToWatch = false
+    #endif
     #if HYPNOS_YOUTUBE
     /// No YouTube page until the YouTube tab has been turned on once.
     @AppStorage(YouTubeConsent.defaultsKey, store: HypnosDefaults.store) private var youTubeOn = false
@@ -93,6 +96,28 @@ struct SettingsTabView: View {
                 } footer: {
                     Text("Send your servers and sign-ins to another device, or set this one up from another.")
                 }
+
+                #if os(iOS)
+                Section {
+                    Toggle("Sync to Apple Watch", isOn: $syncServerToWatch)
+                        .onChange(of: syncServerToWatch) { _, enabled in
+                            if enabled {
+                                HypnosWatchSync.shared.syncIfEnabled()
+                            } else {
+                                HypnosWatchSync.shared.clearConfiguration()
+                            }
+                        }
+                    if syncServerToWatch {
+                        Button("Sync Now") {
+                            HypnosWatchSync.shared.syncIfEnabled()
+                        }
+                    }
+                } header: {
+                    Text("Apple Watch")
+                } footer: {
+                    Text("Sends your Stash and Jellyfin server addresses and credentials to your paired Apple Watch over WatchConnectivity. Off by default.")
+                }
+                #endif
 
                 Section("Viewing") {
                     row(.general, "General", systemImage: "gearshape")

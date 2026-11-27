@@ -2,6 +2,7 @@ import AVFoundation
 import Foundation
 import MediaPlayer
 import RAVEMedia
+import RAVEWatch
 
 struct JellyfinMusicNameID: Decodable, Hashable, Sendable {
     let Name: String
@@ -801,11 +802,13 @@ final class JellyfinMusicSession {
         guard audioMode == .music else {
             MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
             MPNowPlayingInfoCenter.default().playbackState = .stopped
+            HypnosWatchSync.shared.clearNowPlaying()
             return
         }
         guard let current else {
             MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
             MPNowPlayingInfoCenter.default().playbackState = .stopped
+            HypnosWatchSync.shared.clearNowPlaying()
             updateRemoteCommandsEnabled()
             return
         }
@@ -819,6 +822,16 @@ final class JellyfinMusicSession {
             MPNowPlayingInfoPropertyDefaultPlaybackRate: 1.0,
             MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.audio.rawValue,
         ]
+        HypnosWatchSync.shared.publishNowPlaying(
+            RAVEWatchNowPlaying(
+                itemId: current.Id,
+                title: current.Name,
+                subtitle: current.artist,
+                position: currentTime,
+                duration: duration,
+                rate: isPlaying ? 1.0 : 0.0
+            )
+        )
     }
     private func configureRemoteCommands() {
         let center = MPRemoteCommandCenter.shared()

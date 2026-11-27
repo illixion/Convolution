@@ -62,7 +62,11 @@ struct HypnosApp: App {
         #if HYPNOS_PRIVATE_API && os(visionOS)
         PrivateSpatial3DTuningStore.installAtLaunch()
         #endif
-        _appModel = State(initialValue: AppModel())
+        let model = AppModel()
+        _appModel = State(initialValue: model)
+        #if os(iOS)
+        HypnosWatchSync.shared.start(appModel: model)
+        #endif
         // HDR photos decode off the main actor to the screen's headroom,
         // which is read on it: once now, then by every photo view.
         RAVEDisplayHeadroom.refresh()
