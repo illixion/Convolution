@@ -95,8 +95,11 @@ struct YouTubeUpNextList: View {
                         .accessibilityLabel("Don't recommend this channel")
                         .help("Don't recommend \(video.author ?? "this channel")")
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .fixedSize(horizontal: false, vertical: true)
         } else if related != nil {
             Label("Nothing to suggest", systemImage: "tray")
                 .foregroundStyle(.secondary)
@@ -110,7 +113,7 @@ struct YouTubeUpNextList: View {
         HStack(alignment: .top, spacing: 10) {
             LibraryImage(url: video.thumbnailURL) { Rectangle().fill(.quaternary) }
                 .aspectRatio(16 / 9, contentMode: .fit)
-                .frame(width: 128)
+                .frame(width: 96)
                 .overlay(alignment: .bottomTrailing) {
                     if let length = video.lengthText {
                         Text(length)
@@ -126,7 +129,12 @@ struct YouTubeUpNextList: View {
                 if isUpNext {
                     Text("UP NEXT").font(.caption2.weight(.bold)).foregroundStyle(.tint)
                 }
-                Text(video.title).font(.callout.weight(.medium)).lineLimit(2).multilineTextAlignment(.leading)
+                Text(video.title)
+                    .font(.callout.weight(.medium))
+                    .lineLimit(4)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .multilineTextAlignment(.leading)
+                    .layoutPriority(1)
                 Group {
                     if let channel = video.author { Text(channel) }
                     Text([video.viewCountText, video.publishedText].compactMap { $0 }.joined(separator: " · "))
@@ -135,6 +143,7 @@ struct YouTubeUpNextList: View {
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             Spacer(minLength: 0)
         }
         .contentShape(.rect)
