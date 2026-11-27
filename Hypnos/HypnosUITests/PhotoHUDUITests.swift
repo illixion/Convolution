@@ -16,7 +16,7 @@ final class PhotoHUDUITests: XCTestCase {
         photo.tap()
         let enter = app.buttons["rave.hud.enter"]
         enter.require("Photo HUD control", timeout: 20).tap()
-        app.sliders["HUD size"].require("HUD size control", timeout: 15)
+        app.sliders["Stabilization"].require("HUD stabilization control", timeout: 15)
         app.buttons["rave.hud.return"].require("HUD return control")
         XCTAssertTrue(app.staticTexts["Showing in HUD"].exists)
         app.terminate()
