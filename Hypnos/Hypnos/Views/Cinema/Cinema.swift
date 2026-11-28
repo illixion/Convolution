@@ -349,7 +349,9 @@ final class Cinema {
     }
     /// Metres from the head to the screen.
     var screenDistance: Float = 15 {
-        didSet { save(); if !draggingScreen { refitScreen() } }
+        // Not saved per step of a drag (a defaults write mid-playback stalls the main thread):
+        // `hudPlacementSettled` saves when the wearer lets go.
+        didSet { if !draggingScreen { save(); refitScreen() } }
     }
     /// How far above eye level the screen's centre is placed, in degrees seen from
     /// the head (upright only; lying back, the screen goes where the eyes look). A

@@ -59,6 +59,8 @@ final class CinemaSpace {
     var dragStart: SIMD3<Float>?
     /// The Big Screen's centre when its grab bar's drag began.
     var screenDragStart: SIMD3<Float>?
+    /// Where the hand was in the room when the grab bar was pinched.
+    var screenDragHand: SIMD3<Float>?
     var resizeStart: Float?
     /// A video window's picture, fed by the player already playing in the window.
     var playerPicture = Entity()
@@ -235,9 +237,18 @@ final class CinemaSpace {
         }
         if value.entity === hudHandle {
             if cinema.mode == .bigScreen {
-                if screenDragStart == nil { screenDragStart = cinema.screenPose?.columns.3.xyz }
-                let movement = value.convert(value.translation3D, from: .local, to: sceneRoot)
-                if let screenDragStart { cinema.dragScreen(from: screenDragStart, by: movement) }
+                // The hand's own place in the room, not the gesture's translation: the bar moves and
+                // rescales with the screen as it is dragged, and a translation read in its moving
+                // local space fed each step of the screen back into the next (the screen swung
+                // between near and far, device 2026-11-28).
+                let hand = value.convert(value.location3D, from: .local, to: sceneRoot)
+                if screenDragStart == nil {
+                    screenDragStart = cinema.screenPose?.columns.3.xyz
+                    screenDragHand = hand
+                }
+                if let screenDragStart, let screenDragHand {
+                    cinema.dragScreen(from: screenDragStart, by: hand - screenDragHand)
+                }
                 return
             }
             if dragStart == nil { dragStart = cinema.hudOffset }
@@ -279,8 +290,8 @@ final class CinemaSpace {
     }
 
     func dragEnded(_ value: EntityTargetValue<DragGesture.Value>) {
-        if dragStart != nil || resizeStart != nil { cinema.hudPlacementSettled() }
-        dragStart = nil; screenDragStart = nil; resizeStart = nil; vrPanStart = nil
+        if dragStart != nil || resizeStart != nil || screenDragStart != nil { cinema.hudPlacementSettled() }
+        dragStart = nil; screenDragStart = nil; screenDragHand = nil; resizeStart = nil; vrPanStart = nil
     }
 
     // MARK: VR
