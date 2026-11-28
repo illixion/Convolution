@@ -1107,27 +1107,38 @@ final class Cinema {
         return headUp.y > 0.7 ? SIMD3(0, 1, 0) : headUp
     }
 
-    /// Moves the screen by the grab bar. visionOS already scales an
-    /// indirect drag by the target's distance, so the bar's own movement
-    /// (`start + movement`) is where the screen goes, kept within
-    /// `screenDistanceRange` and turned to face the head. The screen eases
-    /// toward it each frame (`dragEaseSeconds`), so hand jitter doesn't
-    /// jump it about. The screen keeps its angular size.
+    /// Moves the screen nearer or further by the grab bar, like pulling a real screen
+    /// toward you or pushing it away: only the hand's travel along the line from the head
+    /// to the screen counts, so sideways or vertical jitter can't swing its heading or
+    /// height, and the same hand movement always gives the same change of distance.
+    /// visionOS already scales an indirect drag by the target's distance, so the travel
+    /// (times `cinema.dragDistanceGain`) is metres of screen distance as it is. Kept
+    /// within `screenDistanceRange`; the screen eases toward it each frame
+    /// (`dragEaseSeconds`) and keeps its angular size.
     /// - Parameters:
     ///   - start: the screen's centre when the drag began.
-    ///   - movement: the drag's translation so far, in the space's metres.
+    ///   - movement: the hand's travel since then, in the space's metres.
     func dragScreen(from start: SIMD3<Float>, by movement: SIMD3<Float>) {
         guard let head = headPose?.columns.3.xyz else { return }
-        let toMoved = start + movement - head
-        let length = simd_length(toMoved)
-        guard length > 0.1 else { return }
-        let distance = min(max(length, Self.screenDistanceRange.lowerBound), Self.screenDistanceRange.upperBound)
-        let position = head + toMoved / length * distance
-        screenTarget = placedPose(at: position, head: head)
+        let toStart = start - head
+        let startDistance = simd_length(toStart)
+        guard startDistance > 0.1 else { return }
+        let line = toStart / startDistance
+        let gain = DebugTunables.number("cinema.dragDistanceGain", Float(1), range: 0.1 ... 5, step: 0.05,
+                                        label: "Big Screen grab bar: distance per metre of hand travel")
+        let along = simd_dot(movement, line) * gain
+        let distance = min(max(startDistance + along, Self.screenDistanceRange.lowerBound), Self.screenDistanceRange.upperBound)
+        screenTarget = placedPose(at: head + line * distance, head: head)
         draggingScreen = true
         screenDistance = distance
         draggingScreen = false
+        let now = CACurrentMediaTime()
+        if now - lastDragLog > 0.25 {
+            lastDragLog = now
+            logger.info("Cinema: drag hand \(movement.x, format: .fixed(precision: 2), privacy: .public) \(movement.y, format: .fixed(precision: 2), privacy: .public) \(movement.z, format: .fixed(precision: 2), privacy: .public) m, along \(along, format: .fixed(precision: 2), privacy: .public) m, distance \(distance, format: .fixed(precision: 1), privacy: .public) m")
+        }
     }
+    @ObservationIgnored private var lastDragLog: CFTimeInterval = 0
 
     /// How long the screen takes to catch up with the grab bar (time constant).
     private static let dragEaseSeconds: Float = 0.12
