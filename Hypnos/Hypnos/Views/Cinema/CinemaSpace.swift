@@ -417,7 +417,7 @@ final class CinemaSpace {
         let filmPicture = session.player.video.videoEntity
         // A film picture left here by a previous owner goes back to its
         // window, which re-adds it once it shows it again.
-        if cinema.owner != .film || !cinema.mode.showsPicture, filmPicture.parent === screen {
+        if cinema.owner != .film || !cinema.mode.showsPicture || cinema.screenStereo != nil, filmPicture.parent === screen {
             filmPicture.removeFromParent()
         }
         // A video window between players keeps the last one's picture.
@@ -427,7 +427,7 @@ final class CinemaSpace {
         // A stereo plane goes back to its window as soon as it isn't shown
         // here, or another engine (or the flat player) takes over.
         if stereoPictureEngine != nil,
-           !cinema.mode.showsPicture || cinema.owner == .film || cinema.owner == nil
+           !cinema.mode.showsPicture || cinema.owner == nil
             || cinema.screenStereo !== stereoPictureEngine {
             releaseStereoPicture()
         }
@@ -497,9 +497,22 @@ final class CinemaSpace {
         switch owner {
         case .film:
             let video = session.player.video
-            picture = filmPicture
-            aspect = video.pictureAspect ?? 16 / 9
+            // The feed waits for the flat renderer to be shown, 3D or not.
             video.pictureAttached = true
+            if let engine = cinema.screenStereo, let plane = engine.lendPicture() {
+                // The film's 3D picture (a disc's real pair or AI 3D) moves to the screen,
+                // plane and renderer, nothing reloading; the flat one steps aside.
+                if stereoPictureEngine !== engine {
+                    stereoPictureEngine = engine
+                    AppLogger.filmPlayer.info("Cinema: 3D picture on the big screen")
+                }
+                picture = plane
+                aspect = engine.pictureAspect ?? lastAspect(of: plane)
+                engine.noteLentPlaneWidth(cinema.pictureWidth)
+            } else {
+                picture = filmPicture
+                aspect = video.pictureAspect ?? 16 / 9
+            }
         case .video:
             if let engine = cinema.screenStereo, let plane = engine.lendPicture() {
                 if stereoPictureEngine !== engine {

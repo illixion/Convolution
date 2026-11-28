@@ -73,6 +73,8 @@ struct FilmPlayerView: View {
     /// The 3D picture has drawn its first frame (the flat picture is primed
     /// well before: its renderer, not the stereo engine, is what primes).
     @State private var stereoPictureShown = false
+    /// The engine drawing the 3D picture, lent to Big Screen's screen.
+    @State private var stereoEngine: Pseudo3DStereoEngine?
     /// This film's Smooth Motion choice in AI 3D; nil follows Settings → AI
     /// Features: the default, then Smart Activation by the film's frame rate.
     @State private var smoothMotionOverride: Bool?
@@ -238,13 +240,15 @@ struct FilmPlayerView: View {
                 session.saveSound()
                 closeCinema()
             }
-            // AI 3D draws in the window, so the big screen plays 2D.
-            .onChange(of: cinema.mode(for: .film)) { _, mode in
-                guard mode.showsPicture else { return }
-                if mode == .hud { installHUDControls() }
-                stopStereo()
-                let player = player
-                cinema.setSubtitles(CinemaSubtitles(controller: session.subtitles, time: { player.currentTime }), for: .film)
+            // Big Screen takes the 3D picture's plane from the window (`lendStereoPicture`); the
+            // HUD, which has no lending of its own for a film, plays 2D.
+            .onChange(of: lendKey) { old, new in
+                guard new.mode.showsPicture else { return }
+                if new.mode == .hud, old.mode != .hud {
+                    installHUDControls()
+                    stopStereo()
+                }
+                lendStereoPicture()
             }
             .onChange(of: chromeVisible, initial: true) { _, visible in
                 if cinema.owner == .film { cinema.hudFilmChromeVisible = visible }
@@ -586,7 +590,8 @@ struct FilmPlayerView: View {
                             guard session.stereoTapOwner == ObjectIdentifier(source) else { return }
                             player.setDepthBuffering(held)
                         },
-                        onFirstFrame: { stereoPictureShown = true }
+                        onFirstFrame: { stereoPictureShown = true },
+                        onEngine: { stereoEngine = $0 }
                     )
                     .background {
                         if stereoSubtitleStyle == .inPicture {
@@ -623,7 +628,7 @@ struct FilmPlayerView: View {
             filmTime: { player.currentTime },
             strip: {
                 FilmTransport(player: player, stereoEnabled: stereoSource != nil,
-                              onToggle3D: cinema.mode(for: .film).showsPicture ? nil : { stereoSource == nil ? startStereo() : stopStereo() },
+                              onToggle3D: cinema.mode(for: .film) == .hud ? nil : { stereoSource == nil ? startStereo() : stopStereo() },
                               smoothMotion: stereoSource != nil && smoothMotionApplies ? smoothMotion : nil,
                               onToggleSmoothMotion: { smoothMotionOverride = !smoothMotion },
                               markedRanges: skipper.markedRanges,
@@ -884,6 +889,27 @@ struct FilmPlayerView: View {
     private func failStereo(_ message: String, because reason: String) {
         AppLogger.filmPlayer.error("3D unavailable (\(reason, privacy: .public)): \(message, privacy: .public)")
         stereoFailure = message
+    }
+
+    private struct LendKey: Equatable {
+        var mode: CinemaMode
+        var engine: ObjectIdentifier?
+    }
+    private var lendKey: LendKey {
+        LendKey(mode: cinema.mode(for: .film), engine: stereoEngine.map(ObjectIdentifier.init))
+    }
+
+    /// Big Screen shows the 3D picture: the window's engine lends its plane (nil gives the
+    /// screen the flat picture back), and the screen's subtitles are drawn only when the
+    /// 3D picture doesn't draw them into itself.
+    private func lendStereoPicture() {
+        guard cinema.owner == .film, cinema.mode(for: .film).showsPicture else { return }
+        let lends = cinema.mode(for: .film) == .bigScreen ? stereoEngine : nil
+        cinema.setScreenStereo(lends, for: .film)
+        let player = player
+        let drawnInPicture = lends != nil && stereoSubtitleStyle == .inPicture
+        cinema.setSubtitles(drawnInPicture ? nil
+                            : CinemaSubtitles(controller: session.subtitles, time: { player.currentTime }), for: .film)
     }
 
     private func startStereo() {

@@ -351,6 +351,19 @@ final class Cinema {
     var screenDistance: Float = 15 {
         didSet { save(); if !draggingScreen { refitScreen() } }
     }
+    /// How far above eye level the screen's centre is placed, in degrees seen from
+    /// the head (upright only; lying back, the screen goes where the eyes look). A
+    /// real cinema screen is above the audience, so the wearer looks up at it, and the
+    /// screen stays upright, turned to face the wearer but not tipped. 0 is a level screen.
+    var screenElevationDegrees: Float = Cinema.defaultScreenElevation {
+        didSet {
+            guard screenElevationDegrees != oldValue else { return }
+            save()
+            reelevateScreen()
+        }
+    }
+    static let defaultScreenElevation: Float = 12
+    static let screenElevationRange: ClosedRange<Float> = 0 ... 35
     /// The distances the grab bar can take the screen to (the slider's are narrower).
     static let screenDistanceRange: ClosedRange<Float> = 2 ... 80
     @ObservationIgnored private var draggingScreen = false
@@ -468,6 +481,8 @@ final class Cinema {
         var hudWidth: Float?
         /// Optional: settings saved before it existed decode as off.
         var motionParallax: Bool?
+        /// Optional: settings saved before it existed take the default.
+        var screenElevationDegrees: Float?
     }
 
     private init() {
@@ -483,6 +498,8 @@ final class Cinema {
                 ?? ((settings.headLocked ?? false) ? .always : .off)
             hudStabilization = min(1, max(0, settings.hudStabilization ?? 1))
             motionParallax = settings.motionParallax ?? false
+            screenElevationDegrees = min(Self.screenElevationRange.upperBound,
+                                         max(Self.screenElevationRange.lowerBound, settings.screenElevationDegrees ?? Self.defaultScreenElevation))
             if let offset = settings.hudOffset, offset.count == 3,
                let width = settings.hudWidth, width.isFinite {
                 hudWidth = min(4, max(0.25, width))
@@ -501,7 +518,7 @@ final class Cinema {
                                 headLockedMode: headLockedMode.rawValue,
                                 hudStabilization: hudStabilization,
                                 hudOffset: [hudOffset.x, hudOffset.y, hudOffset.z], hudWidth: hudWidth,
-                                motionParallax: motionParallax)
+                                motionParallax: motionParallax, screenElevationDegrees: screenElevationDegrees)
         if let data = try? JSONEncoder().encode(settings) {
             HypnosDefaults.store.set(data, forKey: Self.defaultsKey)
         }
@@ -1067,9 +1084,16 @@ final class Cinema {
         // Upright, the screen goes level at eye height wherever the head
         // looks; lying back, it goes where the eyes look, tilted to face them.
         let look = -head.columns.2.xyz
-        let forward = screenUp.y > 0.99 ? (Self.horizontal(look) ?? look) : simd_normalize(look)
+        let upright = screenUp.y > 0.99
+        var forward = upright ? (Self.horizontal(look) ?? look) : simd_normalize(look)
+        if upright {
+            // Raised like a cinema screen's: the distance stays the distance, the
+            // direction tips up, and the pose below turns the screen to face the head.
+            let elevation = screenElevationDegrees * .pi / 180
+            forward = simd_normalize(forward * cosf(elevation) + SIMD3<Float>(0, sinf(elevation), 0))
+        }
         screenTarget = nil
-        screenPose = Self.pose(at: position + forward * screenDistance, facing: position, up: screenUp)
+        screenPose = placedPose(at: position + forward * screenDistance, head: position)
         logger.info("Cinema: screen placed \(self.screenDistance, format: .fixed(precision: 1), privacy: .public) m ahead, \(self.screenWidth, format: .fixed(precision: 1), privacy: .public) m wide, upright \(self.screenUp.y > 0.99, privacy: .public)")
     }
 
@@ -1097,7 +1121,7 @@ final class Cinema {
         guard length > 0.1 else { return }
         let distance = min(max(length, Self.screenDistanceRange.lowerBound), Self.screenDistanceRange.upperBound)
         let position = head + toMoved / length * distance
-        screenTarget = Self.pose(at: position, facing: head, up: screenUp)
+        screenTarget = placedPose(at: position, head: head)
         draggingScreen = true
         screenDistance = distance
         draggingScreen = false
@@ -1119,6 +1143,17 @@ final class Cinema {
         if simd_distance(from, to) < 0.002 { screenPose = target; screenTarget = nil }
     }
 
+    /// A changed elevation tips an upright screen up or down along its own heading, at
+    /// its own distance.
+    private func reelevateScreen() {
+        guard mode == .bigScreen, screenUp.y > 0.99, let screenPose, let head = headPose?.columns.3.xyz else { return }
+        let toScreen = screenPose.columns.3.xyz - head
+        guard let heading = Self.horizontal(toScreen) else { return }
+        let elevation = screenElevationDegrees * .pi / 180
+        let direction = simd_normalize(heading * cosf(elevation) + SIMD3<Float>(0, sinf(elevation), 0))
+        screenTarget = placedPose(at: head + direction * screenDistance, head: head)
+    }
+
     /// A changed distance moves the screen along its own heading from the listener.
     private func refitScreen() {
         guard let screenPose, let centre = listener else { return }
@@ -1129,6 +1164,14 @@ final class Cinema {
         var pose = screenPose
         pose.columns.3 = SIMD4(position, 1)
         self.screenPose = pose
+    }
+
+    /// The screen's pose at `position` for a head at `head`. Upright, the screen stands
+    /// straight up like a cinema's, turned to the head's side of it but never tipped
+    /// toward it, however high it hangs; lying back, it faces the head squarely.
+    private func placedPose(at position: SIMD3<Float>, head: SIMD3<Float>) -> simd_float4x4 {
+        let eye = screenUp.y > 0.99 ? SIMD3(head.x, position.y, head.z) : head
+        return Self.pose(at: position, facing: eye, up: screenUp)
     }
 
     /// A pose at `position` whose +z points at `eye`, with +y as near `up` as that allows.
@@ -1854,6 +1897,10 @@ struct CinemaSettings: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(String(format: "Screen distance: %.0f m", cinema.screenDistance)).font(.caption)
             Slider(value: $cinema.screenDistance, in: Cinema.screenDistanceRange, step: 1)
+        }
+        VStack(alignment: .leading, spacing: 2) {
+            Text(String(format: "Screen height: %.0f° above eye level", cinema.screenElevationDegrees)).font(.caption)
+            Slider(value: $cinema.screenElevationDegrees, in: Cinema.screenElevationRange, step: 1)
         }
         VStack(alignment: .leading, spacing: 2) {
             Text(String(format: "Screen size: %.0f° (%.1f m wide)", cinema.screenWidthDegrees, cinema.screenWidth))
