@@ -415,7 +415,7 @@ private struct MusicAlbumTile: View {
         VStack(alignment: .leading, spacing: 6) {
             NavigationLink(value: item) {
                 VStack(alignment: .leading, spacing: 6) {
-                    MusicArtwork(item: item, music: .shared)
+                    MusicArtwork(item: item, music: .shared, contentMode: item.Type == "MusicArtist" ? .fill : .fit)
                         .aspectRatio(1, contentMode: .fit)
                         .clipShape(RoundedRectangle(cornerRadius: item.Type == "MusicArtist" ? 200 : 10))
                     Text(item.Name).font(.headline).foregroundStyle(.primary).lineLimit(2)

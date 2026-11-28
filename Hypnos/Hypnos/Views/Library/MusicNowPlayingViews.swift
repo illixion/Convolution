@@ -543,12 +543,14 @@ struct MusicArtwork: View {
     let music: JellyfinMusicSession
     /// Pixels wide to ask the server for; the mini player window is big enough to want more than a grid tile.
     var maxWidth = 360
+    let contentMode: ContentMode
     @State private var image: MusicImage?
 
-    init(item: JellyfinMusicItem, music: JellyfinMusicSession, maxWidth: Int = 360) {
+    init(item: JellyfinMusicItem, music: JellyfinMusicSession, maxWidth: Int = 360, contentMode: ContentMode = .fill) {
         self.item = item
         self.music = music
         self.maxWidth = maxWidth
+        self.contentMode = contentMode
         let url = music.artworkURL(for: item, maxWidth: maxWidth)
         _image = State(initialValue: url.flatMap { MusicArtworkStore.shared.cachedImage(for: $0) })
     }
@@ -556,25 +558,27 @@ struct MusicArtwork: View {
     private var url: URL? { music.artworkURL(for: item, maxWidth: maxWidth) }
 
     var body: some View {
-        ZStack {
-            Color.gray.opacity(0.2)
-            fallback
-            if let image {
-                Image(decorative: image.cgImage, scale: 1)
-                    .resizable()
-                    .scaledToFill()
-                    .transition(.opacity)
+        // The background takes the proposed size. The artwork cannot expand it as the image loads.
+        Color.gray.opacity(0.2)
+            .overlay {
+                if let image {
+                    Image(decorative: image.cgImage, scale: 1)
+                        .resizable()
+                        .aspectRatio(contentMode: contentMode)
+                        .transition(.opacity)
+                } else {
+                    fallback
+                }
             }
-        }
-        .clipped()
-        .task(id: url) {
-            guard let url else { image = nil; return }
-            if let cached = MusicArtworkStore.shared.cachedImage(for: url) { image = cached; return }
-            // Another item on a reused view must not keep showing the last one's cover while this one loads.
-            image = nil
-            let loaded = await MusicArtworkStore.shared.image(for: url)
-            withAnimation(.easeOut(duration: 0.28)) { image = loaded }
-        }
+            .clipped()
+            .task(id: url) {
+                guard let url else { image = nil; return }
+                if let cached = MusicArtworkStore.shared.cachedImage(for: url) { image = cached; return }
+                // Another item on a reused view must not keep showing the last one's cover while this one loads.
+                image = nil
+                let loaded = await MusicArtworkStore.shared.image(for: url)
+                withAnimation(.easeOut(duration: 0.28)) { image = loaded }
+            }
     }
 
     private var fallback: some View {
