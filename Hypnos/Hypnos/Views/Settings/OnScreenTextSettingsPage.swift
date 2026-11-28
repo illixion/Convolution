@@ -59,7 +59,9 @@ struct OnScreenTextSettingsPage: View {
                 #endif
             }
 
-            kokoroSection
+            if OnScreenTextKokoro.isSupported {
+                kokoroSection
+            }
 
             Section {
                 voiceRow(nil)
@@ -148,7 +150,7 @@ struct OnScreenTextSettingsPage: View {
         } footer: {
             Text(kokoroDownloaded
                  ? "Natural-sounding English voices that run on this device. They use \(ByteCountFormatter.string(fromByteCount: kokoroSize, countStyle: .file)) of storage."
-                 : "Natural-sounding English voices that run on this device. About 100 MB, downloaded once from Hugging Face; preparing them the first time takes up to a minute.")
+                 : "Natural-sounding English voices that run on this device. About 100 MB, downloaded once from Hugging Face.")
         }
     }
 

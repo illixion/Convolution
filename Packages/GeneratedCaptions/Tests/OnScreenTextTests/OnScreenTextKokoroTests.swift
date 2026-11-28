@@ -53,3 +53,39 @@ struct OnScreenTextKokoroTests {
         narrator.stop()
     }
 }
+
+struct KokoroEnglishPhonemizerTests {
+    @Test func normalizesNumbersOrdinalsAndCurrency() {
+        #expect(KokoroEnglishPhonemizer.normalizeText("In 1998, 21st place won $50 and 3.5%.")
+            == "In nineteen ninety eight, twenty first place won fifty dollars and three point five percent.")
+        #expect(KokoroEnglishPhonemizer.normalizeText("Agent 007 paid $3.50.")
+            == "Agent zero zero seven paid three dollars and fifty cents.")
+    }
+
+    @Test func encodesPhonemesWithBosAndEos() {
+        let ids = KokoroEnglishPhonemizer.encode("həlˈO")
+        #expect(ids.first == 0)
+        #expect(ids.last == 0)
+        #expect(ids.count == 7)
+    }
+
+    @Test func resolvesLexiconInitialismsPossessivesAndOOVFallback() {
+        let lex = KokoroEnglishPhonemizer.Lexicon(
+            lower: [
+                "van": ["v", "ˈæ", "n"],
+                "cat": ["k", "ˈæ", "t"],
+                "boss": ["b", "ˈɑ", "s"],
+            ],
+            caseSensitive: [
+                "A": ["ˈA"], "I": ["ˈI"], "F": ["ˈɛ", "f"], "B": ["b", "ˈi"],
+            ]
+        )
+        let p = KokoroEnglishPhonemizer(us: lex, gb: nil)
+        #expect(p.phonemize("AI", british: false) == "ˈA ˈI")
+        #expect(p.phonemize("FBI", british: false) == "ˈɛf bˈi ˈI")
+        #expect(p.phonemize("cat's boss's", british: false) == "kˈæts bˈɑsᵻz")
+        let oov = p.phonemize("Blorptastic!", british: false)
+        #expect(!oov.isEmpty)
+        #expect(oov.hasSuffix("!"))
+    }
+}
