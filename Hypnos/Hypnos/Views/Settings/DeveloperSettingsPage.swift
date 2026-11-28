@@ -39,7 +39,7 @@ struct DeveloperSettingsPage: View {
             Section {
                 Toggle("Lossy Texture Compression", isOn: $appModel.useLossyTextureCompression)
             } footer: {
-                Text("Reduces GPU memory per image by ~2-4x using hardware lossy compression. Slight quality reduction. New images use the updated setting; existing windows are unaffected until reloaded.")
+                Text("Reduces GPU memory for supported photo-viewer textures with a slight loss in quality. Applies when a photo loads.")
             }
 
             Section {

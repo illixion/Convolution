@@ -413,7 +413,7 @@ struct GalleryGridView: View {
     @ViewBuilder
     private func thumbnailCell(for image: GalleryImage, cellSize: CGSize) -> some View {
         if appModel.isSelectingImages {
-            GalleryThumbnailView(image: image, size: cellSize)
+            GalleryThumbnailView(image: image, size: cellSize, gridSpacing: gridSpacing)
                 .overlay(alignment: .topTrailing) {
                     let isSelected = image.stashId.map { appModel.selectedImageIds.contains($0) } ?? false
                     Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
@@ -434,6 +434,7 @@ struct GalleryGridView: View {
             GalleryThumbnailView(
                 image: image,
                 size: cellSize,
+                gridSpacing: gridSpacing,
                 onTap: {
                     appModel.lastViewedImageId = image.id
                     onImageSelected?(image)

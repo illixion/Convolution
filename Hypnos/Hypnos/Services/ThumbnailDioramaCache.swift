@@ -57,8 +57,8 @@ final class ThumbnailDioramaCache {
     private var inFlight: [URL: Task<Pair?, Never>] = [:]
     private var diskLoads: [URL: Task<Pair?, Never>] = [:]
 
-    /// A thumbnail's depth map for the "3D Depth" style, which `DepthTileView`
-    /// turns into one displaced mesh. A class so NSCache can hold it.
+    /// A thumbnail's depth map for the "3D Depth" stereo renderer.
+    /// A class so NSCache can hold it.
     final class ThumbnailDepth: @unchecked Sendable {
         let map: StillDepthMap
         init(map: StillDepthMap) { self.map = map }
@@ -114,7 +114,7 @@ final class ThumbnailDioramaCache {
         diskLoads[url] = Task { await task.value }
         let pair = await task.value
         diskLoads.removeValue(forKey: url)
-        if let pair {
+        if let pair, !Task.isCancelled {
             let cost = approximateByteCount(pair.foreground) + approximateByteCount(pair.backdrop)
             cache.setObject(pair, forKey: url as NSURL, cost: cost)
         }
@@ -166,7 +166,7 @@ final class ThumbnailDioramaCache {
     func cachedOrDiskDepth(for url: URL) async -> ThumbnailDepth? {
         if let mem = depthCache.object(forKey: url as NSURL) { return mem }
         let map = await Task.detached(priority: .userInitiated) { Self.loadDepthFromDisk(for: url) }.value
-        guard let map else { return nil }
+        guard let map, !Task.isCancelled else { return nil }
         return storeDepth(map, for: url)
     }
 
@@ -187,6 +187,7 @@ final class ThumbnailDioramaCache {
             }
             return nil
         }
+        guard !Task.isCancelled else { return nil }
         Task.detached(priority: .utility) { Self.saveDepthToDisk(map, for: url) }
         return storeDepth(map, for: url)
     }
@@ -203,10 +204,14 @@ final class ThumbnailDioramaCache {
         inFlight.removeValue(forKey: url)
     }
 
-    func clearCache() {
+    func discardMemoryCache() {
         cache.removeAllObjects()
-        withoutSubject.removeAll()
         depthCache.removeAllObjects()
+    }
+
+    func clearCache() {
+        discardMemoryCache()
+        withoutSubject.removeAll()
         withoutDepth.removeAll()
         inFlight.values.forEach { $0.cancel() }
         inFlight.removeAll()

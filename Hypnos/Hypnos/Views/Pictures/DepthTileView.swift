@@ -14,6 +14,8 @@ import SwiftUI
 struct DepthTileView: View {
     nonisolated static let cornerRadius: CGFloat = 12
     nonisolated static let edgeFalloff: CGFloat = 14
+    /// Bound both RealityKit eye textures regardless of window and cell size.
+    nonisolated private static let maxEyePixels: CGFloat = 384
 
     let image: UIImage
     let depth: StillDepthMap
@@ -60,9 +62,14 @@ struct DepthTileView: View {
             guard let source = image.cgImage, size.width > 0, size.height > 0 else { return }
             let cellSize = size
             let map = depth
-            let cropped = await Task.detached(priority: .userInitiated) {
+            let crop = Task.detached(priority: .userInitiated) {
                 Self.crop(source: source, depth: map, cell: cellSize)
-            }.value
+            }
+            let cropped = await withTaskCancellationHandler {
+                await crop.value
+            } onCancel: {
+                crop.cancel()
+            }
             guard !Task.isCancelled else { return }
             prepared = cropped
         }
@@ -75,19 +82,21 @@ struct DepthTileView: View {
     }
 
     nonisolated private static func crop(source: CGImage, depth: StillDepthMap, cell: CGSize) -> CroppedSource? {
+        guard !Task.isCancelled else { return nil }
         let crop = RAVEDepthMesh.fillCrop(
             imageWidth: CGFloat(source.width), imageHeight: CGFloat(source.height), cell: cell
         )
         guard let croppedImage = RAVEDepthMesh.renderTexture(
-            source, crop: crop, cell: cell, cornerRadius: 0, maxPixels: 640
+            source, crop: crop, cell: cell, cornerRadius: 0, maxPixels: maxEyePixels
         ) else { return nil }
 
         let values = depth.preciseValues ?? depth.values.map { Float($0) / 255 }
         guard depth.width > 1, depth.height > 1, values.count == depth.width * depth.height else { return nil }
-        let outWidth = max(2, Int((CGFloat(depth.width) * crop.width).rounded()))
-        let outHeight = max(2, Int((CGFloat(depth.height) * crop.height).rounded()))
+        let outWidth = max(2, min(croppedImage.width, Int((CGFloat(depth.width) * crop.width).rounded())))
+        let outHeight = max(2, min(croppedImage.height, Int((CGFloat(depth.height) * crop.height).rounded())))
         var output = [Float](repeating: 0, count: outWidth * outHeight)
         for y in 0..<outHeight {
+            guard !Task.isCancelled else { return nil }
             let v = crop.minY + (CGFloat(y) / CGFloat(outHeight - 1)) * crop.height
             let sy = Float(v) * Float(depth.height - 1)
             let y0 = Int(sy), y1 = min(y0 + 1, depth.height - 1), fy = sy - Float(y0)

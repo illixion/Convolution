@@ -840,10 +840,8 @@ class AppModel {
 
     /// Gallery thumbnail rendering style. `.flat` is a regular 2D
     /// thumbnail; `.diorama` overlays a foreground-popped subject layer
-    /// for Apple TV-style parallax; `.depth` renders each thumbnail as one
-    /// mesh displaced by the depth model's map (`DepthTileView`).
-    /// Forced to `.flat` when `effectiveReduceMotion` is true — read
-    /// `effectiveThumbnailStyle` at use sites.
+    /// for Apple TV-style parallax; `.depth` renders two stereo eyes from
+    /// the depth model's map. Views read `effectiveThumbnailStyle`.
     var thumbnailStyle: ThumbnailStyle {
         didSet {
             if thumbnailStyle != oldValue {
@@ -864,7 +862,7 @@ class AppModel {
 
     var effectiveThumbnailStyle: ThumbnailStyle {
         guard PlatformCapabilities.supportsDiorama else { return .flat }
-        return effectiveReduceMotion ? .flat : thumbnailStyle
+        return effectiveReduceMotion || (respectMemoryAlerts && thumbnailMemoryPressure) ? .flat : thumbnailStyle
     }
 
     var effectiveThumbnailDiorama: Bool {
@@ -1643,10 +1641,10 @@ class AppModel {
             ? HypnosDefaults.store.bool(forKey: "respectMemoryAlerts")
             : true
 
-        // Load lossy texture compression (default: false — opt-in since it's a quality tradeoff)
+        // Enable lossy texture compression by default and preserve explicit choices.
         let loadedUseLossyTextureCompression = HypnosDefaults.store.object(forKey: "useLossyTextureCompression") != nil
             ? HypnosDefaults.store.bool(forKey: "useLossyTextureCompression")
-            : false
+            : true
 
         // Load global visual adjustments
         let loadedGlobalVisualAdjustments: VisualAdjustments
@@ -1905,17 +1903,21 @@ class AppModel {
     // MARK: - DispatchSource Memory Pressure
 
     /// Dispatch source for system memory pressure events.
-    /// Monitors .critical events for logging and diagnostics.
     private var memoryPressureSource: (any DispatchSourceMemoryPressure)?
+    private var thumbnailMemoryPressure = false
+    @ObservationIgnored private var thumbnailRecovery: Task<Void, Never>?
 
     private func setupMemoryPressureSource() {
         let source = DispatchSource.makeMemoryPressureSource(
-            eventMask: [.warning, .critical],
+            eventMask: [.normal, .warning, .critical],
             queue: .main
         )
         source.setEventHandler { [weak self] in
             guard let self else { return }
             let event = source.data
+            #if os(visionOS)
+            self.updateThumbnailMemoryPressure(event)
+            #endif
 
             if event.contains(.critical) {
                 AppLogger.appModel.warning("DispatchSource: critical memory pressure (respectMemoryAlerts=\(self.respectMemoryAlerts, privacy: .public))")
@@ -1950,6 +1952,25 @@ class AppModel {
         source.resume()
         memoryPressureSource = source
     }
+
+    #if os(visionOS)
+    private func updateThumbnailMemoryPressure(_ event: DispatchSource.MemoryPressureEvent) {
+        if event.contains(.critical) || event.contains(.warning) {
+            thumbnailRecovery?.cancel()
+            thumbnailRecovery = nil
+            guard event.contains(.critical), !thumbnailMemoryPressure else { return }
+            thumbnailMemoryPressure = true
+            ThumbnailDioramaCache.shared.discardMemoryCache()
+        } else if event.contains(.normal), thumbnailMemoryPressure, thumbnailRecovery == nil {
+            // Avoid rebuilding the whole gallery on a brief dip in pressure.
+            thumbnailRecovery = Task { [weak self] in
+                do { try await Task.sleep(for: .seconds(15)) } catch { return }
+                self?.thumbnailMemoryPressure = false
+                self?.thumbnailRecovery = nil
+            }
+        }
+    }
+    #endif
 
     // MARK: - Memory Pressure Downscale (Backgrounded Windows Only)
 

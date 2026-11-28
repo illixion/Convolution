@@ -19,6 +19,7 @@ struct GalleryThumbnailView: View {
     /// never cropped in advance — `scaledToFill` center-crops it to whatever
     /// the cell is, so one cached thumbnail (and one diorama) serves both.
     var size: CGSize = CGSize(width: 200, height: 200)
+    let gridSpacing: CGFloat
     var onTap: (() -> Void)? = nil
     /// Runs the context menu's Quick Look item. Receives the cell's
     /// already-loaded thumbnail bitmap (if available) so the Quick Look
@@ -100,7 +101,12 @@ struct GalleryThumbnailView: View {
         .cornerRadius(12)
         .clipped()
         .contentShape(Rectangle())
-        .thumbnailHoverEffect(reduceMotion: appModel.effectiveReduceMotion)
+        // Each neighbor gets at most half the gap to grow into. Leave a
+        // little breathing room during the handoff between hovered tiles.
+        .thumbnailHoverEffect(
+            reduceMotion: appModel.effectiveReduceMotion,
+            scale: min(1.08, 1 + max(0, gridSpacing - 2) / max(size.width, size.height, 1))
+        )
         // Hidden under its Quick Look, except a 3D tile: the pop rests in
         // front of the tiles and fades out over the cell when it closes, so
         // the tile has to be there already to take over.
@@ -122,26 +128,35 @@ struct GalleryThumbnailView: View {
                 contextMenuItems { onQuickLook?(loadedImage) }
             }
         }
-        .task {
-            // Load base thumbnail and any cached diorama in parallel so a
-            // disk-warm pair lands in the same render commit as the base —
-            // no foreground pop-in on scroll.
+        .task(id: appModel.effectiveThumbnailStyle) {
+            depth = nil
+            dioramaPair = nil
+            // Load 3D data alongside the base. Depth and Diorama each use
+            // their own cache, so a depth tile doesn't retain both.
             async let baseTask: Void = loadThumbnail()
-            async let cachedDioramaTask: ThumbnailDioramaCache.Pair? = preloadCachedDiorama()
-            async let cachedDepthTask: ThumbnailDioramaCache.ThumbnailDepth? = preloadCachedDepth()
-            _ = await baseTask
-            let cachedDepth = await cachedDepthTask
-            if let cachedDepth { depth = cachedDepth }
-            let cachedPair = await cachedDioramaTask
-            if usesDepth {
-                // A pair left from the Diorama style shows until depth lands;
-                // none is generated for this style (one model pass per cell).
+            if appModel.effectiveThumbnailDepth {
+                let cachedDepth = await ThumbnailDioramaCache.shared.cachedOrDiskDepth(for: image.thumbnailURL)
+                await baseTask
+                guard !Task.isCancelled else { return }
+                depth = cachedDepth
+                if depth != nil { return }
+                if RAVEStillDepthEstimator.shared.isModelAvailable {
+                    await generateDepthIfPossible()
+                    guard depth == nil, !Task.isCancelled else { return }
+                    let cachedPair = await preloadCachedDiorama()
+                    guard !Task.isCancelled else { return }
+                    dioramaPair = cachedPair
+                    return
+                }
+            }
+            if showsDiorama {
+                let cachedPair = await preloadCachedDiorama()
+                await baseTask
+                guard !Task.isCancelled else { return }
                 dioramaPair = cachedPair
-                if cachedDepth == nil { await generateDepthIfPossible() }
-            } else if let cachedPair {
-                dioramaPair = cachedPair
+                if cachedPair == nil { await generateDioramaIfPossible() }
             } else {
-                await generateDioramaIfPossible()
+                await baseTask
             }
         }
         .onDisappear {
@@ -175,17 +190,6 @@ struct GalleryThumbnailView: View {
             .offset(z: lift + 2)
     }
 
-    /// `.depth` with a model to run it. Without one the style behaves as
-    /// `.diorama`, so choosing it before installing a model isn't a dead end.
-    private var usesDepth: Bool {
-        appModel.effectiveThumbnailDepth && RAVEStillDepthEstimator.shared.isModelAvailable
-    }
-
-    private func preloadCachedDepth() async -> ThumbnailDioramaCache.ThumbnailDepth? {
-        guard appModel.effectiveThumbnailDepth else { return nil }
-        return await ThumbnailDioramaCache.shared.cachedOrDiskDepth(for: image.thumbnailURL)
-    }
-
     private func generateDepthIfPossible() async {
         guard let loadedImage else { return }
         do { try await Task.sleep(for: Self.depthRequestDelay) } catch { return }
@@ -198,8 +202,7 @@ struct GalleryThumbnailView: View {
     /// no cached pair exists, in which case the caller falls through to
     /// `generateDioramaIfPossible()` for cold generation.
     private func preloadCachedDiorama() async -> ThumbnailDioramaCache.Pair? {
-        guard appModel.effectiveThumbnailDiorama || appModel.effectiveThumbnailDepth else { return nil }
-        return await ThumbnailDioramaCache.shared.cachedOrDisk(for: image.thumbnailURL, maxPixelSize: Self.thumbnailMaxSize)
+        await ThumbnailDioramaCache.shared.cachedOrDisk(for: image.thumbnailURL, maxPixelSize: Self.thumbnailMaxSize)
     }
 
     /// Cold-path generation: kicks off Vision-driven foreground/backdrop
@@ -220,6 +223,7 @@ struct GalleryThumbnailView: View {
     }
 
     private func loadThumbnail() async {
+        guard loadedImage == nil, !Task.isCancelled else { return }
         if image.thumbnailURL.isFileURL {
             // Local files: use efficient downsampling path
             if let result = await ImageLoader.shared.loadThumbnailWithData(from: image.thumbnailURL) {
@@ -251,6 +255,7 @@ struct GalleryThumbnailView: View {
     /// its true ratio so the original-aspect grid lays this item out correctly
     /// from the first frame next time.
     private func show(_ bitmap: UIImage) {
+        guard !Task.isCancelled else { return }
         loadedImage = bitmap
         guard image.reportedAspectRatio == nil, bitmap.size.height > 0 else { return }
         MediaAspectStore.shared.record(ratio: bitmap.size.width / bitmap.size.height, for: image.identity)

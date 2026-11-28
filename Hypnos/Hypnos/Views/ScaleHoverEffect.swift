@@ -13,11 +13,13 @@ import SwiftUI
 #if os(visionOS)
 
 struct ScaleHoverEffect: CustomHoverEffect {
+    var scale: CGFloat = 1.08
+
     func body(content: Content) -> some CustomHoverEffect {
         content.hoverEffect { effect, isActive, proxy in
             effect.animation(.easeOut(duration: 0.2)) {
                 $0.scaleEffect(
-                    isActive ? CGSize(width: 1.08, height: 1.08) : CGSize(width: 1, height: 1),
+                    isActive ? CGSize(width: scale, height: scale) : CGSize(width: 1, height: 1),
                     anchor: .center
                 )
             }
@@ -53,14 +55,18 @@ extension View {
     /// How a thumbnail reacts to the gaze: `ScaleHoverEffect`, or a plain
     /// highlight with Reduce Motion on.
     @ViewBuilder
-    func thumbnailHoverEffect(reduceMotion: Bool = false) -> some View {
+    func thumbnailHoverEffect(reduceMotion: Bool = false, scale: CGFloat = 1.08) -> some View {
         #if os(macOS)
         hoverEffect(ScaleHoverEffect())
         #else
         if reduceMotion {
             hoverEffect(.highlight)
         } else {
+            #if os(visionOS)
+            hoverEffect(ScaleHoverEffect(scale: scale))
+            #else
             hoverEffect(ScaleHoverEffect())
+            #endif
         }
         #endif
     }
