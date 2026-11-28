@@ -13,6 +13,7 @@
 		F1000000000000000000001F /* RAVESearch in Frameworks */ = {isa = PBXBuildFile; productRef = F1000000000000000000001C /* RAVESearch */; };
 		F1000000000000000000002C /* RAVEWatch in Frameworks */ = {isa = PBXBuildFile; productRef = F1000000000000000000002B /* RAVEWatch */; };
 		AA1900000000000000000001 /* TopShelfContentProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1900000000000000000002 /* TopShelfContentProvider.swift */; };
+		AA1A00000000000000000010 /* HypnosWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = F10000000000000000000010 /* HypnosWatch.app */; platformFilters = (ios, ); settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 		AA1900000000000000000003 /* HypnosTopShelf.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = AA1900000000000000000004 /* HypnosTopShelf.appex */; platformFilters = (tvos, ); settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 		AA05000000000000000000B3 /* RAVEDiagnostics in Frameworks */ = {isa = PBXBuildFile; productRef = AA05000000000000000000B2 /* RAVEDiagnostics */; };
 		AA05000000000000000000C3 /* RAVEPanel in Frameworks */ = {isa = PBXBuildFile; platformFilters = (xros, ); productRef = AA05000000000000000000C2 /* RAVEPanel */; };
@@ -238,10 +239,12 @@
 				AA16000000000000000000A1 /* Embed FFmpeg decoders (sideload only) */,
 				AA16000000000000000000A2 /* Sideload ATS policy */,
 				AA1900000000000000000008 /* Embed App Extensions */,
+				AA1A00000000000000000011 /* Embed Watch Content */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				AA1A00000000000000000012 /* PBXTargetDependency */,
 				AA1900000000000000000009 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
@@ -416,6 +419,7 @@
 /* End PBXProject section */
 
 /* Begin PBXCopyFilesBuildPhase section */
+		AA1A00000000000000000011 /* Embed Watch Content */ = {isa = PBXCopyFilesBuildPhase; buildActionMask = 2147483647; dstPath = "$(CONTENTS_FOLDER_PATH)/Watch"; dstSubfolderSpec = 16; files = (AA1A00000000000000000010 /* HypnosWatch.app in Embed Watch Content */, ); name = "Embed Watch Content"; runOnlyForDeploymentPostprocessing = 0; };
 		AA1900000000000000000008 /* Embed App Extensions */ = {isa = PBXCopyFilesBuildPhase; buildActionMask = 2147483647; dstPath = ""; dstSubfolderSpec = 13; files = (AA1900000000000000000003 /* HypnosTopShelf.appex in Embed App Extensions */, ); name = "Embed App Extensions"; runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXCopyFilesBuildPhase section */
 
@@ -514,6 +518,7 @@
 			target = F10000000000000000000013 /* HypnosWatch */;
 			targetProxy = F1000000000000000000002A /* PBXContainerItemProxy */;
 		};
+		AA1A00000000000000000012 /* PBXTargetDependency */ = {isa = PBXTargetDependency; platformFilters = (ios, ); target = F10000000000000000000013 /* HypnosWatch */; targetProxy = F1000000000000000000002A /* PBXContainerItemProxy */; };
 		AA1900000000000000000009 /* PBXTargetDependency */ = {isa = PBXTargetDependency; platformFilters = (tvos, ); target = AA1900000000000000000006 /* HypnosTopShelf */; targetProxy = AA1900000000000000000005 /* PBXContainerItemProxy */; };
 		AA08000000000000000000EA /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
