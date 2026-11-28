@@ -139,6 +139,7 @@ final class ForearmSleeve {
         self.remote = remote
         spaceHeadPose = headPose
         let wearer = wearers[remote.kind] ?? RAVESleeveWearer(layout: remote.layout)
+        wearer.host.sleeve.tuning.maxInputSpeed = 0.45
         // Tile poses are expressed relative to the tracked wrist. RealityKit
         // places the wrist even when a room change rebases ARKit's world origin.
         // Keep the sleeve's smoothing, including when the arm is at rest.

@@ -44,7 +44,8 @@ final class CinemaRemote: SleeveRemote {
 
     let kind = "cinema"
     let layout: RAVESleeveLayout = {
-        var page = RAVESleevePresets.mediaRemote(skipSeconds: CinemaRemote.skipSeconds)
+        // Match the hold on the regular visionOS player controls.
+        var page = RAVESleevePresets.mediaRemote(skipSeconds: CinemaRemote.skipSeconds, seekHoldSeconds: 0.4)
         page.rows.removeAll { row in row.contains { $0.id == Tile.title } }
         let controls = RAVESleevePage("cinema.controls", title: "Cinema", rows: [
             [RAVESleeveTile(Tile.volume, .slider(RAVESleeveAction(RAVESleevePresets.MediaAction.volume)),
@@ -61,12 +62,9 @@ final class CinemaRemote: SleeveRemote {
         return RAVESleeveLayout(outer: [page], inner: [controls])
     }()
 
-    /// Where the seek bar is being dragged to; applied when it is let go, so a
-    /// drag is one seek and not one per frame.
-    private var scrub: Float?
-    private var scrubSeen: TimeInterval = 0
     /// The player this frame, read once in `refresh`.
     private var current: Player?
+    private var sameItem = false
 
     private let logger = DebugLogger(subsystem: "com.illixion.hypnos", category: "Sleeve")
 
@@ -76,6 +74,12 @@ final class CinemaRemote: SleeveRemote {
 
     func refresh(_ wearer: RAVESleeveWearer) {
         let player = Player.current
+        sameItem = current?.identity == player?.identity
+        if !sameItem {
+            for source in [RAVESleeveInputSource.indirect, .touch] {
+                wearer.host.sleeve.pressEnded(Tile.progress, now: CACurrentMediaTime(), source: source, cancelled: true)
+            }
+        }
         current = player
         guard let player else {
             for id in [Tile.progress, Tile.back, Tile.playPause, Tile.forward, Tile.next, Tile.volume,
@@ -86,8 +90,8 @@ final class CinemaRemote: SleeveRemote {
         }
         let duration = player.duration
         let seekable = duration > 0
-        let fraction = scrub ?? (seekable ? Float(min(max(player.time / duration, 0), 1)) : 0)
-        let shownTime = scrub.map { Double($0) * duration } ?? player.time
+        let fraction = seekable ? Float(min(max(player.time / duration, 0), 1)) : 0
+        let shownTime = wearer.sleeve.sliderPreview(Tile.progress).map { Double($0) * duration } ?? player.time
         set(wearer, Tile.progress, RAVESleeveTileState(
             fraction: fraction,
             text: seekable ? "\(Self.clock(shownTime)) / \(Self.clock(duration))" : Self.clock(shownTime),
@@ -100,7 +104,7 @@ final class CinemaRemote: SleeveRemote {
                                                      text: player.isMuted ? "Muted" : "Volume \(Int((player.volume * 100).rounded()))%"))
         set(wearer, SpaceTile.stabilization, RAVESleeveTileState(
             fraction: Cinema.shared.hudStabilization,
-            text: "\(Int((Cinema.shared.hudStabilization * 100).rounded()))%",
+            text: "Stabilization \(Int((Cinema.shared.hudStabilization * 100).rounded()))%",
             disabled: Cinema.shared.mode != .hud))
     }
 
@@ -138,8 +142,9 @@ final class CinemaRemote: SleeveRemote {
             logger.info("Sleeve: next by \(event.source.rawValue, privacy: .public)")
             player.playNext()
         case (Action.seek, .value(let fraction)):
-            scrub = fraction
-            scrubSeen = CACurrentMediaTime()
+            guard sameItem, wearer.snapshot?.isTracked == true,
+                  wearer.snapshot?.tiles.contains(where: { $0.tile.id == Tile.progress && $0.opacity > 0.5 }) == true else { return }
+            player.seek(toFraction: Double(fraction))
         case (Action.volume, .value(let fraction)):
             player.setVolume(Double(fraction))
         default:
@@ -147,18 +152,7 @@ final class CinemaRemote: SleeveRemote {
         }
     }
 
-    func stepped(_ wearer: RAVESleeveWearer) {
-        // The seek bar let go: one seek, to where it was left.
-        guard let fraction = scrub else { return }
-        let held = wearer.snapshot?.tiles.first { $0.tile.id == Tile.progress }?.isPressed ?? false
-        if !held, CACurrentMediaTime() - scrubSeen > 0.12 {
-            scrub = nil
-            current?.seek(toFraction: Double(fraction))
-        }
-    }
-
     func released() {
-        scrub = nil
         current = nil
     }
 
@@ -175,6 +169,12 @@ final class CinemaRemote: SleeveRemote {
 /// picture is in the space. The same calls its own controls make.
 @MainActor
 private struct Player {
+    enum Identity: Equatable {
+        case film(String)
+        case video(ObjectIdentifier, String)
+    }
+
+    let identity: Identity
     let isPlaying: Bool
     let time: Double
     let duration: Double
@@ -198,6 +198,7 @@ private struct Player {
             guard let item = session.loadedItem else { return nil }
             let player = session.player
             return Player(
+                identity: .film(item.id),
                 isPlaying: player.isPlaying,
                 time: player.currentTime, duration: player.duration,
                 volume: Double(player.volume), isMuted: false, canPlayNext: false,
@@ -215,6 +216,7 @@ private struct Player {
         case .video(let id):
             guard let model = cinema.hudVideoModel, ObjectIdentifier(model) == id else { return nil }
             return Player(
+                identity: .video(id, model.video.identity),
                 isPlaying: !model.isPaused,
                 time: model.currentTime, duration: model.duration,
                 volume: model.isMuted ? 0 : model.volume, isMuted: model.isMuted,
