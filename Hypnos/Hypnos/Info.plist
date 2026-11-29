@@ -45,7 +45,7 @@
 	<key>NSHandsTrackingUsageDescription</key>
 	<string>Convolution reads your hands to show the player's remote on your forearm in HUD and Big Screen, and to let you press it with a finger.</string>
 	<key>NSWorldSensingUsageDescription</key>
-	<string>This is used to determine window locking state to improve user experience.</string>
+	<string>Convolution follows where your head is to place 3D pictures and the big screen in front of you, and to tell when a window is locked in place.</string>
 	<key>UIWantsDetailedSurfaceInfo</key>
 	<true/>
 	<!-- Jellyfin music keeps playing when no window of the app is in front.

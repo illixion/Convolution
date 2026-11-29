@@ -1,0 +1,66 @@
+{
+  "app": "hypnos",
+  "languages": [
+    "en",
+    "de",
+    "ja",
+    "ru"
+  ],
+  "catalogs": [
+    {
+      "path": "Hypnos/Hypnos/Localizable.xcstrings",
+      "targets": [
+        "Hypnos"
+      ]
+    },
+    {
+      "path": "Hypnos/Hypnos/AppShortcuts.xcstrings",
+      "targets": [
+        "Hypnos"
+      ],
+      "sync": false
+    },
+    {
+      "path": "Hypnos/Hypnos/InfoPlist.xcstrings",
+      "targets": [
+        "Hypnos"
+      ],
+      "sync": false
+    }
+  ],
+  "sync": {
+    "project": "Hypnos/Hypnos.xcodeproj",
+    "scheme": "Hypnos",
+    "configuration": "Release",
+    "destinations": [
+      "generic/platform=iOS",
+      "generic/platform=visionOS"
+    ],
+    "buildSettings": {
+      "PRIVATE_API_CONDITION": "",
+      "YOUTUBE_CONDITION": "",
+      "FFMPEG_CONDITION": "",
+      "DOVI_CONDITION": "",
+      "NC_MODELS_CONDITION": "",
+      "DTSX_CONDITION": "",
+      "GEN3D_CONDITION": "",
+      "ARBITRARY_LOADS_CONDITION": "",
+      "HOMEKIT_ENTITLEMENTS": ""
+    }
+  },
+  "doNotTranslate": [
+    "Convolution",
+    "Stash",
+    "Jellyfin",
+    "Nextcloud",
+    "Home Assistant",
+    "HomeKit",
+    "Photos",
+    "MV-HEVC",
+    "SBS",
+    "HDR",
+    "Vergence",
+    "Persona"
+  ],
+  "translatorNotes": "Convolution is a media viewer for Apple Vision Pro, iPhone and iPad. It browses the user's own photo and video libraries (the Photos library on the device, files on the device, and the user's own Stash, Nextcloud and Jellyfin servers) and turns ordinary 2D pictures and videos into 3D. Users are enthusiasts who run their own media servers; keep the tone plain and friendly. Vocabulary: '3D' and 'stereo' mean stereoscopic 3D (a separate image for each eye), never a 3D model unless the text says 'model'. 'Spatial photo' and 'spatial video' are Apple's terms for the 3D formats Apple Vision Pro plays: use Apple's own wording in each language. 'Depth' is the per-pixel distance map an AI model estimates from a flat picture; 'AI 3D' is the app's name for 3D made from that depth, and 'Spatial 3D' is the system's own conversion: translate '3D' as '3D' and keep 'AI' as 'AI' (Japanese may use 'AI'). 'Convert' and 'conversion' mean turning 2D into 3D (or one video format into another), never currency or units. 'Pre-processed' 3D is computed ahead of playback, 'real-time' 3D while playing. 'Immersive' and 'immersive space' are Apple's visionOS terms (a full or mixed space around the wearer, not a window). 'Big Screen' is a large virtual cinema screen; 'HUD' is a head-locked overlay. 'Object audio' is surround sound with positioned sound objects; 'head-tracked' means sound stays in place as the head turns. 'Library' is the Jellyfin film, show and music library; 'Pictures' and 'Videos' are the photo and video grids. Stash, Jellyfin and Nextcloud are server products: keep their names, and keep their own terms (scene, performer, studio, tag, gallery) in Stash's sense. 'Rating', the activity counter and 'organized' are Stash metadata. 'Sleeve' is the remote worn on the forearm in an immersive space. Keep units, codec names and resolutions (HEVC, 4K, fps, Hz) as they are."
+}

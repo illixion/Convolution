@@ -1,0 +1,22 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "Open a ${applicationName} window" : {
+      "comment" : "Siri / Shortcuts phrase that opens a new main window. Keep ${applicationName} as is.",
+      "extractionState" : "manual"
+    },
+    "Open a new ${applicationName} window" : {
+      "comment" : "Siri / Shortcuts phrase that opens a new main window. Keep ${applicationName} as is.",
+      "extractionState" : "manual"
+    },
+    "Open the main ${applicationName} window" : {
+      "comment" : "Siri / Shortcuts phrase that opens a new main window. Keep ${applicationName} as is.",
+      "extractionState" : "manual"
+    },
+    "Summon ${applicationName}" : {
+      "comment" : "Siri / Shortcuts phrase that opens a new main window. Keep ${applicationName} as is.",
+      "extractionState" : "manual"
+    }
+  },
+  "version" : "1.0"
+}

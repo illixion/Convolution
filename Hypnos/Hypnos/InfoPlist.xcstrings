@@ -1,0 +1,69 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "CFBundleDisplayName" : {
+      "shouldTranslate" : false
+    },
+    "NSHandsTrackingUsageDescription" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Convolution reads your hands to show the player's remote on your forearm in HUD and Big Screen, and to let you press it with a finger."
+          }
+        }
+      }
+    },
+    "NSHomeKitUsageDescription" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Convolution uses HomeKit, only if you turn it on, to set accessories such as lights and a smart plug when the sleep timer ends."
+          }
+        }
+      }
+    },
+    "NSLocalNetworkUsageDescription" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Convolution connects to the media servers you configure so you can browse and stream your own libraries, and to your other devices running Convolution when you send settings between them with Device Setup."
+          }
+        }
+      }
+    },
+    "NSMotionUsageDescription" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Convolution follows your headphones’ head movement so spatial audio stays in place when you turn your head."
+          }
+        }
+      }
+    },
+    "NSPhotoLibraryUsageDescription" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Convolution shows your photos and videos, and on Apple Vision Pro converts them to 3D. Your library is read on this device only — nothing is uploaded."
+          }
+        }
+      }
+    },
+    "NSWorldSensingUsageDescription" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Convolution follows where your head is to place 3D pictures and the big screen in front of you, and to tell when a window is locked in place."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

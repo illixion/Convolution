@@ -1,0 +1,5768 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    " · " : {
+
+    },
+    "%@ (Failed)" : {
+      "comment" : "A subtitle track that failed to load"
+    },
+    "%@ (Image, unsupported)" : {
+      "comment" : "A subtitle track made of pictures, which can't be shown"
+    },
+    "%@ (Loading…)" : {
+      "comment" : "A subtitle track that is loading"
+    },
+    "%@ (from its name)" : {
+      "comment" : "VR photo menu item: the format the file's name suggests, such as VR180 Side by Side."
+    },
+    "%@ (missing)" : {
+      "comment" : "A chosen depth model that is no longer installed; the argument is its name."
+    },
+    "%@ Mono" : {
+      "comment" : "VR photo format: a projection such as VR360, one picture for both eyes."
+    },
+    "%@ Over-Under" : {
+      "comment" : "VR photo format: a projection such as VR180, with one eye above the other."
+    },
+    "%@ Override: %@" : {
+      "comment" : "Tooltip: the resolution setting, then the override chosen, such as 4K.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ Override: %2$@"
+          }
+        }
+      }
+    },
+    "%@ Rule" : {
+
+    },
+    "%@ SDH" : {
+      "comment" : "Subtitle track name: a language, then SDH (subtitles for the deaf and hard of hearing)"
+    },
+    "%@ Side by Side" : {
+      "comment" : "VR photo format: a projection such as VR180, with both eyes side by side."
+    },
+    "%@ Try Rebuild Library Index in the Filters tab." : {
+      "comment" : "Photos library index error; the argument is the error, such as 'Couldn't index your photo library.'; Rebuild Library Index is a button"
+    },
+    "%@ fps" : {
+      "comment" : "Smart activation rule condition, joined with others by ' · '; the argument is a frame rate or range such as 24–30"
+    },
+    "%@ fps or less" : {
+      "comment" : "Smart activation rule condition, joined with others by ' · '"
+    },
+    "%@ fps or more" : {
+      "comment" : "Smart activation rule condition, joined with others by ' · '"
+    },
+    "%@ left" : {
+      "comment" : "Time left to watch; the argument is a runtime such as 42 min"
+    },
+    "%@ on %@" : {
+      "comment" : "A user name, then the server it signs in to.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ on %2$@"
+          }
+        }
+      }
+    },
+    "%@ on this device. The files are also in the Files app, under Convolution › Videos › Jellyfin." : {
+      "comment" : "The argument is a size such as 4.2 GB; Convolution, Videos and Jellyfin are folder names"
+    },
+    "%@ seconds analyzed ahead" : {
+      "comment" : "How far ahead of playback the audio has been analyzed for AI captions"
+    },
+    "%@ seconds read ahead" : {
+      "comment" : "How far ahead of playback the on-screen text has been read"
+    },
+    "%@ surround audio" : {
+      "comment" : "Accessibility; the argument is a channel layout such as 5.1"
+    },
+    "%@ · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$@"
+          }
+        }
+      }
+    },
+    "%@ · Now %@" : {
+      "comment" : "A quality's description, then what Auto is playing now",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · Now %2$@"
+          }
+        }
+      }
+    },
+    "%@ · paused" : {
+      "comment" : "A Smart Activation rule that is turned off; the argument is its conditions."
+    },
+    "%@, details" : {
+
+    },
+    "%@. Undo" : {
+
+    },
+    "%@: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@: %2$@"
+          }
+        }
+      }
+    },
+    "%@× normal speed" : {
+      "comment" : "Narration speed; the argument is a multiplier such as 0.75."
+    },
+    "%lld Seconds" : {
+      "comment" : "Crossfade length",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Second"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Seconds"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld Up Next" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Up Next"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Up Next"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld channels" : {
+      "comment" : "Audio channel count\nAudio channel layout",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld channel"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld channels"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld channels decoded" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld channel decoded"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld channels decoded"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld galleries" : {
+      "comment" : "Part of a saved filter's summary.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld gallery"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld galleries"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld h" : {
+      "comment" : "Runtime in whole hours",
+      "localizations" : {
+
+      }
+    },
+    "%lld h %lld min" : {
+      "comment" : "Runtime in hours and minutes",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld h %2$lld min"
+          }
+        }
+      }
+    },
+    "%lld hr" : {
+      "comment" : "Runtime in whole hours",
+      "localizations" : {
+
+      }
+    },
+    "%lld hr %lld min" : {
+      "comment" : "Runtime in hours and minutes",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld hr %2$lld min"
+          }
+        }
+      }
+    },
+    "%lld items" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld item"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld items"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld items · %@ of %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld items · %2$@ of %3$@"
+          }
+        }
+      }
+    },
+    "%lld min" : {
+      "comment" : "Runtime in minutes",
+      "localizations" : {
+
+      }
+    },
+    "%lld nits" : {
+      "comment" : "Brightness in nits",
+      "localizations" : {
+
+      }
+    },
+    "%lld of %lld accessories set" : {
+      "comment" : "What the last sleep timer did: how many accessories it set",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld accessories set"
+          }
+        }
+      }
+    },
+    "%lld of %lld items · %@ on this device" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld items · %3$@ on this device"
+          }
+        }
+      }
+    },
+    "%lld of %lld loaded photos have no dimensions on the server." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld loaded photos have no dimensions on the server."
+          }
+        }
+      }
+    },
+    "%lld of %lld · %@" : {
+      "comment" : "Forearm remote title: the picture's place in the gallery, then its name.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld · %3$@"
+          }
+        }
+      }
+    },
+    "%lld performers" : {
+      "comment" : "Part of a saved filter's summary.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld performer"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld performers"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld photos" : {
+      "comment" : "Saved window group contents",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld photo"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld photos"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld s — the first picture is read from the server, which can take a while." : {
+      "localizations" : {
+
+      }
+    },
+    "%lld selected" : {
+      "localizations" : {
+
+      }
+    },
+    "%lld slideshows" : {
+      "comment" : "Saved window group contents",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld slideshow"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld slideshows"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld songs" : {
+      "comment" : "Number of songs in a playlist",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld song"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld songs"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld songs added to Up Next" : {
+      "comment" : "Notice",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld song added to Up Next"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld songs added to Up Next"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld songs play next" : {
+      "comment" : "Notice",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld song plays next"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld songs play next"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld studios" : {
+      "comment" : "Part of a saved filter's summary.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld studio"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld studios"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld tags" : {
+      "comment" : "Part of a saved filter's summary.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld tag"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld tags"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld videos" : {
+      "comment" : "Saved window group contents",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld video"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld videos"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld%% farther" : {
+      "comment" : "Subtitle depth"
+    },
+    "%lld%% nearer" : {
+      "comment" : "Subtitle depth",
+      "localizations" : {
+
+      }
+    },
+    "%lld°" : {
+
+    },
+    "(Auto-generated)" : {
+      "comment" : "Subtitle track name, as in 'English (Forced)'"
+    },
+    "(Auto-translated)" : {
+      "comment" : "Subtitle track name, as in 'English (Forced)'"
+    },
+    "(Forced)" : {
+      "comment" : "Subtitle track name, as in 'English (Forced)'"
+    },
+    ", " : {
+
+    },
+    "2D" : {
+      "comment" : "3D menu item: back to the flat picture.\nA button on the forearm remote."
+    },
+    "2D Resolution Limit" : {
+
+    },
+    "3D" : {
+      "comment" : "Badge on a thumbnail: this video or picture has 3D"
+    },
+    "3D Conversion Failed" : {
+
+    },
+    "3D Depth" : {
+      "comment" : "Thumbnail style option"
+    },
+    "3D Models" : {
+      "comment" : "On This Device: a kind of media"
+    },
+    "3D Resolution Limit" : {
+
+    },
+    "3D Settings" : {
+      "comment" : "Windows tab: the kind of window"
+    },
+    "3D Settings…" : {
+
+    },
+    "3D Source Resolution" : {
+
+    },
+    "3D can't keep up with this film's picture. 2D plays smoothly." : {
+
+    },
+    "3D can't keep up with this video's resolution." : {
+      "comment" : "Video window notice"
+    },
+    "3D can't keep up with this video. Choose a lower quality for smooth playback." : {
+      "comment" : "Video window notice"
+    },
+    "3D unavailable" : {
+
+    },
+    "3D version available" : {
+      "comment" : "Pill shown on opening a video whose 3D conversion already exists"
+    },
+    "3D version ready" : {
+      "comment" : "Pill shown when a video's 3D conversion has finished"
+    },
+    "3D: AI 3D" : {
+      "comment" : "Tooltip of the 3D menu: the mode in force."
+    },
+    "3D: Diorama" : {
+      "comment" : "Tooltip of the 3D menu: the mode in force."
+    },
+    "3D: RK 3D" : {
+      "comment" : "Tooltip of the 3D menu: the mode in force. RK is short for RealityKit."
+    },
+    "3D: RK 3D (Immersive)" : {
+      "comment" : "Tooltip of the 3D menu: the mode in force. RK is short for RealityKit."
+    },
+    "A Media Server" : {
+
+    },
+    "A VR video plays on a sphere around you; its window keeps the controls." : {
+
+    },
+    "A Vergence analysis server lets other computers prepare Smooth Motion, AI 3D depth and AI HDR highlights while a video plays, starting where you are watching. Pair with a computer listed nearby, or by its LAN or Tailscale address: both screens show the same six digits." : {
+
+    },
+    "A frame of the video shows here once it plays." : {
+
+    },
+    "A panel in the video's top corner, with the controls: whether the original plays as it is or the server converts it, and why, with the picture's size, frame rate and HDR format. When Something's Off shows it only when a video falls back to a conversion or loses HDR." : {
+
+    },
+    "A sharper picture, up to 1080p" : {
+
+    },
+    "A video is boosted to twice its frame rate, so a rule for 24–30 fps boosts to 48–60 fps, and leaving out 50–60 fps keeps those from reaching 100–120." : {
+
+    },
+    "A viewer with this configuration is already open. You can summon it or open a copy." : {
+
+    },
+    "A window for this image is already open. You can summon it or open a copy." : {
+
+    },
+    "A window for this is already open. You can summon it to your current position or open another window." : {
+
+    },
+    "A-B Loop off" : {
+      "comment" : "A-B loop toast"
+    },
+    "A-B Loop on (%@–%@)" : {
+      "comment" : "A-B loop toast; the arguments are the loop's start and end times",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "A-B Loop on (%1$@–%2$@)"
+          }
+        }
+      }
+    },
+    "AI" : {
+      "comment" : "Short badge: AI Narration is on"
+    },
+    "AI 3D" : {
+      "comment" : "3D menu item: 3D from a depth map an AI model estimates.\nA button on the forearm remote.\nPicture viewing mode\nSlideshow 3D mode\nSlideshow 3D mode, short form; RK is RealityKit"
+    },
+    "AI 3D (Pre-Processed)" : {
+      "comment" : "View mode: 3D estimated before the video plays"
+    },
+    "AI 3D (Real-Time)" : {
+      "comment" : "View mode: 3D estimated while the video plays"
+    },
+    "AI 3D (needs a depth model)" : {
+
+    },
+    "AI 3D can't keep up with this film's picture. 2D plays smoothly." : {
+
+    },
+    "AI 3D can't keep up with this video. Choose AI 3D (Pre-Processed) for smooth 3D." : {
+      "comment" : "Video window notice"
+    },
+    "AI 3D estimates depth from this 2D video. Real-time starts instantly and plays at 30fps. Pre-process analyzes the whole video in the background first (about as long as the video), then plays at up to 60fps with steadier depth — you'll be notified when it's ready." : {
+
+    },
+    "AI 3D for All Videos" : {
+
+    },
+    "AI 3D isn't available for this video: the server's transcode of it can't be decoded here. HLS transcoding must be available on the server." : {
+      "comment" : "Alert message"
+    },
+    "AI 3D needs a depth model (~19–50 MB, downloaded from Apple's Hugging Face repo). Real-Time is used for instant playback, so a fast model is best; Pre-Process converts in the background and can use a larger one. Videos already converted keep playing in 3D without a model." : {
+
+    },
+    "AI 3D plays at %@ to keep up" : {
+      "comment" : "Playback info: a reason, listed under Why (its first letter is capitalized); the argument is a quality level such as 1080p"
+    },
+    "AI 3D plays the server's 1080p version" : {
+      "comment" : "Playback info: a reason, listed under Why (its first letter is capitalized)"
+    },
+    "AI 3D videos: the background moves with your head, like a view through a window." : {
+
+    },
+    "AI 3D, Smooth Motion, AI Upscaling, AI HDR and AI Captions: their defaults, Smart Activation rules, and the models and computers behind them." : {
+
+    },
+    "AI Captions" : {
+      "comment" : "Subtitle track made on the device by speech recognition"
+    },
+    "AI Captions are recognized and translated on this device while the video plays. Set the default language in Settings." : {
+
+    },
+    "AI Features" : {
+
+    },
+    "AI HDR" : {
+
+    },
+    "AI HDR for Videos" : {
+
+    },
+    "AI Models" : {
+
+    },
+    "AI Narration" : {
+
+    },
+    "AI Narration is on" : {
+
+    },
+    "AI Upscaling" : {
+
+    },
+    "AI Upscaling, Smooth Motion and AI HDR, and when they turn on by themselves, are in AI Features." : {
+
+    },
+    "AI caption audio analyzed ahead" : {
+
+    },
+    "AI captions failed: %@" : {
+      "comment" : "The argument is an error message"
+    },
+    "API Key (optional)" : {
+
+    },
+    "API key" : {
+
+    },
+    "API key (optional)" : {
+
+    },
+    "About" : {
+
+    },
+    "About 3 Mbps for a typical film" : {
+      "comment" : "Object audio quality option: what it means"
+    },
+    "Access denied" : {
+
+    },
+    "Access limited to selected photos" : {
+
+    },
+    "Access limited to the photos you picked" : {
+
+    },
+    "Action" : {
+      "comment" : "Picker label: whether a rule turns a feature on or off"
+    },
+    "Activity" : {
+      "comment" : "Sort field for pictures\nSort field for videos"
+    },
+    "Activity filter" : {
+      "comment" : "Part of a saved filter's summary."
+    },
+    "Add %lld Songs" : {
+      "comment" : "Title of the Add to Playlist sheet for several songs",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Add %lld Song"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Add %lld Songs"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Add (%lld)" : {
+      "localizations" : {
+
+      }
+    },
+    "Add 15 Minutes" : {
+
+    },
+    "Add Accessory" : {
+
+    },
+    "Add Action" : {
+
+    },
+    "Add Another Server" : {
+
+    },
+    "Add Another Source" : {
+
+    },
+    "Add Rule" : {
+
+    },
+    "Add Token Server" : {
+
+    },
+    "Add URL" : {
+
+    },
+    "Add by URL & Token" : {
+
+    },
+    "Add to %@" : {
+
+    },
+    "Add to Favorites" : {
+
+    },
+    "Add to Playlist…" : {
+
+    },
+    "Add to Up Next" : {
+
+    },
+    "Add “%@”" : {
+      "comment" : "Title of the Add to Playlist sheet for one song"
+    },
+    "Added to Up Next: %@" : {
+      "comment" : "Notice; the argument is a song name"
+    },
+    "Added to “%@”" : {
+      "comment" : "Notice; the argument is a playlist name"
+    },
+    "Addresses & Wake-on-LAN" : {
+
+    },
+    "Addresses, sign-ins and keys are encrypted to the code on the other device's screen, so only that device can read them. It uses the same keys as this device." : {
+
+    },
+    "Addresses, sign-ins and keys go into the file, locked with five words that appear on the next screen. Whoever has the file and the words can use your servers, so keep them apart." : {
+
+    },
+    "Adds a Console tab showing app log messages in real time." : {
+
+    },
+    "Adds an in-between frame to 24–30 fps videos, so slow pans move in smaller steps, and to 50–60 fps videos, which then play at 100–120 fps, in 2D and AI 3D. Works up to 1080p, and in 2D for non-HDR videos; cuts and seeks are never blended." : {
+
+    },
+    "Adjust" : {
+      "comment" : "A button on the forearm remote.\nA page title on the forearm remote."
+    },
+    "Adjustments" : {
+      "comment" : "Title of the picture adjustments sheet.\nWindows tab: the kind of window"
+    },
+    "Advanced: you can also use your own Core ML depth model. Put it in the app's Documents folder and it appears here after a relaunch." : {
+
+    },
+    "Album" : {
+      "comment" : "Music sort order\nName of an album the server gave no name"
+    },
+    "Album Art" : {
+      "comment" : "Music visualizer effect"
+    },
+    "Album Artist" : {
+
+    },
+    "Album Order" : {
+      "comment" : "Photos library sort order"
+    },
+    "Album covers" : {
+
+    },
+    "Albums" : {
+      "comment" : "Albums tab: a kind of collection, plural\nMusic library section\nMusic search results heading\nTab title: albums, galleries and folders"
+    },
+    "All" : {
+      "comment" : "Filter chip: every kind of item."
+    },
+    "All Adjustments…" : {
+
+    },
+    "All Images" : {
+
+    },
+    "All Photos" : {
+
+    },
+    "All Videos" : {
+
+    },
+    "All files" : {
+
+    },
+    "All of" : {
+      "comment" : "Filter match mode: items must have every chosen value."
+    },
+    "Allow Access to Photos" : {
+
+    },
+    "Allow Photos Access" : {
+
+    },
+    "Always" : {
+      "comment" : "Head-locked sound setting\nSetting: when songs of an album crossfade\nSetting: when to show playback info"
+    },
+    "Always Open In New Window" : {
+
+    },
+    "Always available as a library alongside Photos and any server." : {
+
+    },
+    "An album's manual order only exists relative to one album. With none or several selected this follows the library's order instead." : {
+
+    },
+    "Analysis Server" : {
+
+    },
+    "Analyze Episodes Now" : {
+
+    },
+    "Analyzes the video first, then plays smoother" : {
+
+    },
+    "Analyzing episodes…" : {
+
+    },
+    "Any" : {
+      "comment" : "Photos media type filter"
+    },
+    "Any flat photo becomes a window you can look into." : {
+
+    },
+    "Any of" : {
+      "comment" : "Filter match mode: items must have at least one chosen value."
+    },
+    "Apple Watch" : {
+
+    },
+    "Apple doesn't offer HomeKit to Mac apps. Home Assistant works here, and HomeKit accessories can be set from an iPhone, iPad, Apple TV or Apple Vision Pro." : {
+
+    },
+    "Applied. This device is set up." : {
+
+    },
+    "Applies to every video's text subtitles. A disc's picture subtitles keep their own look." : {
+
+    },
+    "Applies to the next song." : {
+
+    },
+    "Applies to: %@. A setting left on Any is not checked." : {
+
+    },
+    "Apply" : {
+
+    },
+    "Apply & Test Connection" : {
+
+    },
+    "Applying sets these servers up on this device, replacing any of the same kind, and uses the same sign-ins as the device that saved them. Servers not listed here stay as they are." : {
+
+    },
+    "Around you" : {
+      "comment" : "VR view mode: the video surrounds the viewer"
+    },
+    "Artist" : {
+      "comment" : "Music sort order"
+    },
+    "Artists" : {
+      "comment" : "Music library section\nMusic search results heading"
+    },
+    "As Mastered" : {
+      "comment" : "Depth position of a 3D film: unchanged"
+    },
+    "Ascending" : {
+      "comment" : "Sort direction"
+    },
+    "Associations" : {
+
+    },
+    "Audio" : {
+      "comment" : "Playback info: an audio codec with no name\nPlayer menu: audio tracks"
+    },
+    "Audio Codec" : {
+
+    },
+    "Audio Quality" : {
+
+    },
+    "Audio is analyzed ahead of the picture. Playback may briefly buffer both sound and picture to let captions catch up. Live streams need enough buffered audio and require OS 27 or later." : {
+
+    },
+    "Audio options: %@" : {
+      "comment" : "Accessibility; the argument is an audio mode"
+    },
+    "Audio: %@" : {
+      "comment" : "Help text; the argument is the audio track playing"
+    },
+    "Auto" : {
+      "comment" : "Film picture quality option\nObject audio quality option\nResolution menu: let the app choose the resolution."
+    },
+    "Auto Enhance" : {
+
+    },
+    "Auto lowered the quality to %@ after buffering" : {
+      "comment" : "Playback info: a reason, listed under Why (its first letter is capitalized); the argument is a quality level such as 1080p"
+    },
+    "Auto plays the original and lowers it for this film if 3D can't keep up. Now %@ (changing…)." : {
+
+    },
+    "Auto plays the original and lowers it for this film if 3D can't keep up. Now %@." : {
+
+    },
+    "Auto-Enhance" : {
+      "comment" : "Settings → Cache: the name of a cache"
+    },
+    "Auto-hide Controls After" : {
+
+    },
+    "Automatic" : {
+      "comment" : "Subtitle depth"
+    },
+    "Availability" : {
+
+    },
+    "Available Downloads" : {
+
+    },
+    "Back" : {
+      "comment" : "A button on the forearm remote."
+    },
+    "Back %@" : {
+      "comment" : "Depth position moved back by a share of the picture width, e.g. Back 1%"
+    },
+    "Back to Window" : {
+
+    },
+    "Background" : {
+      "comment" : "Section header in subtitle appearance: the box behind the text"
+    },
+    "Background Removal" : {
+      "comment" : "Settings → Cache: the name of a cache"
+    },
+    "Backup" : {
+      "comment" : "Settings page title: export and import settings"
+    },
+    "Backups include your server addresses and display settings, but not passwords or API keys — re-enter those after restoring, or use Device Setup to move them to another device." : {
+
+    },
+    "Battery Level At Most" : {
+
+    },
+    "Below Picture" : {
+      "comment" : "Subtitles in 3D: on a band under the picture"
+    },
+    "Between an Album's Tracks" : {
+
+    },
+    "Big Screen" : {
+      "comment" : "Cinema mode: a large virtual screen"
+    },
+    "Big Screen Passthrough" : {
+
+    },
+    "Big screen, how the sound is placed, equalizer and AI Narration" : {
+
+    },
+    "Bitrate" : {
+      "comment" : "Sort field for videos"
+    },
+    "Black" : {
+      "comment" : "Subtitle color"
+    },
+    "Bold" : {
+      "comment" : "Subtitle font weight"
+    },
+    "Boosted To At Most" : {
+
+    },
+    "Bottom" : {
+      "comment" : "On-Screen Text: where to look for subtitles in the picture"
+    },
+    "Bottom fits nearly every video. Lines centred in the area, in the size and colour the video's subtitles mostly use, are read; a game's own smaller or differently coloured subtitles and other text on screen are left out." : {
+
+    },
+    "Brightness" : {
+      "comment" : "A photo adjustment slider on the forearm remote."
+    },
+    "Brightness or Position" : {
+
+    },
+    "Bring Closer" : {
+
+    },
+    "Bring over the settings, filters and window layouts from another install." : {
+
+    },
+    "Bring the picture back into the player" : {
+
+    },
+    "Bring the picture back into the window" : {
+
+    },
+    "Brings up quiet dialogue and evens out loud scenes" : {
+
+    },
+    "Browse" : {
+      "comment" : "Navigation title: browse the library"
+    },
+    "Browse & Search" : {
+
+    },
+    "Browse a Nextcloud server's photos and videos. Signing in opens your server's own login page — Convolution never sees your password, and the access it gets is listed under Settings → Security on the server, where you can revoke it." : {
+
+    },
+    "Browse and convert files you place in this app's Documents folder — in the Files app, under \"On My %@\" → Convolution. Pictures go in its Photos folder, videos in Videos." : {
+      "comment" : "Photos and Videos are the names of folders the app creates; they stay in English on disk."
+    },
+    "Browse and convert the photos already on this device." : {
+
+    },
+    "Browse the library on this device and convert anything in it." : {
+
+    },
+    "Browsing works with just a key. Watch-progress sync (resume points, played/unplayed) needs a signed-in user, so it won't update reliably in this mode." : {
+
+    },
+    "Building depth…" : {
+
+    },
+    "By Audio Layout" : {
+      "comment" : "Head-locked sound setting: depends on stereo or surround"
+    },
+    "By Audio Layout turns the sound of mono and stereo videos with your head, which keeps them at full quality, and leaves 5.1 and 7.1 in the room, so they keep their spatial features. Films with object audio count as surround. The Cinema menu on the player's control strip has the same choice for the video you are watching." : {
+
+    },
+    "Cache" : {
+
+    },
+    "Cache Size" : {
+
+    },
+    "Caches use up to %@ (%lld%% of this device's storage), always leave at least %@ free, and shrink automatically when the disk fills. Least-recently-used entries are removed first. Free space: %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Caches use up to %1$@ (%2$lld%% of this device's storage), always leave at least %3$@ free, and shrink automatically when the disk fills. Least-recently-used entries are removed first. Free space: %4$@."
+          }
+        }
+      }
+    },
+    "Can't Download" : {
+
+    },
+    "Can't Edit" : {
+
+    },
+    "Can't Load Library" : {
+
+    },
+    "Can't Sign In to Stash" : {
+
+    },
+    "Can't reach the server." : {
+      "comment" : "Error loading a picture"
+    },
+    "Cancel" : {
+      "comment" : "Button: cancel"
+    },
+    "Cancel Conversion" : {
+
+    },
+    "Cancel Download" : {
+
+    },
+    "Cancel Timer" : {
+
+    },
+    "Captions" : {
+
+    },
+    "Ceiling above ears" : {
+
+    },
+    "Changing quality…" : {
+
+    },
+    "Check" : {
+      "comment" : "Button: test whether a server is reachable"
+    },
+    "Check Again" : {
+
+    },
+    "Check it under Dashboard → Plugins on the server." : {
+
+    },
+    "Check that the computer shows the same code, then choose Pair there." : {
+
+    },
+    "Checking (and waking it if it is asleep on the local network)…" : {
+
+    },
+    "Checking the server's plugins…" : {
+
+    },
+    "Checking…" : {
+
+    },
+    "Choose AI Captions in a video's subtitle menu. Speech is recognized on this device. Apple downloads the selected language on first use. Language and speaker settings apply the next time AI Captions starts." : {
+
+    },
+    "Choose Backup File…" : {
+
+    },
+    "Choose Favorite from a song's menu and it appears here." : {
+
+    },
+    "Choose Subtitle File…" : {
+
+    },
+    "Choose more any time in Settings → Privacy & Security → Photos." : {
+
+    },
+    "Choose which servers to send. Their addresses, sign-ins and keys are encrypted to this code." : {
+
+    },
+    "Choose which videos get a feature without turning it on for all of them. Rules are checked from the top, and the first one that fits a video decides for it. A video no rule fits follows the default in AI Features. A video's View Mode menu still has the last word." : {
+
+    },
+    "Choosing how to play this video." : {
+      "comment" : "Playback info: what the playback route means"
+    },
+    "Cinema" : {
+      "comment" : "Page of the forearm remote"
+    },
+    "Cinema is open: the sound is placed around your head, so these are a fallback." : {
+
+    },
+    "Cinematic" : {
+      "comment" : "Photos media type filter"
+    },
+    "Classic" : {
+      "comment" : "Subtitle style preset"
+    },
+    "Clear" : {
+      "comment" : "Button: empties one cache"
+    },
+    "Clear A-B Loop" : {
+
+    },
+    "Clear All Converted Videos" : {
+
+    },
+    "Clear Filters" : {
+
+    },
+    "Clear Rating" : {
+
+    },
+    "Clear Saved Enhancements?" : {
+
+    },
+    "Clear Up Next" : {
+
+    },
+    "Clear dialogue, even volume" : {
+
+    },
+    "Clear search" : {
+
+    },
+    "Close" : {
+      "comment" : "Button that closes the preview"
+    },
+    "Close All Windows" : {
+
+    },
+    "Close All destroys every window scene except this one — including any the app could not list above, which is how a window left blank at launch is cleared." : {
+
+    },
+    "Close Player" : {
+
+    },
+    "Closer" : {
+      "comment" : "Caption at the end of a subtitle depth slider: nearer to the viewer"
+    },
+    "Code" : {
+      "comment" : "Stash metadata field: a studio's product code"
+    },
+    "Collections" : {
+      "comment" : "Music sidebar group: playlists and other collections"
+    },
+    "Color" : {
+
+    },
+    "Comment" : {
+
+    },
+    "Compare Guesses" : {
+
+    },
+    "Compatible videos open already in 3D, from their pre-processed conversion when there is one, otherwise in real time." : {
+
+    },
+    "Composer" : {
+      "comment" : "Music metadata field"
+    },
+    "Compute Assist Servers (Priority Order)" : {
+
+    },
+    "Compute Assistance" : {
+
+    },
+    "Compute Assistance can't keep up with AI 3D here, so this device is making the depth." : {
+      "comment" : "Video window notice"
+    },
+    "Condition" : {
+      "comment" : "Picker label: comparison for a number filter (equals, greater than…)"
+    },
+    "Configure Jellyfin in Settings first." : {
+
+    },
+    "Connect" : {
+
+    },
+    "Connect a Media Server" : {
+
+    },
+    "Connected" : {
+      "comment" : "Home Assistant or HomeKit connection status"
+    },
+    "Connected via %@ (%@)." : {
+      "comment" : "Analysis server connection test result; the arguments are a route, such as LAN or Tailscale, and a host name",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Connected via %1$@ (%2$@)."
+          }
+        }
+      }
+    },
+    "Connected — %lld images" : {
+      "comment" : "The Stash server answered; the argument is how many images it has.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Connected — %lld image"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Connected — %lld images"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Connected — %lld items" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Connected — %lld item"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Connected — %lld items"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Connected — found media in this folder." : {
+
+    },
+    "Connected, but this folder has no photos or videos in it." : {
+
+    },
+    "Connecting…" : {
+
+    },
+    "Connects to a self-hosted Stash server to browse and convert its library." : {
+
+    },
+    "Console" : {
+      "comment" : "Tab title: the developer log console\nTitle of the developer log console.\nWindows tab: the kind of window"
+    },
+    "Contacting server…" : {
+
+    },
+    "Container" : {
+      "comment" : "Playback info row: the file container format (MP4, MKV)"
+    },
+    "Continue" : {
+      "comment" : "Button: next welcome screen"
+    },
+    "Contrast" : {
+      "comment" : "A photo adjustment slider on the forearm remote."
+    },
+    "Controls" : {
+      "comment" : "A button on the forearm remote."
+    },
+    "Convergence" : {
+      "comment" : "Stereo 3D setting: where the two eyes' pictures meet"
+    },
+    "Convergence: higher pushes the scene back; at 1 nothing crosses the window frame." : {
+
+    },
+    "Conversion queued" : {
+
+    },
+    "Convert this video to 3D in real time. Pick a depth model to download — it estimates 3D structure from each frame. Bigger models look better; smaller ones are quicker and lighter. You only need to do this once." : {
+
+    },
+    "Convert to 3D" : {
+
+    },
+    "Converted 3D Videos" : {
+      "comment" : "Settings → Cache: the name of a cache"
+    },
+    "Converted Videos" : {
+
+    },
+    "Converted to %@" : {
+      "comment" : "The server converted the stream; the argument is the new codec"
+    },
+    "Converted to 3D Only" : {
+
+    },
+    "Converted to another codec" : {
+
+    },
+    "Convolution" : {
+
+    },
+    "Convolution browses your photo library, your files and your Stash media server — with slideshows, enhancements and background removal, right here on the device. Nothing is uploaded." : {
+
+    },
+    "Convolution can browse the photos on this device and convert them to 3D. Your library is read on this device only — nothing is uploaded." : {
+
+    },
+    "Convolution can browse the photos on this device. Your library is read on this device only — nothing is uploaded." : {
+
+    },
+    "Convolution can browse the videos on this device and convert them to 3D. Your library is read on this device only — nothing is uploaded." : {
+
+    },
+    "Convolution can browse the videos on this device. Your library is read on this device only — nothing is uploaded." : {
+
+    },
+    "Convolution can only see the items you selected, and none of them are photos. Choose more in Settings › Privacy & Security › Photos." : {
+
+    },
+    "Convolution can only see the items you selected, and none of them are videos. Choose more in Settings › Privacy & Security › Photos." : {
+
+    },
+    "Convolution can only see the photos you picked. Choose more in Settings → Privacy & Security → Photos." : {
+
+    },
+    "Convolution can't see your photo library. Allow access in Settings to browse and convert your photos, or connect a media server instead." : {
+
+    },
+    "Convolution can't see your photo library. Allow access in Settings to browse and convert your videos, or connect a media server instead." : {
+
+    },
+    "Convolution can't use the local network (%@). Allow it in %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Convolution can't use the local network (%1$@). Allow it in %2$@."
+          }
+        }
+      }
+    },
+    "Convolution on %@" : {
+      "comment" : "Who a setup file is from; the argument is the device's name."
+    },
+    "Convolution turns flat photos and videos into spatial 3D, right here on the device. Nothing is uploaded." : {
+
+    },
+    "Copied" : {
+      "comment" : "The server passed the stream through unchanged"
+    },
+    "Copied · %@" : {
+      "comment" : "The server passed the stream through unchanged; the argument is its codec"
+    },
+    "Copy" : {
+      "comment" : "Button: copy a value to the clipboard"
+    },
+    "Could not list folders: %@" : {
+      "comment" : "The argument is the server's error message."
+    },
+    "Could not locate the Documents folder." : {
+
+    },
+    "Couldn't change the quality" : {
+      "comment" : "Video window notice"
+    },
+    "Couldn't check the server's plugins" : {
+
+    },
+    "Couldn't download Kokoro: %@" : {
+      "comment" : "Kokoro is the name of a voice model; the argument is the error message."
+    },
+    "Couldn't index your photo library." : {
+      "comment" : "Photos library index error"
+    },
+    "Couldn't install Intro Skipper: %@" : {
+      "comment" : "Intro Skipper setup error; Intro Skipper is a Jellyfin plugin, Dashboard → Plugins is a page in Jellyfin's web interface"
+    },
+    "Couldn't load this image" : {
+
+    },
+    "Couldn't play this video" : {
+
+    },
+    "Couldn't reach %@ on the local network or Tailscale." : {
+      "comment" : "Analysis server connection test result; the argument is a server name; LAN is the local network"
+    },
+    "Couldn't reach the server. Try again when you're online." : {
+      "comment" : "Library download status"
+    },
+    "Couldn't read that file." : {
+
+    },
+    "Couldn't read the playback time." : {
+
+    },
+    "Couldn't restart the server: %@" : {
+      "comment" : "Intro Skipper setup error; Intro Skipper is a Jellyfin plugin, Dashboard → Plugins is a page in Jellyfin's web interface"
+    },
+    "Couldn't start the analysis: %@" : {
+      "comment" : "Intro Skipper setup error; Intro Skipper is a Jellyfin plugin, Dashboard → Plugins is a page in Jellyfin's web interface"
+    },
+    "Create" : {
+
+    },
+    "Create a long-lived access token on your Home Assistant profile page, under Security. The token is kept in the Keychain." : {
+
+    },
+    "Created At" : {
+      "comment" : "Sort field for pictures\nSort field for videos"
+    },
+    "Created “%@”" : {
+      "comment" : "Notice; the argument is a new playlist's name"
+    },
+    "Crossfade" : {
+
+    },
+    "Crossfade: %lld s" : {
+      "localizations" : {
+
+      }
+    },
+    "Crossfade: Off" : {
+
+    },
+    "Current" : {
+      "comment" : "Scope option: adjustments for the current picture"
+    },
+    "Currently enforced by system Accessibility setting." : {
+
+    },
+    "Custom" : {
+      "comment" : "Equalizer preset: a curve that matches no preset\nEqualizer status: a curve that matches no preset\nOn-Screen Text: where to look for subtitles in the picture\nSubtitle color that matches no swatch\nSubtitle style preset: none of the presets"
+    },
+    "Cyan" : {
+      "comment" : "Subtitle color"
+    },
+    "Date" : {
+      "comment" : "Sort field for pictures\nSort field for videos"
+    },
+    "Date (YYYY-MM-DD)" : {
+
+    },
+    "Date Added" : {
+      "comment" : "Music sort order\nPhotos library sort order"
+    },
+    "Date Modified" : {
+      "comment" : "Photos library sort order"
+    },
+    "Decoded on Device" : {
+      "comment" : "Playback info: how a video is played"
+    },
+    "Decoding the 3D picture on this device…" : {
+
+    },
+    "Decrease %@" : {
+      "comment" : "Accessibility; the argument is a setting such as Convergence"
+    },
+    "Default" : {
+      "comment" : "Speech voice quality\nSubtitle style preset"
+    },
+    "Default Length" : {
+
+    },
+    "Default Viewing Mode" : {
+
+    },
+    "Default adjustments applied when no per-image settings are set." : {
+
+    },
+    "Defaults to “All of”, so picking two people finds photos with both in them." : {
+
+    },
+    "Defaults to “All of”, so picking two people finds videos with both in them." : {
+
+    },
+    "Delay" : {
+      "comment" : "Slideshow setting: time before the next picture"
+    },
+    "Delete" : {
+      "comment" : "Button: delete"
+    },
+    "Delete %@?" : {
+
+    },
+    "Delete %lld Images" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Delete %lld Image"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Delete %lld Images"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Delete %lld Videos" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Delete %lld Video"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Delete %lld Videos"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Delete File" : {
+
+    },
+    "Delete File from Disk" : {
+
+    },
+    "Delete Files from Disk" : {
+
+    },
+    "Delete Item" : {
+
+    },
+    "Delete Model" : {
+
+    },
+    "Delete Playlist" : {
+
+    },
+    "Delete Speaker Model" : {
+
+    },
+    "Delete failed: %@" : {
+      "comment" : "The argument is the server's error message."
+    },
+    "Delete the speaker model?" : {
+
+    },
+    "Delete “%@”?" : {
+      "comment" : "Confirmation title; the argument is the item's name."
+    },
+    "Deleted “%@”" : {
+      "comment" : "Notice; the argument is a playlist name"
+    },
+    "Delete…" : {
+
+    },
+    "Depth" : {
+      "comment" : "Slider: strength of the 3D depth effect"
+    },
+    "Depth Model (Pre-Process)" : {
+
+    },
+    "Depth Model (Real-Time)" : {
+
+    },
+    "Depth Models" : {
+
+    },
+    "Depth Position" : {
+
+    },
+    "Depth model downloads come from Apple's Hugging Face repo. To add your own Core ML depth model, copy its .mlpackage into this app's Documents folder with the Files app — it's imported automatically. Which model each 3D mode uses is chosen in Settings → AI Features → AI 3D." : {
+
+    },
+    "Descending" : {
+      "comment" : "Sort direction"
+    },
+    "Description" : {
+
+    },
+    "Deselect" : {
+
+    },
+    "Deselect All" : {
+
+    },
+    "Details" : {
+      "comment" : "Button that shows a title's details"
+    },
+    "Detected" : {
+      "comment" : "The video format the app detected automatically"
+    },
+    "Developer" : {
+
+    },
+    "Device" : {
+      "comment" : "Picker label: the device's power state a rule checks"
+    },
+    "Device Setup" : {
+
+    },
+    "Device power and battery conditions are sampled when a video starts. A rule that needs a battery reading won't fit when that reading is unavailable." : {
+
+    },
+    "Dimensions" : {
+      "comment" : "Picture or video size in pixels"
+    },
+    "Diorama" : {
+      "comment" : "3D menu item: the picture as layered cut-outs.\nPicture viewing mode\nThumbnail style option"
+    },
+    "Diorama (Foreground Pop-Out)" : {
+
+    },
+    "Diorama Layer Distance" : {
+
+    },
+    "Diorama Layers" : {
+
+    },
+    "Direct Play" : {
+      "comment" : "Playback info: how a video is played"
+    },
+    "Direction" : {
+      "comment" : "Picker label: ascending or descending sort"
+    },
+    "Director" : {
+      "comment" : "Stash/film metadata: the person who directed a video"
+    },
+    "Disable" : {
+      "comment" : "Button: turn a server off without removing it"
+    },
+    "Disable & Clear Data" : {
+
+    },
+    "Disable & Keep Data" : {
+
+    },
+    "Disable A-B Loop" : {
+      "comment" : "A-B loop button help"
+    },
+    "Disabled" : {
+      "comment" : "Analysis server badge: turned off."
+    },
+    "Disc" : {
+      "comment" : "Music metadata field: disc number"
+    },
+    "Disc %lld" : {
+      "comment" : "Heading over an album's songs from one disc",
+      "localizations" : {
+
+      }
+    },
+    "Disc subtitle depth: %@" : {
+
+    },
+    "Discard My Edits" : {
+
+    },
+    "Display toggles for this viewer session." : {
+
+    },
+    "Distance" : {
+      "comment" : "A photo adjustment slider on the forearm remote."
+    },
+    "Distance below picture: %lld pt" : {
+      "localizations" : {
+
+      }
+    },
+    "Distance from Edge" : {
+
+    },
+    "Don't Show Again" : {
+
+    },
+    "Done" : {
+      "comment" : "Button: finish and close"
+    },
+    "Down" : {
+      "comment" : "Button: move a server down the priority list"
+    },
+    "Download" : {
+
+    },
+    "Download %@" : {
+      "comment" : "Menu item; the argument is a season such as Season 2"
+    },
+    "Download All Episodes" : {
+
+    },
+    "Download Kokoro Voices" : {
+
+    },
+    "Download Season" : {
+
+    },
+    "Download Speaker Labels (97 MB)" : {
+
+    },
+    "Download a movie or episode from its page or by long-pressing it." : {
+
+    },
+    "Downloaded" : {
+      "comment" : "State: saved on this device for offline playback"
+    },
+    "Downloaded Movies" : {
+      "comment" : "Library shelf title"
+    },
+    "Downloaded Shows" : {
+      "comment" : "Library shelf title"
+    },
+    "Downloading" : {
+      "comment" : "Library download status"
+    },
+    "Downloading %@…" : {
+
+    },
+    "Downloading (converted to MP4 on the server)" : {
+      "comment" : "Library download status"
+    },
+    "Downloading Speaker Labels…" : {
+
+    },
+    "Downloading and preparing Kokoro…" : {
+
+    },
+    "Downloading artwork and subtitles" : {
+      "comment" : "Library download status: what is downloading now"
+    },
+    "Downloading object audio" : {
+      "comment" : "Library download status"
+    },
+    "Downloading…" : {
+
+    },
+    "Downloads" : {
+
+    },
+    "Downloads are turned off for your account on the Jellyfin server." : {
+      "comment" : "Library download status"
+    },
+    "Downvote segment" : {
+
+    },
+    "Drop Shadow" : {
+      "comment" : "Subtitle edge"
+    },
+    "Duration" : {
+      "comment" : "Sort field for videos"
+    },
+    "Dynamic Brightness" : {
+
+    },
+    "Earlier" : {
+      "comment" : "Music list section header: items added before this month"
+    },
+    "Edge" : {
+      "comment" : "Subtitle appearance option: the text outline or shadow style"
+    },
+    "Edge Color" : {
+
+    },
+    "Edit" : {
+      "comment" : "Button: edit an item or list"
+    },
+    "Edit Action" : {
+
+    },
+    "Edit Equalizer…" : {
+
+    },
+    "Edit Server" : {
+
+    },
+    "Edits are saved on your Jellyfin server. The audio file itself isn't changed, so other apps that read the file won't see them." : {
+
+    },
+    "Empty" : {
+      "comment" : "A saved window group with no windows"
+    },
+    "Enable" : {
+      "comment" : "Button: turn a server back on"
+    },
+    "Enable Filter" : {
+
+    },
+    "Encoder" : {
+      "comment" : "Playback info row: the video encoder the server uses"
+    },
+    "Ends %@" : {
+      "comment" : "Sleep timer status; the argument is a time of day."
+    },
+    "Ends At" : {
+
+    },
+    "Ends at %@" : {
+
+    },
+    "Enhanced" : {
+      "comment" : "Speech voice quality"
+    },
+    "Enter a name for the current picture filter configuration." : {
+
+    },
+    "Enter a name for the current video filter configuration." : {
+
+    },
+    "Enter a name for this arrangement of %lld open windows. Each window's position is remembered by visionOS; the group remembers what it showed and how big it was." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Enter a name for this arrangement of %lld open window. Each window's position is remembered by visionOS; the group remembers what it showed and how big it was."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Enter a name for this arrangement of %lld open windows. Each window's position is remembered by visionOS; the group remembers what it showed and how big it was."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Enter a new name for this window group." : {
+
+    },
+    "Enter a valid Jellyfin server URL first." : {
+      "comment" : "Jellyfin sign-in error"
+    },
+    "Enter a valid http:// or https:// address." : {
+
+    },
+    "Enter selection mode" : {
+
+    },
+    "Episode %lld" : {
+      "localizations" : {
+
+      }
+    },
+    "Episodes" : {
+      "comment" : "Library: the heading over episodes with no season number"
+    },
+    "Equalizer" : {
+
+    },
+    "Equalizer Preset" : {
+
+    },
+    "Equalizer: %@" : {
+      "comment" : "Help text; the argument is the equalizer preset in use"
+    },
+    "Equalizer: can't reach this sound" : {
+
+    },
+    "Even out song volume with Jellyfin's loudness scan." : {
+
+    },
+    "Everything" : {
+      "comment" : "Filter option: show every kind of item"
+    },
+    "Exit Picture in Picture" : {
+
+    },
+    "Exit selection mode" : {
+
+    },
+    "Expanded highlights via Compute Assist" : {
+
+    },
+    "Export Settings" : {
+
+    },
+    "Failed" : {
+      "comment" : "Accessibility label: a smart-home action failed"
+    },
+    "Failed to load" : {
+
+    },
+    "Fake-3D default" : {
+
+    },
+    "Farther" : {
+      "comment" : "Caption at the end of a subtitle depth slider: farther from the viewer"
+    },
+    "Favorite" : {
+      "comment" : "Button: mark a song as a favorite"
+    },
+    "Favorite Songs" : {
+      "comment" : "Music library section"
+    },
+    "Favorites" : {
+
+    },
+    "Favorites Only" : {
+
+    },
+    "Featured item %lld of %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Featured item %1$lld of %2$lld"
+          }
+        }
+      }
+    },
+    "File" : {
+      "comment" : "Details row: the file name"
+    },
+    "File Size" : {
+      "comment" : "Sort field for pictures\nSort field for videos"
+    },
+    "Filled automatically when the server answers, or enter manually (comma-separated)." : {
+
+    },
+    "Film" : {
+      "comment" : "Now Playing title when a film has no name\nTitle of a film that has no name"
+    },
+    "Film Player" : {
+
+    },
+    "Films & Shows" : {
+      "comment" : "On This Device: a kind of media"
+    },
+    "Filter by Date" : {
+
+    },
+    "Filter this list…" : {
+
+    },
+    "Filtering Pictures" : {
+
+    },
+    "Filtering Videos" : {
+
+    },
+    "Filters" : {
+      "comment" : "Tab title: filters for the grids and media on this device"
+    },
+    "Fisheye" : {
+      "comment" : "VR video projection"
+    },
+    "Fisheye 180°" : {
+      "comment" : "VR video format choice"
+    },
+    "Fisheye 190°" : {
+      "comment" : "VR video format choice"
+    },
+    "Fit to Aspect Ratio" : {
+
+    },
+    "Fit to Window Aspect Ratio" : {
+
+    },
+    "Five words" : {
+
+    },
+    "Flat" : {
+      "comment" : "Thumbnail style option"
+    },
+    "Flat 180°" : {
+      "comment" : "VR video format choice; flat as opposed to fisheye"
+    },
+    "Flip Horizontally" : {
+
+    },
+    "Flip Image" : {
+
+    },
+    "Float the picture over other apps" : {
+
+    },
+    "Follow the window's distance" : {
+
+    },
+    "Follows your connection: lossless when it can, smaller on cellular or a slow link" : {
+      "comment" : "Object audio quality option: what it means"
+    },
+    "Font" : {
+      "comment" : "Subtitle font design"
+    },
+    "For HDR videos. %lld nits matches HDR reference white." : {
+      "localizations" : {
+
+      }
+    },
+    "For a film whose depth looks inside out: near things far and far things near." : {
+
+    },
+    "For two apps on one device (Convolution and the copy inside Nexus), or devices that can't see each other: AirDrop the file, or keep it in Files. It holds your servers and sign-ins, locked with five words shown when you save it; the other end asks for them." : {
+
+    },
+    "Forget" : {
+      "comment" : "Button: remove a paired server"
+    },
+    "Format" : {
+      "comment" : "File format of a picture or video"
+    },
+    "Forward %@" : {
+      "comment" : "Depth position moved forward by a share of the picture width, e.g. Forward 1%"
+    },
+    "Frame Rate" : {
+
+    },
+    "Frame Rate At Least" : {
+
+    },
+    "Frame Rate At Most" : {
+
+    },
+    "Framerate" : {
+      "comment" : "Sort field for videos"
+    },
+    "From" : {
+
+    },
+    "From %@" : {
+
+    },
+    "From %@ down" : {
+      "comment" : "Top edge of the screen area read for text, as a percentage of the picture's height from the top."
+    },
+    "From the file's name and tags (the picture is looked at once it plays here)" : {
+      "comment" : "How the video's 3D format was detected"
+    },
+    "From the file's name and tags; looking at the picture…" : {
+      "comment" : "How the video's 3D format was detected"
+    },
+    "From the picture and the file, %lld%% sure" : {
+      "comment" : "How the video's 3D format was detected; the number is a confidence percentage"
+    },
+    "Full Access" : {
+      "comment" : "Photo library access: everything."
+    },
+    "Full library access granted" : {
+
+    },
+    "Fully Immersive 3D Mode" : {
+
+    },
+    "GPU Memory" : {
+      "comment" : "Title of the developer GPU memory monitor.\nWindows tab: the kind of window"
+    },
+    "Galleries" : {
+      "comment" : "Albums tab: a kind of collection, plural"
+    },
+    "Gallery" : {
+      "comment" : "Button that shows the gallery\nWindows tab: the kind of window"
+    },
+    "Gallery %@" : {
+      "comment" : "An untitled Stash gallery; the argument is its id."
+    },
+    "Gallery Slideshow" : {
+      "comment" : "Default name of a slideshow of the picture grid"
+    },
+    "General" : {
+      "comment" : "Settings page title"
+    },
+    "Generating…" : {
+
+    },
+    "Genre" : {
+      "comment" : "Film/show fact"
+    },
+    "Genres" : {
+      "comment" : "Music library section"
+    },
+    "Get Info…" : {
+
+    },
+    "Getting ready…" : {
+
+    },
+    "Gives SDR Library titles HDR highlights, from gain maps an analysis server's workers make while you watch, in 2D and AI 3D. The highlights fade in after a title starts or you skip, and the picture's average brightness is held below where the window would dim. Needs Compute Assistance with an AI HDR worker; without one, titles play as they are." : {
+
+    },
+    "Global" : {
+      "comment" : "Scope option: adjustments for every picture"
+    },
+    "Go to %@" : {
+      "comment" : "Menu item; the argument is a show's title"
+    },
+    "Go to Album" : {
+
+    },
+    "Go to Artist" : {
+
+    },
+    "Go to Details" : {
+
+    },
+    "Go to Show" : {
+
+    },
+    "Grant access in Settings → Privacy & Security → Photos to browse your library here." : {
+
+    },
+    "Grant access in Settings → Privacy & Security → Photos." : {
+
+    },
+    "Gray" : {
+      "comment" : "Subtitle color"
+    },
+    "Green" : {
+      "comment" : "Subtitle color"
+    },
+    "Group Name" : {
+
+    },
+    "Groups" : {
+      "comment" : "Albums tab: a kind of collection, plural"
+    },
+    "HDR" : {
+      "comment" : "Photos media type filter"
+    },
+    "HDR Brightness (3D)" : {
+
+    },
+    "HDR brightness is for subtitles drawn into a 3D picture of an HDR video; %lld nits matches HDR reference white. Where subtitles show in 3D is in the video's Adjustments." : {
+      "localizations" : {
+
+      }
+    },
+    "HDR subtitle brightness: %lld nits" : {
+      "localizations" : {
+
+      }
+    },
+    "HUD" : {
+      "comment" : "Cinema mode: a head-locked picture"
+    },
+    "HUD Passthrough" : {
+
+    },
+    "Half Resolution" : {
+
+    },
+    "Hand tracking failed to start" : {
+
+    },
+    "Hand tracking isn't allowed for Convolution (Settings › Apps)" : {
+
+    },
+    "Hand tracking isn't available here" : {
+
+    },
+    "Head" : {
+      "comment" : "Short badge: the sound is head-locked"
+    },
+    "Head Tracking" : {
+
+    },
+    "Head-Locked Audio" : {
+
+    },
+    "Head-Locked Sound" : {
+
+    },
+    "Hi-Res" : {
+
+    },
+    "Hi-Res Lossless" : {
+      "comment" : "Audio quality badge"
+    },
+    "Hide All Windows" : {
+
+    },
+    "High Contrast" : {
+      "comment" : "Subtitle style preset"
+    },
+    "High · 96 kbps per channel" : {
+      "comment" : "Object audio quality option"
+    },
+    "Home" : {
+      "comment" : "Picker label: which smart home (Home Assistant or HomeKit) to use"
+    },
+    "Home Assistant" : {
+
+    },
+    "HomeKit" : {
+
+    },
+    "HomeKit isn't available on the Mac" : {
+
+    },
+    "HomeKit isn't responding. This build may be signed without the HomeKit capability." : {
+
+    },
+    "Image Details" : {
+
+    },
+    "Image Resolution" : {
+
+    },
+    "Images" : {
+      "comment" : "Settings → Cache: the name of a cache"
+    },
+    "Images Loaded" : {
+
+    },
+    "Immersive" : {
+      "comment" : "A button on the forearm remote."
+    },
+    "Immersive Space · %@" : {
+      "comment" : "Forearm remote title while the picture is shown in an immersive space."
+    },
+    "Import" : {
+      "comment" : "Button: import settings from a backup"
+    },
+    "Import Failed" : {
+
+    },
+    "Import Settings" : {
+
+    },
+    "Import Settings?" : {
+
+    },
+    "Import Successful" : {
+
+    },
+    "Import from Documents Folder" : {
+
+    },
+    "In HUD and Big Screen, turn the back of your forearm toward you for play, seek, skip and volume; in a photo's HUD, for the next picture, 3D and adjustments. Press a tile with your other index finger, or look at it and pinch." : {
+
+    },
+    "In Picture" : {
+      "comment" : "Subtitles in 3D: drawn into the picture"
+    },
+    "In Use" : {
+
+    },
+    "In-between frames, twice the frame rate" : {
+
+    },
+    "Increase %@" : {
+      "comment" : "Accessibility; the argument is a setting such as Convergence"
+    },
+    "Indexing Your Library" : {
+
+    },
+    "Indexing your library…" : {
+      "comment" : "Photos library indexing progress"
+    },
+    "Indexing your library… %lld of %lld" : {
+      "comment" : "Photos library indexing progress; the arguments are counts of photos and videos",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Indexing your library… %1$lld of %2$lld"
+          }
+        }
+      }
+    },
+    "Indexing your music for typo-tolerant search… %lld%%" : {
+      "localizations" : {
+
+      }
+    },
+    "Info" : {
+      "comment" : "Button that shows a video's details"
+    },
+    "Install" : {
+      "comment" : "Button: install a server plugin"
+    },
+    "Install Intro Skipper?" : {
+
+    },
+    "Install on the Server…" : {
+
+    },
+    "Installed" : {
+      "comment" : "Section header: depth models already installed"
+    },
+    "Installed: the server needs a restart" : {
+
+    },
+    "Installing…" : {
+
+    },
+    "Instead of pairing: a server's HTTP address and a play token from `vergenced token add`." : {
+
+    },
+    "Intro Skipper can't be checked from this account" : {
+
+    },
+    "Intro Skipper has no build for this server's version of Jellyfin yet." : {
+      "comment" : "Intro Skipper setup error; Intro Skipper is a Jellyfin plugin, Dashboard → Plugins is a page in Jellyfin's web interface"
+    },
+    "Intro Skipper is installed" : {
+
+    },
+    "Intro Skipper is installed but not running (%@)" : {
+
+    },
+    "Intro Skipper isn't installed" : {
+
+    },
+    "Jellyfin" : {
+
+    },
+    "Jellyfin Server" : {
+
+    },
+    "Jellyfin didn't accept the saved sign-in. Sign out and back in under Settings → Jellyfin." : {
+      "comment" : "Jellyfin error"
+    },
+    "Jellyfin found no similar songs." : {
+
+    },
+    "Jellyfin has no intro markers for it. Ask whoever runs your server about the Intro Skipper plugin." : {
+
+    },
+    "Jellyfin has no intro markers for it. The Intro Skipper plugin on your server can find them." : {
+
+    },
+    "Jellyfin has no lyrics for this song. Put a .lrc file beside it, or add a lyrics plugin." : {
+
+    },
+    "Jellyfin — %@ on %@" : {
+      "comment" : "Device Setup: a server being sent; the arguments are a user name and a server's host name",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Jellyfin — %1$@ on %2$@"
+          }
+        }
+      }
+    },
+    "Just a moment" : {
+
+    },
+    "Keep" : {
+      "comment" : "Button: keep the 3D format just previewed"
+    },
+    "Keep my edits when the library rescans" : {
+
+    },
+    "Keep the Stash server's HLS transcode in reserve. Scenes always play their original file first; the transcode is used only if that file can't be played here, or when a feature needs it (AI 3D, live 3D, Big Screen, depth pre-processing). Turn off to never transcode. Applies to newly loaded scenes." : {
+
+    },
+    "Keeps %@ off for the videos below." : {
+      "comment" : "The argument is a feature name, such as Smooth Motion."
+    },
+    "Ken Burns Effect" : {
+
+    },
+    "Kind" : {
+      "comment" : "Picker label: what kind of item to show (pictures, videos, movies or shows)"
+    },
+    "Kokoro Voices" : {
+
+    },
+    "L" : {
+
+    },
+    "L is what your left eye sees, R your right. If near things look far, swap the eyes." : {
+      "comment" : "L and R are the eye marks drawn on the preview"
+    },
+    "LAN (woken)" : {
+      "comment" : "How an analysis server was reached: over the local network, after waking it"
+    },
+    "LAN IPv4 (e.g. 172.20.48.233)" : {
+
+    },
+    "LAN or Tailscale address, or vergence:// link" : {
+
+    },
+    "LFE" : {
+      "comment" : "Slider label: the subwoofer (low-frequency effects) channel. Keep the abbreviation if your language uses it"
+    },
+    "Label Speakers" : {
+
+    },
+    "Large" : {
+      "comment" : "Cache size option\nSubtitle style preset"
+    },
+    "Last Played" : {
+      "comment" : "Music sort order\nSort field for videos"
+    },
+    "Last run %@. It also runs every night and picks up new episodes by itself." : {
+      "comment" : "Intro Skipper analysis status; the argument is a relative time such as yesterday"
+    },
+    "Last timer finished" : {
+
+    },
+    "Last timer finished with problems" : {
+
+    },
+    "Later" : {
+
+    },
+    "Lean in — the depth is real, not a parallax trick." : {
+
+    },
+    "Leave VR" : {
+
+    },
+    "Leave empty to sort by title" : {
+
+    },
+    "Left Arm" : {
+
+    },
+    "Lens Field of View" : {
+
+    },
+    "Lets a computer on your network do the heavy work for AI features while a Library title plays: Smooth Motion's in-between frames, AI 3D depth from a larger model than the headset runs, and AI HDR highlights. Without one, everything runs on this device or comes from what the Jellyfin plugin prepared overnight." : {
+
+    },
+    "Level" : {
+      "comment" : "Picker label: brightness or position level for a smart-home accessory, in percent"
+    },
+    "Libraries & Servers" : {
+
+    },
+    "Library" : {
+      "comment" : "Tab title: the Jellyfin film, show and music library"
+    },
+    "Library Folder" : {
+
+    },
+    "Library section" : {
+
+    },
+    "Library — showing %@" : {
+
+    },
+    "Live Photo" : {
+      "comment" : "Photos media type filter"
+    },
+    "Load More" : {
+
+    },
+    "Loading AI 3D model" : {
+
+    },
+    "Loading Albums" : {
+
+    },
+    "Loading Galleries" : {
+
+    },
+    "Loading Groups" : {
+
+    },
+    "Loading images..." : {
+
+    },
+    "Loading subtitles…" : {
+
+    },
+    "Loading the picture…" : {
+
+    },
+    "Loading video..." : {
+
+    },
+    "Loading videos..." : {
+
+    },
+    "Loading “%@”…" : {
+      "comment" : "The argument is a folder name."
+    },
+    "Loading…" : {
+
+    },
+    "Local" : {
+      "comment" : "Breadcrumb root: the Local Files library."
+    },
+    "Local Files" : {
+      "comment" : "Library source name"
+    },
+    "Lock with Five Words" : {
+
+    },
+    "Locked" : {
+      "comment" : "Caption: the big screen stays fixed in place"
+    },
+    "Locking…" : {
+
+    },
+    "Long-Lived Access Token" : {
+
+    },
+    "Looking for computers running Vergence…" : {
+
+    },
+    "Looking for other computers running Vergence…" : {
+
+    },
+    "Looking through this device…" : {
+
+    },
+    "Loop start (A) set at %@" : {
+      "comment" : "A-B loop toast; the argument is a playback time such as 1:23"
+    },
+    "Lossless" : {
+      "comment" : "Badge: lossless audio\nObject audio quality option"
+    },
+    "Lossy Texture Compression" : {
+
+    },
+    "Low Power Mode or Hot" : {
+
+    },
+    "Low · 32 kbps per channel" : {
+      "comment" : "Object audio quality option"
+    },
+    "Lower" : {
+      "comment" : "Caption at the end of a subtitle position slider"
+    },
+    "Lower tiers are made by the server as they play and use less of the connection. Now %@ (changing…)." : {
+
+    },
+    "Lower tiers are made by the server as they play and use less of the connection. Now %@." : {
+
+    },
+    "Lyrics" : {
+
+    },
+    "Lyrics Unavailable" : {
+
+    },
+    "MAC address for WoL (e.g. D8:BB:C1:0F:4D:6B)" : {
+
+    },
+    "Mac wake" : {
+      "comment" : "Analysis server route: this device can wake the Mac over the network."
+    },
+    "Manage Depth Models" : {
+
+    },
+    "Mark as Unwatched" : {
+
+    },
+    "Mark as Watched" : {
+
+    },
+    "Master" : {
+      "comment" : "Slider label: overall sound volume of the film player"
+    },
+    "Match" : {
+      "comment" : "Picker label: how selected tags/performers/galleries are matched (includes, excludes…)"
+    },
+    "Matches anywhere in the file name." : {
+
+    },
+    "Max" : {
+
+    },
+    "Max Image Resolution (2D)" : {
+
+    },
+    "Max Image Resolution (3D)" : {
+
+    },
+    "Max:" : {
+
+    },
+    "Maximum" : {
+      "comment" : "Cache size option"
+    },
+    "Medium" : {
+      "comment" : "Subtitle font weight"
+    },
+    "Min" : {
+
+    },
+    "Min:" : {
+
+    },
+    "Mini Player" : {
+
+    },
+    "Mode" : {
+      "comment" : "Picker label for a segmented switch between two views"
+    },
+    "Model details and license" : {
+
+    },
+    "Models & Services" : {
+
+    },
+    "Mono" : {
+      "comment" : "Audio channel layout"
+    },
+    "Monospaced" : {
+      "comment" : "Subtitle font design"
+    },
+    "More" : {
+
+    },
+    "More Depth Models" : {
+
+    },
+    "More Like This" : {
+
+    },
+    "More for %@" : {
+
+    },
+    "Most Played" : {
+      "comment" : "Music library section"
+    },
+    "Motion Parallax" : {
+
+    },
+    "Move %@ higher priority" : {
+
+    },
+    "Move %@ lower priority" : {
+
+    },
+    "Move Down" : {
+
+    },
+    "Move Up" : {
+
+    },
+    "Moves the whole film behind the window (right) or toward you (left); the middle is the film as mastered." : {
+
+    },
+    "Moves the whole video behind the window (right) or toward you (left)." : {
+
+    },
+    "Movies" : {
+
+    },
+    "Movies & TV" : {
+
+    },
+    "Movies and shows added to your Jellyfin server appear here." : {
+
+    },
+    "Music" : {
+
+    },
+    "Music Library" : {
+
+    },
+    "Music Mode" : {
+      "comment" : "Music audio mode"
+    },
+    "Music from your Jellyfin library appears here." : {
+
+    },
+    "Mute" : {
+      "comment" : "Button: turn sound off"
+    },
+    "Mute Videos on Open" : {
+
+    },
+    "Muted" : {
+      "comment" : "State: sound is off"
+    },
+    "Name" : {
+      "comment" : "Photos library sort order\nSong list column"
+    },
+    "Narrate in the Personal Voice you created in the system Settings." : {
+
+    },
+    "Natural-sounding English voices that run on this device. About 100 MB, downloaded once from Hugging Face." : {
+
+    },
+    "Natural-sounding English voices that run on this device. They use %@ of storage." : {
+
+    },
+    "Nearer" : {
+      "comment" : "Caption at the end of a slider: nearer to the viewer"
+    },
+    "Needs a depth model (Settings → AI Features → AI 3D → Manage Depth Models). Diorama is used until one is installed." : {
+
+    },
+    "Network error: %@" : {
+      "comment" : "Library error; the argument is the underlying error"
+    },
+    "Never" : {
+      "comment" : "Setting: when to show playback info"
+    },
+    "Never Within an Album" : {
+      "comment" : "Setting: when songs of an album crossfade"
+    },
+    "New Action" : {
+
+    },
+    "New Episodes" : {
+      "comment" : "Library shelf title"
+    },
+    "New Playlist" : {
+
+    },
+    "Next" : {
+      "comment" : "A button on the forearm remote."
+    },
+    "Next Image" : {
+
+    },
+    "Next Song" : {
+
+    },
+    "Next Video (%lld of %lld)" : {
+      "comment" : "Player button; the position of the current video in the list",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Next Video (%1$lld of %2$lld)"
+          }
+        }
+      }
+    },
+    "Next song: %lld s crossfade" : {
+      "localizations" : {
+
+      }
+    },
+    "Next song: gapless" : {
+
+    },
+    "Nextcloud" : {
+
+    },
+    "Nextcloud — %@ on %@" : {
+      "comment" : "Device Setup: a server being sent; the arguments are a user name and a server's host name",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Nextcloud — %1$@ on %2$@"
+          }
+        }
+      }
+    },
+    "No" : {
+
+    },
+    "No Access" : {
+      "comment" : "Photo library access: denied."
+    },
+    "No Accessories" : {
+
+    },
+    "No Albums" : {
+
+    },
+    "No Downloads" : {
+
+    },
+    "No Favorite Songs" : {
+
+    },
+    "No Galleries" : {
+
+    },
+    "No Groups" : {
+
+    },
+    "No Home Connected" : {
+
+    },
+    "No Images Available" : {
+
+    },
+    "No JSON files found in the Documents folder. Place a settings backup there and try again." : {
+
+    },
+    "No Jellyfin server configured." : {
+
+    },
+    "No Lyrics" : {
+
+    },
+    "No Matches" : {
+
+    },
+    "No Model" : {
+      "comment" : "Settings row value: no depth model is installed."
+    },
+    "No Music Yet" : {
+
+    },
+    "No Photos to Show" : {
+
+    },
+    "No Playlists" : {
+
+    },
+    "No Rating" : {
+
+    },
+    "No Results" : {
+
+    },
+    "No Room" : {
+      "comment" : "Group of accessories not assigned to a room"
+    },
+    "No Skip Intro for this show" : {
+
+    },
+    "No Videos Available" : {
+
+    },
+    "No Videos to Show" : {
+
+    },
+    "No albums contain photos yet." : {
+
+    },
+    "No albums contain photos." : {
+
+    },
+    "No albums contain videos yet." : {
+
+    },
+    "No albums contain videos." : {
+
+    },
+    "No albums match “%@”." : {
+      "comment" : "The argument is the search text."
+    },
+    "No converted videos yet." : {
+
+    },
+    "No files or folders found" : {
+
+    },
+    "No galleries match “%@”." : {
+      "comment" : "The argument is the search text."
+    },
+    "No groups match “%@”." : {
+      "comment" : "The argument is the search text."
+    },
+    "No internet connection." : {
+      "comment" : "Error loading a picture"
+    },
+    "No items match “%@”." : {
+      "comment" : "Film search; the argument is the search text"
+    },
+    "No loudness data for this song. Turn on the library's loudness scan and run Audio Normalization in Jellyfin." : {
+
+    },
+    "No matches." : {
+
+    },
+    "No models installed" : {
+
+    },
+    "No open windows to add" : {
+
+    },
+    "No photos in this library match the current filter." : {
+
+    },
+    "No playlists yet." : {
+
+    },
+    "No saved views" : {
+
+    },
+    "No saved window groups" : {
+
+    },
+    "No videos in this library match the current filter." : {
+
+    },
+    "None" : {
+      "comment" : "Subtitle background opacity: no background\nSubtitle edge"
+    },
+    "None of" : {
+      "comment" : "Filter match mode: items must have none of the chosen values."
+    },
+    "Normal (1×)" : {
+      "comment" : "Playback speed"
+    },
+    "Not Allowed Yet" : {
+      "comment" : "Photo library access: not asked yet."
+    },
+    "Not Now" : {
+
+    },
+    "Not Set" : {
+      "comment" : "Settings row value: no server configured."
+    },
+    "Not available for this video" : {
+
+    },
+    "Not connected" : {
+
+    },
+    "Not run yet. It also runs every night and picks up new episodes by itself." : {
+      "comment" : "Intro Skipper analysis status"
+    },
+    "Nothing Here Yet" : {
+
+    },
+    "Nothing Played Yet" : {
+
+    },
+    "Nothing Playing" : {
+
+    },
+    "Nothing Up Next" : {
+
+    },
+    "Nothing on This Device Yet" : {
+
+    },
+    "Nothing to add." : {
+
+    },
+    "Nothing to choose from." : {
+
+    },
+    "Nothing to play in %@ yet." : {
+      "comment" : "The argument is a show's title"
+    },
+    "Nothing to play." : {
+
+    },
+    "Now %@" : {
+      "comment" : "The quality Auto is playing now, e.g. Now 1080p\nThe quality Auto is playing now, e.g. Now AAC 64 kbps"
+    },
+    "Now Playing" : {
+
+    },
+    "Now Playing, %@, %@" : {
+      "comment" : "Accessibility; the arguments are a song and its artist",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Now Playing, %1$@, %2$@"
+          }
+        }
+      }
+    },
+    "OK" : {
+
+    },
+    "Object Audio" : {
+
+    },
+    "Object audio: %@" : {
+      "comment" : "Help text; the argument is the audio quality playing"
+    },
+    "Objects" : {
+      "comment" : "Positioned sound sources in object audio"
+    },
+    "Off" : {
+      "comment" : "Crossfade length\nEqualizer status\nHead-locked sound setting\nMaximum image resolution: no limit\nSmart Activation status: no feature uses rules.\nSubtitles off"
+    },
+    "Off automatically for this video" : {
+
+    },
+    "Off: %@ follows the default alone (off)." : {
+      "comment" : "The argument is a feature name, such as Smooth Motion."
+    },
+    "Off: %@ follows the default alone (on)." : {
+      "comment" : "The argument is a feature name, such as Smooth Motion."
+    },
+    "Offer AI Narration" : {
+
+    },
+    "On Battery" : {
+
+    },
+    "On This Device" : {
+
+    },
+    "On an iPhone or iPad, point the Camera at this code and open it in Convolution." : {
+
+    },
+    "On automatically for this video" : {
+
+    },
+    "One" : {
+      "comment" : "Accessibility value of the repeat button: repeat one song"
+    },
+    "One Picture" : {
+      "comment" : "Video packing: a single picture seen by both eyes"
+    },
+    "One Window" : {
+
+    },
+    "One curve for everything you play: videos, films, music and streams. It is also on each player's bar." : {
+
+    },
+    "One picture, seen by both eyes." : {
+
+    },
+    "Only Non-HDR Pictures" : {
+
+    },
+    "Only a Jellyfin administrator can edit music details." : {
+      "comment" : "Jellyfin error"
+    },
+    "Only a server administrator can install plugins. In Jellyfin's Dashboard → Plugins → Repositories, add %@, then install Intro Skipper from the catalog and restart the server." : {
+
+    },
+    "Only this folder is searched. Pointing at the whole account pulls in anything else that happens to be an image — album art from a music library, most commonly." : {
+
+    },
+    "Opacity" : {
+      "comment" : "A photo adjustment slider on the forearm remote."
+    },
+    "Open" : {
+      "comment" : "Button: open an item or folder"
+    },
+    "Open 3D photos in a dedicated immersive space. Entering closes open app windows; leaving returns to the photo window." : {
+
+    },
+    "Open Air" : {
+      "comment" : "Film room: no room reverb at all"
+    },
+    "Open Copy" : {
+
+    },
+    "Open GPU Memory Monitor" : {
+
+    },
+    "Open Gallery" : {
+
+    },
+    "Open Login Page Again" : {
+
+    },
+    "Open Main Window" : {
+
+    },
+    "Open Mini Player" : {
+
+    },
+    "Open New" : {
+
+    },
+    "Open Player" : {
+
+    },
+    "Open Settings" : {
+
+    },
+    "Open VR Videos Around Me" : {
+
+    },
+    "Open a Setup File" : {
+
+    },
+    "Open a Setup File…" : {
+
+    },
+    "Open in New Window" : {
+
+    },
+    "Open in Safari" : {
+
+    },
+    "Opening" : {
+      "comment" : "Playback info: how a video is played"
+    },
+    "Opening %@…" : {
+
+    },
+    "Opening disc…" : {
+
+    },
+    "Opening…" : {
+
+    },
+    "Opens %@" : {
+      "comment" : "Accessibility hint on a link; the argument is an artist or album name"
+    },
+    "Opens photos in HDR, brightening their highlights with a gain map made on this device. Turn it on or off for a single photo in its Adjustments. Not shown in RealityKit 3D." : {
+
+    },
+    "Or on any device, take a photo of the code, then in Convolution go to Settings → Device Setup → Scan a Photo of the Code." : {
+
+    },
+    "Orange" : {
+      "comment" : "Subtitle color"
+    },
+    "Order" : {
+      "comment" : "Picker label: ascending or descending sort order"
+    },
+    "Organized" : {
+      "comment" : "Stash metadata flag: the item has been organized"
+    },
+    "Original" : {
+      "comment" : "Badge: the film plays at its original picture quality\nFilm picture quality option"
+    },
+    "Original %@, lowered if the stream can't keep up" : {
+      "comment" : "Streaming quality Auto; the argument is the title's own picture, e.g. 1080p"
+    },
+    "Original %@, never lowered" : {
+      "comment" : "Streaming quality Original; the argument is the title's own picture, e.g. 1080p"
+    },
+    "Original Aspect Ratio" : {
+      "comment" : "Grid layout option"
+    },
+    "Original Order" : {
+      "comment" : "Music sort order"
+    },
+    "Outline" : {
+      "comment" : "Subtitle edge"
+    },
+    "Over-Under" : {
+      "comment" : "Stereo video packing: left and right eye pictures stacked"
+    },
+    "Packing" : {
+      "comment" : "Picker label: how the two eye images are arranged in a 3D video (side by side, over-under)"
+    },
+    "Pair" : {
+      "comment" : "Button: pair with a computer"
+    },
+    "Paired" : {
+      "comment" : "Analysis server badge: connected by pairing."
+    },
+    "Paired with %@." : {
+      "comment" : "The argument is a computer's name."
+    },
+    "Panorama" : {
+      "comment" : "Photos media type filter"
+    },
+    "Passthrough: %@" : {
+
+    },
+    "Password" : {
+
+    },
+    "Path" : {
+      "comment" : "Sort field for pictures\nSort field for videos"
+    },
+    "Pause" : {
+
+    },
+    "Pause playback after a while" : {
+
+    },
+    "People" : {
+      "comment" : "Filter section: performers and other people"
+    },
+    "Performers" : {
+      "comment" : "Stash performers"
+    },
+    "Personal Voice" : {
+      "comment" : "Speech voice quality"
+    },
+    "Personal Voice access was declined. Allow it for Convolution in the system Settings." : {
+
+    },
+    "Photo" : {
+      "comment" : "A page title on the forearm remote.\nFallback title for a picture with no name.\nSaved window tile: the kind of window\nWindows tab: the kind of window"
+    },
+    "Photo Access Denied" : {
+
+    },
+    "Photo Library" : {
+
+    },
+    "Photo, video, slideshow and tool windows you open will be listed here, so you can bring them back to you or close them." : {
+
+    },
+    "Photographer" : {
+      "comment" : "Stash metadata: the person who took a picture"
+    },
+    "Photos" : {
+      "comment" : "Library source name"
+    },
+    "Photos larger than this are scaled down when opened." : {
+
+    },
+    "Photos you have previously converted to spatial 3D." : {
+
+    },
+    "Photos, with depth" : {
+
+    },
+    "Picture" : {
+      "comment" : "Details row: the video's codec and frame rate\nSection header in the player's More menu"
+    },
+    "Picture Compare" : {
+
+    },
+    "Picture Filters" : {
+
+    },
+    "Picture Quality" : {
+
+    },
+    "Picture Up To" : {
+
+    },
+    "Picture in Picture" : {
+
+    },
+    "Picture lowered to %@ so 3D plays smoothly" : {
+      "comment" : "Notice; the argument is a picture tier such as 1080p"
+    },
+    "Picture lowered to 1080p because AI 3D couldn't refill its buffer" : {
+      "comment" : "Video window notice"
+    },
+    "Picture offset: %+.0f ms" : {
+
+    },
+    "Picture read ahead" : {
+
+    },
+    "Picture: %@" : {
+      "comment" : "Help text; the argument is a picture tier such as 1080p"
+    },
+    "Pictures" : {
+      "comment" : "On This Device: a kind of media\nTab title: the picture grid"
+    },
+    "Pictures Grid" : {
+
+    },
+    "Pictures you open from a server are kept while the cache holds them. Downloaded films, files in the app's folders and generated 3D models show up here too." : {
+
+    },
+    "Pinch to Zoom Videos" : {
+
+    },
+    "Pink" : {
+      "comment" : "Subtitle color"
+    },
+    "Place in Front of Me" : {
+
+    },
+    "Play" : {
+      "comment" : "Button"
+    },
+    "Play %@" : {
+      "comment" : "Button; the argument is an episode such as S1 E2"
+    },
+    "Play Count" : {
+      "comment" : "Sort field for videos"
+    },
+    "Play Duration" : {
+
+    },
+    "Play MKV Files on This Device" : {
+
+    },
+    "Play MKV Files on This Device is off" : {
+      "comment" : "Playback info: a reason, listed under Why (its first letter is capitalized); Play MKV Files on This Device is the name of a setting"
+    },
+    "Play Next" : {
+
+    },
+    "Play Slideshow" : {
+
+    },
+    "Play a song and its album art appears here." : {
+
+    },
+    "Play a song from your Jellyfin library." : {
+
+    },
+    "Playback" : {
+      "comment" : "Section header in the player's More menu"
+    },
+    "Playback Info" : {
+
+    },
+    "Playback speed: %@" : {
+      "comment" : "Help text; the argument is a speed such as 1.5×"
+    },
+    "Player options" : {
+
+    },
+    "Playing" : {
+      "comment" : "Playback info row: the audio that is actually playing"
+    },
+    "Playing in %@" : {
+
+    },
+    "Playing next: %@" : {
+      "comment" : "Notice; the argument is a song name"
+    },
+    "Playlist Order" : {
+      "comment" : "Music sort order"
+    },
+    "Playlists" : {
+      "comment" : "Music library section"
+    },
+    "Plays" : {
+      "comment" : "Music sort order\nSong list column: play count"
+    },
+    "Plays once. Tap to start over at the end." : {
+
+    },
+    "Plays videos of 720p and below sharper, rebuilding detail up to 1080p with the device's own upscaler as each frame is shown. For non-HDR videos in 2D, not in 3D or AI 3D, and only while the window shows the video bigger than it is." : {
+
+    },
+    "Plugged In" : {
+
+    },
+    "Point the app at a Stash server to browse and convert its library." : {
+
+    },
+    "Pop Out" : {
+
+    },
+    "Portrait" : {
+      "comment" : "Photos media type filter"
+    },
+    "Position" : {
+      "comment" : "Subtitle appearance: where subtitles appear on the picture"
+    },
+    "Power Source" : {
+
+    },
+    "Power to Spare" : {
+
+    },
+    "Powers the Library tab and Film Player. Needs the Convolution Object Audio plugin on the server for a film's object audio; other items play through direct/transcoded streaming." : {
+
+    },
+    "Pre-Process" : {
+      "comment" : "Badge: this depth model is used for pre-processed AI 3D."
+    },
+    "Pre-Process Model" : {
+
+    },
+    "Premium" : {
+      "comment" : "Speech voice quality"
+    },
+    "Premium and Enhanced voices sound the most natural; download them in the system Settings under Accessibility → Spoken Content → Voices, then come back here. Siri's voices aren't available to apps." : {
+
+    },
+    "Preparing 3D picture" : {
+
+    },
+    "Preparing AI 3D…" : {
+
+    },
+    "Preparing AI captions…" : {
+
+    },
+    "Preparing object audio on the server" : {
+      "comment" : "Library download status"
+    },
+    "Preparing…" : {
+
+    },
+    "Preset" : {
+      "comment" : "Picker label: a saved equalizer or subtitle style"
+    },
+    "Preview" : {
+      "comment" : "Section header: a preview of the subtitle style"
+    },
+    "Previous" : {
+      "comment" : "A button on the forearm remote."
+    },
+    "Previous Image" : {
+
+    },
+    "Previous Song" : {
+
+    },
+    "Previous Video (%lld of %lld)" : {
+      "comment" : "Player button; the position of the current video in the list",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Previous Video (%1$lld of %2$lld)"
+          }
+        }
+      }
+    },
+    "Projection" : {
+      "comment" : "Picker label: how a VR or 3D video is projected (flat, 180°, 360°)"
+    },
+    "Quality" : {
+      "comment" : "Player menu: streaming quality"
+    },
+    "Quality lowered to %@ so 3D plays smoothly" : {
+      "comment" : "Video window notice; the argument is a quality level such as 720p"
+    },
+    "Quality lowered to %@ to keep playing" : {
+      "comment" : "Video window notice; the argument is a quality level such as 720p"
+    },
+    "Quality: %@" : {
+
+    },
+    "Queue options" : {
+
+    },
+    "Quick Look" : {
+
+    },
+    "R" : {
+
+    },
+    "RK 3D" : {
+      "comment" : "A button on the forearm remote.\nSlideshow 3D mode, short form; RK is RealityKit"
+    },
+    "RK 3D (Immersive)" : {
+      "comment" : "Slideshow 3D mode, short form; RK is RealityKit"
+    },
+    "Random" : {
+      "comment" : "Music sort order\nPhotos library sort order\nSort field for pictures\nSort field for videos"
+    },
+    "Range" : {
+      "comment" : "Playback info row: the video's dynamic range (SDR, HDR10, HLG)"
+    },
+    "Rated" : {
+      "comment" : "Film/show fact: its age rating (e.g. PG-13)"
+    },
+    "Rating" : {
+      "comment" : "Sort field for pictures\nSort field for videos"
+    },
+    "Rating & Activity" : {
+
+    },
+    "Rating filter" : {
+      "comment" : "Part of a saved filter's summary."
+    },
+    "Rating:" : {
+
+    },
+    "Re-read From File…" : {
+
+    },
+    "Re-read “%@” from its file?" : {
+
+    },
+    "Re-reading “%@” from its file…" : {
+      "comment" : "Notice; the argument is a song, album or artist name"
+    },
+    "Reached %@, but the check failed: %@" : {
+      "comment" : "Analysis server connection test result; the arguments are a host name and an error",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Reached %1$@, but the check failed: %2$@"
+          }
+        }
+      }
+    },
+    "Reached via %@, but the server refused this device. Pair it again." : {
+      "comment" : "Analysis server connection test result; the argument is a route, such as LAN or Tailscale"
+    },
+    "Reaching the computer…" : {
+
+    },
+    "Read: %@" : {
+      "comment" : "AI Narration: which area of the picture is read; the argument is an area such as Bottom"
+    },
+    "Reading file names from your library — %lld of %lld so far. Search covers the names read to this point." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Reading file names from your library — %1$lld of %2$lld so far. Search covers the names read to this point."
+          }
+        }
+      }
+    },
+    "Reading file names… %lld of %lld" : {
+      "comment" : "Photos library indexing progress; the arguments are counts of photos and videos",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Reading file names… %1$lld of %2$lld"
+          }
+        }
+      }
+    },
+    "Reading your albums." : {
+
+    },
+    "Reading your galleries." : {
+
+    },
+    "Reading your groups." : {
+
+    },
+    "Reading your photo library — %lld of %lld." : {
+      "comment" : "Photos library indexing progress; the arguments are counts of photos and videos",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Reading your photo library — %1$lld of %2$lld."
+          }
+        }
+      }
+    },
+    "Reading your photo library." : {
+      "comment" : "Photos library indexing progress"
+    },
+    "Reads a title's MKV file from the server in pieces and repackages it here, losslessly, keeping its original timing through pauses and interruptions. Includes every audio track and the original sound. A file this device can't repackage still plays through the server." : {
+
+    },
+    "Real-Time" : {
+      "comment" : "Badge: this depth model is used for real-time AI 3D."
+    },
+    "Real-Time 3D holds the room's depth steady when someone walks up to the camera, eases close-ups into the nearest depth instead of clipping them, and keeps depth edges on the picture's edges. Turn off to compare with the previous behavior." : {
+
+    },
+    "Real-Time Model" : {
+
+    },
+    "RealityKit 3D" : {
+      "comment" : "3D menu item: Apple's RealityKit conversion in the window.\nPicture viewing mode\nSlideshow 3D mode"
+    },
+    "RealityKit 3D (Immersive Space)" : {
+
+    },
+    "RealityKit 3D (Immersive)" : {
+      "comment" : "Picture viewing mode\nSlideshow 3D mode"
+    },
+    "RealityKit 3D (Window)" : {
+
+    },
+    "Rebuild Library Index" : {
+
+    },
+    "Rebuild if your library and what's shown here have drifted apart." : {
+
+    },
+    "Recent" : {
+      "comment" : "Sort option: most recent first"
+    },
+    "Recenter" : {
+      "comment" : "A button on the forearm remote.\nButton"
+    },
+    "Recenter Audio" : {
+
+    },
+    "Recenter audio while facing the picture" : {
+
+    },
+    "Recently Added" : {
+      "comment" : "Music library section"
+    },
+    "Recently Added Movies" : {
+      "comment" : "Library shelf title"
+    },
+    "Recently Added Shows" : {
+      "comment" : "Library shelf title"
+    },
+    "Recently Played" : {
+      "comment" : "Music library section"
+    },
+    "Reduce Motion" : {
+
+    },
+    "Reduces GPU memory for supported photo-viewer textures with a slight loss in quality. Applies when a photo loads." : {
+
+    },
+    "Refining AI 3D…" : {
+
+    },
+    "Refresh Metadata" : {
+
+    },
+    "Refreshing from the file…" : {
+
+    },
+    "Refreshing. Your edits stay." : {
+
+    },
+    "Regular" : {
+      "comment" : "Subtitle font weight"
+    },
+    "Released" : {
+      "comment" : "Film/show fact: release year"
+    },
+    "Remember Image Enhancements" : {
+
+    },
+    "Remember Last 3D State" : {
+
+    },
+    "Remote on Your Forearm" : {
+
+    },
+    "Remove" : {
+      "comment" : "Button: remove"
+    },
+    "Remove %lld Downloaded Episodes" : {
+      "comment" : "Menu item; the number of downloaded episodes",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Remove %lld Downloaded Episode"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Remove %lld Downloaded Episodes"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Remove Background" : {
+
+    },
+    "Remove Download" : {
+
+    },
+    "Remove Downloaded Episodes" : {
+
+    },
+    "Remove Kokoro Voices" : {
+
+    },
+    "Remove downvote" : {
+
+    },
+    "Remove from Favorites" : {
+
+    },
+    "Remove from Playlist" : {
+
+    },
+    "Remove from Stash" : {
+
+    },
+    "Remove upvote" : {
+
+    },
+    "Removing keeps the file on the server's disk." : {
+
+    },
+    "Removing…" : {
+
+    },
+    "Remuxed on Device" : {
+      "comment" : "Playback info: how a video is played"
+    },
+    "Rename" : {
+
+    },
+    "Rename Playlist" : {
+
+    },
+    "Rename Window Group" : {
+
+    },
+    "Renamed to “%@”" : {
+      "comment" : "Notice; the argument is a playlist name"
+    },
+    "Rename…" : {
+
+    },
+    "Reopening a photo brings back its auto-enhance or background removal, and with Remember Last 3D State, its 3D." : {
+
+    },
+    "Reopening a photo brings back its auto-enhance or background removal." : {
+
+    },
+    "Repeat" : {
+      "comment" : "Accessibility label of the repeat button"
+    },
+    "Repeat: Off" : {
+
+    },
+    "Repeat: On" : {
+
+    },
+    "Reset" : {
+      "comment" : "A button on the forearm remote."
+    },
+    "Reset %@" : {
+      "comment" : "Accessibility; the argument is a setting such as Convergence"
+    },
+    "Reset Depth" : {
+
+    },
+    "Reset Distance" : {
+
+    },
+    "Reset to Default" : {
+
+    },
+    "Respect System Memory Alerts" : {
+
+    },
+    "Restart" : {
+
+    },
+    "Restart Jellyfin?" : {
+
+    },
+    "Restart the Server…" : {
+
+    },
+    "Restarting the server…" : {
+
+    },
+    "Restore All" : {
+
+    },
+    "Restore Background" : {
+
+    },
+    "Restore Suggested Rules" : {
+
+    },
+    "Restore a Backup" : {
+
+    },
+    "Restore…" : {
+
+    },
+    "Restoring Photo" : {
+
+    },
+    "Restoring Slideshow" : {
+
+    },
+    "Resume" : {
+      "comment" : "Button"
+    },
+    "Resume %@" : {
+      "comment" : "Button; the argument is an episode such as S1 E2"
+    },
+    "Retry" : {
+      "comment" : "Button: try again"
+    },
+    "Reverb" : {
+      "comment" : "Slider: amount of room reverberation in the film player's sound"
+    },
+    "Right Arm" : {
+
+    },
+    "Room" : {
+      "comment" : "Film player: the virtual room the sound plays in"
+    },
+    "Room Sound" : {
+      "comment" : "Cinema mode: the window's sound placed in the room"
+    },
+    "Room half-depth" : {
+
+    },
+    "Room half-width" : {
+
+    },
+    "Rounded" : {
+      "comment" : "Subtitle font design"
+    },
+    "Rounded Corners" : {
+
+    },
+    "Rule Is Active" : {
+
+    },
+    "Rules for turning AI Upscaling on or off for each video, by its frame rate, size and the device's power. For example, boost 24–30 fps videos to 60 but leave 50–60 fps ones alone." : {
+
+    },
+    "Rules for turning Smooth Motion and AI Upscaling on or off for each video, by its frame rate, size and the device's power. For example, boost 24–30 fps videos to 60 but leave 50–60 fps ones alone. It also lets stereo and mono sound turn with your head while surround stays in the room." : {
+
+    },
+    "Run Now" : {
+
+    },
+    "Runtime" : {
+      "comment" : "Film/show fact: length"
+    },
+    "S%lld E%lld" : {
+      "comment" : "Season and episode number, short, as in S2 E4",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "S%1$lld E%2$lld"
+          }
+        }
+      }
+    },
+    "SDR only" : {
+      "comment" : "Smart activation rule condition, joined with others by ' · '"
+    },
+    "Saturation" : {
+      "comment" : "A photo adjustment slider on the forearm remote."
+    },
+    "Save" : {
+      "comment" : "Button: save"
+    },
+    "Save Again…" : {
+
+    },
+    "Save Current Filters" : {
+
+    },
+    "Save Current Windows" : {
+
+    },
+    "Save Failed" : {
+
+    },
+    "Save View" : {
+
+    },
+    "Save Window Group" : {
+
+    },
+    "Save a Setup File" : {
+
+    },
+    "Save a Setup File…" : {
+
+    },
+    "Save and Connect" : {
+
+    },
+    "Save and Reconnect" : {
+
+    },
+    "Save as Playlist…" : {
+
+    },
+    "Save the File…" : {
+
+    },
+    "Save to Files" : {
+
+    },
+    "Saved" : {
+      "comment" : "Section header for saved window groups; also a button state after saving a file"
+    },
+    "Saved Views" : {
+
+    },
+    "Saved by a newer version" : {
+      "comment" : "Saved window tile: the kind of window"
+    },
+    "Saved “%@”" : {
+      "comment" : "Notice; the argument is a song, album or artist name"
+    },
+    "Saved. Open it on the other device from Settings → Device Setup." : {
+
+    },
+    "Saves every open pop-out window — photos, videos and slideshows — and restores each one at the size it was saved at." : {
+
+    },
+    "Saving…" : {
+
+    },
+    "Scan a Photo of the Code" : {
+
+    },
+    "Screen Recording" : {
+      "comment" : "Photos media type filter"
+    },
+    "Screen distance: %.0f m" : {
+
+    },
+    "Screen height: %.0f° above eye level" : {
+
+    },
+    "Screen size: %.0f° (%.1f m wide)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Screen size: %1$.0f° (%2$.1f m wide)"
+          }
+        }
+      }
+    },
+    "Screenshot" : {
+      "comment" : "Photos media type filter"
+    },
+    "Search" : {
+      "comment" : "Search field placeholder or button"
+    },
+    "Search Music" : {
+
+    },
+    "Search file names…" : {
+
+    },
+    "Search galleries…" : {
+
+    },
+    "Search movies and shows" : {
+
+    },
+    "Search performers…" : {
+
+    },
+    "Search studios…" : {
+
+    },
+    "Search tags…" : {
+
+    },
+    "Search titles…" : {
+
+    },
+    "Search: %@" : {
+      "comment" : "Part of a saved filter's summary."
+    },
+    "Season" : {
+      "comment" : "Picker label: TV show season"
+    },
+    "Season %lld" : {
+      "comment" : "Library: a season of a show",
+      "localizations" : {
+
+      }
+    },
+    "Season %lld, Episode %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Season %1$lld, Episode %2$lld"
+          }
+        }
+      }
+    },
+    "Select" : {
+      "comment" : "Button that starts choosing several pictures."
+    },
+    "Select All" : {
+
+    },
+    "Selected Photos" : {
+      "comment" : "Photo library access: only the photos the person picked."
+    },
+    "Selects this voice and plays a sample" : {
+
+    },
+    "Semibold" : {
+      "comment" : "Subtitle font weight"
+    },
+    "Send" : {
+
+    },
+    "Send Settings from Another Device" : {
+
+    },
+    "Send to the Other Device" : {
+
+    },
+    "Send your servers and sign-ins to another device, or set this one up from another." : {
+
+    },
+    "Sending…" : {
+
+    },
+    "Sends this device's server addresses and sign-ins, so you don't have to type them again. On the other device (an Apple TV, iPhone, iPad, Mac or Vision Pro), open Convolution → Settings → Device Setup, take a photo of its code, and pick it here." : {
+
+    },
+    "Sends this device's server addresses and sign-ins, so you don't have to type them again. On the other device (an Apple TV, iPhone, iPad, Mac or Vision Pro), open Convolution → Settings → Device Setup, then point the Camera app at its code. Or take a photo of the code and pick it here." : {
+
+    },
+    "Sends your Stash and Jellyfin server addresses and credentials to your paired Apple Watch over WatchConnectivity. Off by default." : {
+
+    },
+    "Sent. The other device is set up." : {
+
+    },
+    "Separate with ;" : {
+
+    },
+    "Serif" : {
+      "comment" : "Subtitle font design"
+    },
+    "Server" : {
+      "comment" : "Section header or label: the media or analysis server"
+    },
+    "Server (http://host:8420)" : {
+
+    },
+    "Server (https://host/jellyfin)" : {
+
+    },
+    "Server Remux" : {
+      "comment" : "Playback info: how a video is played"
+    },
+    "Server Transcode" : {
+      "comment" : "Playback info: how a video is played"
+    },
+    "Server URL" : {
+
+    },
+    "Server-Side Transcoding" : {
+
+    },
+    "Set Accessories" : {
+
+    },
+    "Set Default" : {
+
+    },
+    "Set Loop End (B) & Loop" : {
+      "comment" : "A-B loop button help"
+    },
+    "Set Loop Start (A)" : {
+      "comment" : "A-B loop button help"
+    },
+    "Set To" : {
+
+    },
+    "Set Up" : {
+
+    },
+    "Set Up Another Device" : {
+
+    },
+    "Set Up This Device" : {
+
+    },
+    "Set Up a Server" : {
+
+    },
+    "Set Up…" : {
+
+    },
+    "Set lights, a smart plug on the external display, a lock or a scene to the state you choose, from Home Assistant or HomeKit. They run in this order, after playback has paused." : {
+
+    },
+    "Set the Jellyfin server URL and sign in first." : {
+      "comment" : "Jellyfin error"
+    },
+    "Set the Jellyfin server URL, then sign in or set an API key." : {
+      "comment" : "Film player error"
+    },
+    "Set up Home Assistant or HomeKit in Sleep Timer settings first." : {
+
+    },
+    "Set up Jellyfin in Settings first." : {
+      "comment" : "Music error"
+    },
+    "Set up as many as you like — you can change any of this later in Settings." : {
+
+    },
+    "Setting accessories…" : {
+
+    },
+    "Settings" : {
+      "comment" : "Tab title"
+    },
+    "Settings have been restored from backup." : {
+
+    },
+    "Settings restored" : {
+
+    },
+    "Settings → Privacy & Security → Local Network" : {
+      "comment" : "A path in the system Settings app: use the system's own names for each step."
+    },
+    "Share" : {
+      "comment" : "Button"
+    },
+    "Shared Photo" : {
+      "comment" : "Windows tab: the kind of window"
+    },
+    "Shared photo is no longer available" : {
+
+    },
+    "Sharpen" : {
+      "comment" : "Slider: picture sharpening amount"
+    },
+    "Show" : {
+      "comment" : "Title of a TV show that has no name"
+    },
+    "Show As" : {
+
+    },
+    "Show Clock" : {
+
+    },
+    "Show Debug Console" : {
+
+    },
+    "Show Gallery" : {
+
+    },
+    "Show Pictures" : {
+
+    },
+    "Show Setup Code" : {
+
+    },
+    "Show Videos" : {
+
+    },
+    "Show Welcome Screen Again" : {
+
+    },
+    "Show Your Photos?" : {
+
+    },
+    "Show Your Videos?" : {
+
+    },
+    "Show flat" : {
+
+    },
+    "Show in 3D" : {
+
+    },
+    "Show subtitles earlier" : {
+
+    },
+    "Show subtitles later" : {
+
+    },
+    "Show the app's home screen" : {
+
+    },
+    "Showing" : {
+      "comment" : "Picker label: which kind of album to show"
+    },
+    "Shown as it is, one picture." : {
+
+    },
+    "Shows" : {
+      "comment" : "TV shows (as opposed to movies)"
+    },
+    "Shows a code another device running Convolution can send its servers to. This device listens on the local network only while the code is on screen." : {
+
+    },
+    "Shows each thumbnail in 3D using the Real-Time depth model." : {
+
+    },
+    "Shows how this video plays" : {
+
+    },
+    "Shows the details" : {
+
+    },
+    "Shuffle" : {
+
+    },
+    "Shuffle %@" : {
+      "comment" : "Accessibility; the argument is a music section such as Songs"
+    },
+    "Shuffle Again" : {
+
+    },
+    "Shuffle again" : {
+
+    },
+    "Shuffle search results" : {
+
+    },
+    "Side by Side" : {
+      "comment" : "Stereo video packing: left and right eye pictures next to each other"
+    },
+    "Sign In" : {
+
+    },
+    "Sign Out" : {
+
+    },
+    "Sign in to Jellyfin with your account in Settings. An API key can't change playlists or ratings." : {
+      "comment" : "Jellyfin error"
+    },
+    "Sign-in failed (HTTP %lld)." : {
+      "comment" : "Jellyfin sign-in error; the argument is an HTTP status code",
+      "localizations" : {
+
+      }
+    },
+    "Signed in as" : {
+
+    },
+    "Signed in as %@" : {
+
+    },
+    "Signing in…" : {
+
+    },
+    "Size" : {
+      "comment" : "File size, subtitle text size, or a sort option by size"
+    },
+    "Skip" : {
+      "comment" : "Button: skip the welcome screens"
+    },
+    "Skip Intro" : {
+
+    },
+    "Skip Intro and Skip Credits need markers from the server, and Jellyfin makes none by itself. Without a plugin, only files whose chapters are named Intro or Credits have them." : {
+
+    },
+    "Skipped %@" : {
+      "comment" : "Player: a skip that can be undone; the argument is the skipped part, such as Intro or Credits"
+    },
+    "Sleep Timer" : {
+
+    },
+    "Sleep timer ends at %@" : {
+      "comment" : "Help text; the argument is a time of day"
+    },
+    "Slideshow" : {
+      "comment" : "Saved window tile: the kind of window\nWindows tab: the kind of window"
+    },
+    "Slideshow 3D: %@" : {
+      "comment" : "Help text; the argument is a 3D mode"
+    },
+    "Slideshow Interval" : {
+
+    },
+    "Slideshow of all images in this folder (recursive)" : {
+
+    },
+    "Slideshow of these pictures" : {
+
+    },
+    "Slideshow of these videos" : {
+
+    },
+    "Slideshow profile" : {
+
+    },
+    "Slideshows" : {
+
+    },
+    "Slo-mo & High Frame Rate" : {
+      "comment" : "Photos media type filter"
+    },
+    "Smart Activation" : {
+
+    },
+    "Smooth" : {
+      "comment" : "Caption on a slider end: smoother motion"
+    },
+    "Smooth Motion" : {
+
+    },
+    "Smooth Motion couldn’t start. Check Compute Assistance." : {
+
+    },
+    "Some videos, such as narration-free YouTube channels and game footage with a creator's captions, write their words on the picture instead of saying them. AI Narration reads that text off the picture on this device, a few seconds ahead of the video, and speaks it aloud in the voice chosen below, lowering the video's own sound while it talks. The picture is never sent anywhere, and no subtitle track is made or changed. It works with the system voices and, if you download them, Kokoro's natural-sounding ones.\n\nThis switch only adds AI Narration to a video's sound menu. It never starts by itself: you turn it on, per video, from that menu. Reading ahead costs some battery and heat, and the video waits briefly at the start while the first words are read." : {
+
+    },
+    "Songs" : {
+      "comment" : "Music library section"
+    },
+    "Songs you listen to through half their length appear here." : {
+
+    },
+    "Sort" : {
+      "comment" : "Menu that sorts a list"
+    },
+    "Sort By" : {
+
+    },
+    "Sort Title" : {
+
+    },
+    "Sort by %@" : {
+      "comment" : "Accessibility; the argument is a column such as Artist\nAccessibility; the argument is a sort order such as Artist"
+    },
+    "Sort by %@, ascending" : {
+      "comment" : "Accessibility; the argument is a sort order such as Artist"
+    },
+    "Sort by %@, descending" : {
+      "comment" : "Accessibility; the argument is a sort order such as Artist"
+    },
+    "Sort by default" : {
+      "comment" : "Accessibility: the list has its default order"
+    },
+    "Sorting" : {
+
+    },
+    "Sound" : {
+      "comment" : "Section header in the film player's sound and picture settings"
+    },
+    "Sound & Cinema" : {
+
+    },
+    "Sound Check" : {
+
+    },
+    "Sound Check %@ dB" : {
+      "comment" : "The loudness adjustment applied to a song"
+    },
+    "Sound and Picture" : {
+
+    },
+    "Sound and Picture…" : {
+
+    },
+    "Sound and picture adjustments" : {
+
+    },
+    "Sound reduced to %@ for this connection" : {
+      "comment" : "Notice; the argument is an audio encoding such as AAC 256 kbps"
+    },
+    "Source File" : {
+
+    },
+    "Spatial" : {
+      "comment" : "Photos media type filter"
+    },
+    "Spatial 3D" : {
+
+    },
+    "Spatial 3D Resolution Limit" : {
+
+    },
+    "Spatial 3D conversion is available on Apple Vision Pro." : {
+
+    },
+    "Spatial 3D conversion needs Apple Vision Pro." : {
+      "comment" : "Error"
+    },
+    "Speaker Labels" : {
+
+    },
+    "Speaker Mode" : {
+      "comment" : "Music audio mode"
+    },
+    "Speaker Mode mixes with other audio. Music Mode takes audio focus and enables system playback controls." : {
+
+    },
+    "Speaker Model" : {
+
+    },
+    "Speaks the words written on the picture." : {
+
+    },
+    "Speed" : {
+      "comment" : "Player menu: playback speed"
+    },
+    "Spoken Language" : {
+
+    },
+    "Square" : {
+      "comment" : "Grid layout option"
+    },
+    "Stabilization" : {
+      "comment" : "How steady the head-locked picture stays"
+    },
+    "Stabilization %lld%%" : {
+      "comment" : "Forearm remote stabilization tile",
+      "localizations" : {
+
+      }
+    },
+    "Stabilization: %lld%%" : {
+      "localizations" : {
+
+      }
+    },
+    "Stable Audio" : {
+
+    },
+    "Stable Depth" : {
+
+    },
+    "Standard" : {
+      "comment" : "Cache size option\nSubtitle font design"
+    },
+    "Standard · 64 kbps per channel" : {
+      "comment" : "Object audio quality option"
+    },
+    "Start Browsing" : {
+
+    },
+    "Start Over" : {
+
+    },
+    "Start Station" : {
+
+    },
+    "Start Timer" : {
+
+    },
+    "Starting a station from “%@”…" : {
+      "comment" : "Notice; the argument is a song, album or artist name"
+    },
+    "Starts instantly" : {
+
+    },
+    "Starts over at the end. Tap to play once." : {
+
+    },
+    "Stash" : {
+
+    },
+    "Stash accepted the API key for browsing, but a picture failed to load. Stash checks the key separately for pictures and videos, so an old key can fail there even though browsing works. Make a new API key in Stash (Settings → Security) and enter it here." : {
+      "comment" : "Library error; Settings → Security is a page in Stash's web interface"
+    },
+    "Stash groups collect scenes, the way galleries collect images." : {
+
+    },
+    "Stash rejected the API key (HTTP %lld). Check the key in Settings." : {
+      "comment" : "Stash error",
+      "localizations" : {
+
+      }
+    },
+    "Stash reported errors: %@" : {
+      "comment" : "Stash error; the argument is Stash's own error messages"
+    },
+    "Stash requires an API key (HTTP %lld). Add one in Settings." : {
+      "comment" : "Stash error",
+      "localizations" : {
+
+      }
+    },
+    "Station from “%@”" : {
+      "comment" : "Notice; the argument is a song, album or artist name"
+    },
+    "Stats" : {
+      "comment" : "Section header: statistics such as play count and rating"
+    },
+    "Stereo" : {
+      "comment" : "Audio channel layout\nAudio channel layout: two channels"
+    },
+    "Stereo Photo" : {
+
+    },
+    "Stereo and mono turn with your head and keep full quality; surround stays in the room, with its spatial features" : {
+
+    },
+    "Still buffering at the lowest quality" : {
+      "comment" : "Video window notice"
+    },
+    "Still waiting for the server" : {
+
+    },
+    "Stop" : {
+      "comment" : "Button: stop music playback"
+    },
+    "Stop Playback" : {
+
+    },
+    "Streaming quality: %@" : {
+      "comment" : "Help text; the argument is a quality such as Auto\nHelp text; the argument is the quality in force, e.g. Auto · 720p"
+    },
+    "Studio" : {
+      "comment" : "Stash metadata: the studio that made a video"
+    },
+    "Studios" : {
+      "comment" : "Stash filter section"
+    },
+    "Subtitle Appearance" : {
+
+    },
+    "Subtitle Appearance…" : {
+
+    },
+    "Subtitle Translation" : {
+
+    },
+    "Subtitle depth: %@" : {
+
+    },
+    "Subtitle preview" : {
+
+    },
+    "Subtitles" : {
+
+    },
+    "Subtitles failed: %@" : {
+      "comment" : "The argument is an error message"
+    },
+    "Subtitles in 3D" : {
+
+    },
+    "Subtitles: %@" : {
+      "comment" : "Help text; the argument is a subtitle track"
+    },
+    "Suggested: hold back in Low Power Mode and when the device is hot, give Smooth Motion to 24–30 fps videos, and give AI Upscaling to pictures of 720p and below." : {
+
+    },
+    "Summon" : {
+      "comment" : "Button: bring an already open window to where you are"
+    },
+    "Swap Eyes" : {
+
+    },
+    "Switch to RealityKit 3D (Immersive)?" : {
+
+    },
+    "Switch to RealityKit 3D?" : {
+
+    },
+    "Sync Now" : {
+
+    },
+    "Sync to Apple Watch" : {
+
+    },
+    "System" : {
+      "comment" : "Option: use the system's own setting"
+    },
+    "System Default" : {
+
+    },
+    "System Language (%@)" : {
+
+    },
+    "TV Show" : {
+
+    },
+    "Tags" : {
+      "comment" : "Stash filter section"
+    },
+    "Tailscale IPv4 (e.g. 100.120.197.67)" : {
+
+    },
+    "Test Connection" : {
+
+    },
+    "Text" : {
+      "comment" : "Section header in subtitle appearance: the subtitle text"
+    },
+    "Text Size" : {
+
+    },
+    "That isn't a Convolution setup file. Setup files are saved from Settings → Device Setup; a settings backup is opened under Backup." : {
+
+    },
+    "The 3D picture couldn't be read: %@" : {
+      "comment" : "Film player error; the argument is the underlying error"
+    },
+    "The 3D renderer is unavailable. Playback continues in 2D." : {
+
+    },
+    "The File Holds" : {
+
+    },
+    "The Five Words" : {
+
+    },
+    "The Jellyfin server doesn't allow downloading this." : {
+      "comment" : "Library download status"
+    },
+    "The Original Aspect Ratio grid lays those out as squares until each thumbnail loads, then remembers the real shape. To have Nextcloud fill them in ahead of time, run its metadata job on the server: `occ background-job:list` shows the id of `GenerateMetadataJob`, and `occ background-job:execute --force-execute <id>` runs it." : {
+
+    },
+    "The Stash server rejected the API key. Check it, or make a new one in Stash under Settings → Security → API Key." : {
+      "comment" : "Shown instead of the grid when Stash refuses the request; Settings → Security → API Key is a path in Stash's own web interface"
+    },
+    "The Stash server requires an API key. Add one in Settings." : {
+      "comment" : "Shown instead of the grid when Stash refuses the request"
+    },
+    "The connection was interrupted. Check your network, then retry to continue from this position." : {
+      "comment" : "Playback error"
+    },
+    "The connection was lost." : {
+      "comment" : "Error loading a picture"
+    },
+    "The converted picture for 3D couldn't be loaded. Playback continues in 2D." : {
+
+    },
+    "The disc couldn't be read." : {
+
+    },
+    "The disc couldn't be read: %@" : {
+      "comment" : "Film player error; the argument is the underlying error"
+    },
+    "The download stopped. Try again." : {
+      "comment" : "Library download status"
+    },
+    "The equalizer can't reach this sound." : {
+      "comment" : "Equalizer status"
+    },
+    "The equalizer couldn't shape this sound: %@" : {
+      "comment" : "Equalizer status; the argument says why, such as 'this stream is protected.'"
+    },
+    "The film couldn't be opened." : {
+
+    },
+    "The image hasn't arrived yet. You can keep waiting, retry, or move on." : {
+
+    },
+    "The library has no pictures to show." : {
+      "comment" : "Library error"
+    },
+    "The loop end must be after its start." : {
+      "comment" : "A-B loop toast"
+    },
+    "The lowest frame rate is above the highest, so this rule never fits." : {
+
+    },
+    "The original file's picture (both eyes of a 3D one) is decoded on this device; the server only sends its bytes." : {
+      "comment" : "Playback info: what the playback route means"
+    },
+    "The original file, decoded on this device." : {
+      "comment" : "Playback info: what the playback route means"
+    },
+    "The original stream didn't start. The server is converting it." : {
+      "comment" : "Video window notice"
+    },
+    "The original video and audio, repackaged on this device without re-encoding." : {
+      "comment" : "Playback info: what the playback route means"
+    },
+    "The picture wasn't clear enough (%lld%% sure): going by the file's name and tags" : {
+      "comment" : "How the video's 3D format was detected; the number is a confidence percentage"
+    },
+    "The queue is empty." : {
+
+    },
+    "The server at %@ restarts to load Intro Skipper. Anyone watching from it is interrupted for about a minute." : {
+
+    },
+    "The server couldn't send this song (HTTP %lld)." : {
+      "comment" : "Music playback error; the argument is an HTTP status code",
+      "localizations" : {
+
+      }
+    },
+    "The server didn't send a video this device can play. Check that the server is reachable and that you're still signed in." : {
+      "comment" : "Playback error"
+    },
+    "The server doesn't allow downloading this title." : {
+      "comment" : "Library download status"
+    },
+    "The server doesn't list Intro Skipper's analysis task. Restart it, then try again." : {
+      "comment" : "Intro Skipper setup error; Intro Skipper is a Jellyfin plugin, Dashboard → Plugins is a page in Jellyfin's web interface"
+    },
+    "The server is back but hasn't loaded Intro Skipper. Check Dashboard → Plugins on the server." : {
+      "comment" : "Intro Skipper setup error; Intro Skipper is a Jellyfin plugin, Dashboard → Plugins is a page in Jellyfin's web interface"
+    },
+    "The server re-encodes the video before sending it." : {
+      "comment" : "Playback info: what the playback route means"
+    },
+    "The server refused this song." : {
+      "comment" : "Music playback error"
+    },
+    "The server repackages the file and sends the video as it is." : {
+      "comment" : "Playback info: what the playback route means"
+    },
+    "The server returned HTTP %lld." : {
+      "comment" : "Error loading a picture; the argument is an HTTP status code\nStash error; the argument is an HTTP status code",
+      "localizations" : {
+
+      }
+    },
+    "The server sent no data." : {
+      "comment" : "Stash error"
+    },
+    "The server took the request but hasn't finished installing. Check Dashboard → Plugins on the server." : {
+      "comment" : "Intro Skipper setup error; Intro Skipper is a Jellyfin plugin, Dashboard → Plugins is a page in Jellyfin's web interface"
+    },
+    "The server took too long to respond." : {
+      "comment" : "Error loading a picture"
+    },
+    "The server's response couldn't be read." : {
+      "comment" : "Stash error"
+    },
+    "The server's response couldn't be read: %@" : {
+      "comment" : "Library error; the argument is a technical detail"
+    },
+    "The server's response wasn't what was expected." : {
+      "comment" : "Jellyfin sign-in error"
+    },
+    "The server's subtitle data isn't a PGS (.sup) stream." : {
+      "comment" : "Subtitle error"
+    },
+    "The song couldn't be stored on the device." : {
+      "comment" : "Music playback error"
+    },
+    "The song stopped downloading (error %lld)." : {
+      "comment" : "Music playback error; the argument is an error code",
+      "localizations" : {
+
+      }
+    },
+    "The songs stay in your library." : {
+
+    },
+    "The sound stays where the video is" : {
+
+    },
+    "The sound turns with your head instead of staying in the room" : {
+
+    },
+    "The temporary cache was cleared." : {
+
+    },
+    "The video hasn't started yet. You can keep waiting, retry, or close the window." : {
+
+    },
+    "The video is muted, so nothing is spoken." : {
+
+    },
+    "The web view plays the original. It can't show HDR or play in 3D, and AI 3D needs a server transcode." : {
+      "comment" : "Playback info: what the playback route means"
+    },
+    "There are no photos in this library yet." : {
+
+    },
+    "There are no videos in this library yet." : {
+
+    },
+    "There is no Jellyfin user to report progress for." : {
+      "comment" : "Jellyfin error"
+    },
+    "There isn't enough memory to decode this song." : {
+      "comment" : "Music playback error"
+    },
+    "There isn't enough storage on this device." : {
+      "comment" : "Library download status"
+    },
+    "They open the file on the other end, and aren't saved anywhere: write them down or put them in a password manager before you close this. Case and punctuation don't matter, and the first three letters of each word are enough." : {
+
+    },
+    "This HDR picture plays as its HDR10 base layer (this edition can't convert it)" : {
+      "comment" : "Playback info reason: a dual-layer HDR video plays its base layer only."
+    },
+    "This Month" : {
+      "comment" : "Music list section header"
+    },
+    "This Week" : {
+      "comment" : "Music list section header"
+    },
+    "This action cannot be undone. Removing from Stash keeps the file on disk. Deleting from disk permanently removes the file." : {
+
+    },
+    "This address isn't valid: %@" : {
+      "comment" : "Library error; the argument is a web address\nStash error; the argument is a web address"
+    },
+    "This can't be undone." : {
+
+    },
+    "This device has no servers set up yet, so there's nothing to save. Set up Stash, Nextcloud or Jellyfin here first." : {
+
+    },
+    "This device has no servers set up yet, so there's nothing to send. Set up Stash, Nextcloud or Jellyfin here first." : {
+
+    },
+    "This download has only the film's original HDR picture, which can't play in 3D. Playback continues in 2D." : {
+
+    },
+    "This file holds no servers." : {
+
+    },
+    "This film's HDR picture needs converting on the server for 3D, and the server can't. Playback continues in 2D." : {
+
+    },
+    "This film's HDR picture plays in 3D only as the server's converted copy. Playback continues in 2D." : {
+
+    },
+    "This image couldn't be loaded." : {
+      "comment" : "Error loading a picture"
+    },
+    "This image's data couldn't be decoded. It may be corrupted." : {
+      "comment" : "Error loading a picture"
+    },
+    "This library has nothing to show right now." : {
+
+    },
+    "This server has no albums." : {
+
+    },
+    "This server has no galleries." : {
+
+    },
+    "This server has no groups." : {
+
+    },
+    "This server plugin finds intros and credits by comparing the audio of a season's episodes, so every show gets a skip button." : {
+
+    },
+    "This song's audio couldn't be decoded (%lld)." : {
+      "comment" : "Music playback error; the argument is an error code",
+      "localizations" : {
+
+      }
+    },
+    "This song's audio format can't be converted." : {
+      "comment" : "Music playback error"
+    },
+    "This song's file can't be read on the device." : {
+      "comment" : "Music playback error"
+    },
+    "This song's file couldn't be parsed (%@)." : {
+      "comment" : "Music playback error; the argument is an error code"
+    },
+    "This song's file couldn't be read (%lld)." : {
+      "comment" : "Music playback error; the argument is an error code",
+      "localizations" : {
+
+      }
+    },
+    "This song's file has no audio the device can read." : {
+      "comment" : "Music playback error"
+    },
+    "This song: %@ dB" : {
+      "comment" : "Sound Check; the argument is a gain such as -3.1"
+    },
+    "This song: %@ dB. A quiet song stays as it is." : {
+      "comment" : "Sound Check; the argument is a gain such as +2.5"
+    },
+    "This video can't play here as it is. The server is converting it." : {
+      "comment" : "Video window notice"
+    },
+    "This video can't play in 3D here: its format needs a transcode from the server, and none is available. Playing in 2D." : {
+      "comment" : "Video window notice"
+    },
+    "This video can't play on the immersive screen." : {
+
+    },
+    "This video's HDR format plays in 2D only. 3D needs a converted copy from the server." : {
+      "comment" : "Notice when a video's HDR picture can only be shown by the system player."
+    },
+    "This video's picture could not be converted. Playback continues in 2D." : {
+
+    },
+    "This will replace your current settings with the imported backup. This cannot be undone." : {
+
+    },
+    "Through a File" : {
+
+    },
+    "Thumbnail Dioramas" : {
+      "comment" : "Settings → Cache: the name of a cache"
+    },
+    "Thumbnail Style" : {
+
+    },
+    "Thumbnails" : {
+      "comment" : "Settings → Cache: the name of a cache"
+    },
+    "Time" : {
+      "comment" : "Music sort order\nSong list column: song length"
+    },
+    "Time Left" : {
+
+    },
+    "Time-lapse" : {
+      "comment" : "Photos media type filter"
+    },
+    "Title" : {
+      "comment" : "Music sort order\nSort field for pictures\nSort field for videos"
+    },
+    "To" : {
+      "comment" : "End of a date range, or the target language of a translation"
+    },
+    "To %@ down" : {
+      "comment" : "Bottom edge of the screen area read for text, as a percentage of the picture's height from the top."
+    },
+    "Today" : {
+      "comment" : "Music list section header"
+    },
+    "Toggles multi-select mode" : {
+
+    },
+    "Token" : {
+      "comment" : "Analysis server badge: connected with an access token."
+    },
+    "Top" : {
+      "comment" : "On-Screen Text: where to look for subtitles in the picture"
+    },
+    "Total" : {
+      "comment" : "Total cache size"
+    },
+    "Track" : {
+      "comment" : "Music metadata field: track number on the album"
+    },
+    "Track %lld" : {
+      "comment" : "A subtitle track with no name or language; the argument is its number\nA subtitle track with no name; the argument is its number among tracks of the same language\nAn audio track with no name or language\nAn audio track with no name or language; the argument is its number",
+      "localizations" : {
+
+      }
+    },
+    "Track Number" : {
+      "comment" : "Music sort order"
+    },
+    "Translate" : {
+      "comment" : "Button: start translating subtitles"
+    },
+    "Translate Captions To…" : {
+
+    },
+    "Translate Subtitles" : {
+
+    },
+    "Translate To" : {
+
+    },
+    "Translate in a video's subtitle menu turns YouTube's automatic captions or AI Captions into this language, on this device. Apple downloads a language the first time it is used." : {
+
+    },
+    "Translated to %@" : {
+      "comment" : "Subtitle track; the argument is a language name, such as German"
+    },
+    "Translate…" : {
+
+    },
+    "Translation failed: %@" : {
+
+    },
+    "Transparent Background" : {
+
+    },
+    "Tried from top to bottom. On your home network, sleeping servers are woken automatically (Wake-on-LAN for PCs, network wake for Macs). Away from home, Tailscale is used automatically when detected." : {
+
+    },
+    "Try Again" : {
+
+    },
+    "Try Download Again" : {
+
+    },
+    "Try another artist, album or song." : {
+
+    },
+    "Try it on the photo beside this text." : {
+
+    },
+    "Turn Off" : {
+
+    },
+    "Turn On" : {
+
+    },
+    "Turn Shuffle Off" : {
+
+    },
+    "Turn Shuffle On" : {
+
+    },
+    "Turning this on asks for access to your home. Your homes and their accessories are read on this device only." : {
+
+    },
+    "Turns %@ on for the videos below." : {
+      "comment" : "The argument is a feature name, such as Smooth Motion."
+    },
+    "Type the five words the other device showed when it saved this file. Case and punctuation don't matter, and the first three letters of each word are enough." : {
+
+    },
+    "URL" : {
+
+    },
+    "URLs" : {
+
+    },
+    "Undo" : {
+      "comment" : "Button: undo an automatic skip"
+    },
+    "Unflip" : {
+      "comment" : "Button: undo flipping the picture horizontally"
+    },
+    "Unhide All Windows" : {
+
+    },
+    "Unknown" : {
+      "comment" : "Caption language that couldn't be identified"
+    },
+    "Unknown Album" : {
+      "comment" : "Music list section header"
+    },
+    "Unknown Artist" : {
+      "comment" : "Music: a song or album with no artist"
+    },
+    "Unknown Year" : {
+      "comment" : "Music list section header"
+    },
+    "Unless the Album Is Seamless" : {
+      "comment" : "Setting: when songs of an album crossfade"
+    },
+    "Unmute" : {
+      "comment" : "Button: turn sound back on"
+    },
+    "Unset Default" : {
+
+    },
+    "Unsupported Window" : {
+      "comment" : "Saved window tile: the kind of window"
+    },
+    "Untitled" : {
+      "comment" : "Name shown for a picture or video that has no title."
+    },
+    "Up" : {
+      "comment" : "Button: go up one folder, or move a server up the priority list"
+    },
+    "Up Next" : {
+      "comment" : "Badge on the next episode to watch\nLibrary shelf title\nThe music queue"
+    },
+    "Update" : {
+      "comment" : "Button: save changes to a saved filter view"
+    },
+    "Updated At" : {
+      "comment" : "Sort field for pictures\nSort field for videos"
+    },
+    "Upscaling" : {
+      "comment" : "Short name of AI Upscaling, in a list of the features Smart Activation decides."
+    },
+    "Upscaling only ever runs on pictures of 720p and below that are not HDR, so a rule for a bigger picture changes nothing." : {
+
+    },
+    "Upvote segment" : {
+
+    },
+    "Use Add to Playlist on a song or album to make one." : {
+
+    },
+    "Use Detected" : {
+
+    },
+    "Use HomeKit" : {
+
+    },
+    "Use My Personal Voice…" : {
+
+    },
+    "Use Rules for %@" : {
+
+    },
+    "Use an API key instead" : {
+
+    },
+    "Used for the first picture slideshow and the first video slideshow; after that, each remembers the changes made in its window." : {
+
+    },
+    "Username" : {
+
+    },
+    "VR Photo" : {
+      "comment" : "A page title on the forearm remote."
+    },
+    "VR Photo · %@" : {
+      "comment" : "Forearm remote title: a VR photo and its projection, such as 180° or 360°."
+    },
+    "VR fisheye %lld°" : {
+      "comment" : "Video format, as in a list such as 'VR 180°, side by side, eyes swapped'",
+      "localizations" : {
+
+      }
+    },
+    "Value" : {
+      "comment" : "Text field placeholder: a number to compare against"
+    },
+    "Version" : {
+
+    },
+    "Video" : {
+      "comment" : "Saved window tile: the kind of window\nTitle of a video that has no name\nWindows tab: the kind of window"
+    },
+    "Video Codec" : {
+
+    },
+    "Video Details" : {
+
+    },
+    "Video Filters" : {
+
+    },
+    "Video Slideshow" : {
+      "comment" : "Default name of a slideshow of the video grid"
+    },
+    "Video · %@" : {
+      "comment" : "Saved window tile subtitle; the argument is the video's length, such as 4:05"
+    },
+    "Videos" : {
+      "comment" : "Button that shows the app's home screen\nOn This Device: a kind of media\nTab title: the video grid"
+    },
+    "Videos Loaded" : {
+
+    },
+    "Videos already pre-processed keep playing in 3D — their depth is baked into the cache." : {
+
+    },
+    "Videos always start playing automatically; turn this off to open them with sound. Applies to video windows and the gallery long-press preview." : {
+
+    },
+    "Videos no rule fits: %@ off (the default)." : {
+      "comment" : "The argument is a feature name, such as Smooth Motion."
+    },
+    "Videos no rule fits: %@ on (the default)." : {
+      "comment" : "The argument is a feature name, such as Smooth Motion."
+    },
+    "Videos with a pre-processed depth track, ready to play in 3D immediately." : {
+
+    },
+    "View Around Me" : {
+
+    },
+    "View Mode" : {
+
+    },
+    "View Name" : {
+
+    },
+    "View in 3D" : {
+
+    },
+    "Viewer" : {
+      "comment" : "Scope option: adjustments for this photo viewer only"
+    },
+    "Viewer Already Open" : {
+
+    },
+    "Viewing" : {
+      "comment" : "Settings section header: how pictures and videos are shown"
+    },
+    "Viewing in AI 3D" : {
+
+    },
+    "Viewing mode" : {
+
+    },
+    "Visual Adjustments" : {
+
+    },
+    "Visualizer" : {
+
+    },
+    "Visualizer 3D" : {
+
+    },
+    "Visualizer effect: %@" : {
+
+    },
+    "Voice" : {
+      "comment" : "Section header: the speech voice used for narration"
+    },
+    "Volume" : {
+
+    },
+    "Volume %lld%%" : {
+      "comment" : "Forearm remote volume tile",
+      "localizations" : {
+
+      }
+    },
+    "Waiting" : {
+      "comment" : "Download state: queued, not started yet"
+    },
+    "Waiting for approval in your browser…" : {
+
+    },
+    "Waiting for hand tracking" : {
+
+    },
+    "Waiting for the first frame" : {
+
+    },
+    "Waiting for the server to report its encoder." : {
+
+    },
+    "Waiting for your other device…" : {
+
+    },
+    "Wake automatically on LAN (WoL / Mac wake)" : {
+
+    },
+    "Wake off" : {
+      "comment" : "Analysis server route: waking it over the network is turned off."
+    },
+    "Was that skip right?" : {
+
+    },
+    "Watch in 3D" : {
+
+    },
+    "Watched" : {
+      "comment" : "Played to the end"
+    },
+    "Web Player" : {
+      "comment" : "Playback info: how a video is played"
+    },
+    "Web Video" : {
+      "comment" : "Window title for a video from the web with no name"
+    },
+    "Weight" : {
+      "comment" : "Subtitle font weight (regular, bold…)"
+    },
+    "What every video starts with. Each video can change these in its View Mode menu, and Smart Activation can decide per video." : {
+
+    },
+    "What to Save" : {
+
+    },
+    "When Something's Off" : {
+      "comment" : "Setting: when to show playback info"
+    },
+    "When disabled, the app will not unload images or downscale windows in response to system memory pressure." : {
+
+    },
+    "When the Timer Ends" : {
+
+    },
+    "When the Video Has" : {
+
+    },
+    "When the timer ends, video and music pause and the screen is allowed to lock, so a display on the HDMI output goes dark with it. Start it from the moon button in any player." : {
+
+    },
+    "When the timer ends, video and music pause. Start it from the moon button in any player." : {
+
+    },
+    "Where should we look?" : {
+
+    },
+    "Where to Read" : {
+
+    },
+    "White" : {
+      "comment" : "Subtitle color"
+    },
+    "Whole Picture" : {
+      "comment" : "On-Screen Text: where to look for subtitles in the picture"
+    },
+    "Why" : {
+      "comment" : "Section header: the reasons the player chose how this video plays"
+    },
+    "Window" : {
+      "comment" : "A button on the forearm remote.\nCinema mode: the video stays in its window\nForearm remote button: return the video to its window\nSection header in the player's More menu"
+    },
+    "Window Already Open" : {
+
+    },
+    "Window Groups" : {
+
+    },
+    "Windows" : {
+      "comment" : "Tab title: the list of the app's open windows"
+    },
+    "Windows can be managed on Apple Vision Pro." : {
+
+    },
+    "Worn On" : {
+
+    },
+    "Would you like to clear existing remembered enhancements? Keeping the data allows them to be restored if you re-enable this setting." : {
+
+    },
+    "Year" : {
+      "comment" : "Music sort order"
+    },
+    "Yellow" : {
+      "comment" : "Subtitle color"
+    },
+    "Yes" : {
+
+    },
+    "Yesterday" : {
+      "comment" : "Music list section header"
+    },
+    "You can change these any time in Settings." : {
+
+    },
+    "You're offline. Downloads play from this device, and where you stop is sent to the server when it's back." : {
+
+    },
+    "You, in front of the window" : {
+
+    },
+    "You, in front of the window: about %.1f m (window scaled ×%.2f)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "You, in front of the window: about %1$.1f m (window scaled ×%2$.2f)"
+          }
+        }
+      }
+    },
+    "YouTube Auto Captions" : {
+
+    },
+    "YouTube's automatic captions are translated on this device, nearest the playhead first." : {
+
+    },
+    "Your Jellyfin server at %@ will add the Intro Skipper plugin repository (intro-skipper.org) and download the plugin from GitHub. Convolution itself only talks to your server.\n\nThe server then needs a restart, and analyzes your episodes' audio in the background, which takes a while on a large library." : {
+
+    },
+    "Your Photos" : {
+
+    },
+    "Your Room" : {
+
+    },
+    "Your Room is how visionOS hears the room you're in. The others replace it with a room of the film's own; Open Air has none." : {
+
+    },
+    "Your edits to this album are replaced by what the file says." : {
+
+    },
+    "Your edits to this artist are replaced by what the file says." : {
+
+    },
+    "Your edits to this song are replaced by what the file says." : {
+
+    },
+    "Your own albums first, then the system's smart albums. Counts are for photos only." : {
+
+    },
+    "Your own albums first, then the system's smart albums. Counts are for videos only." : {
+
+    },
+    "Your photos, everywhere" : {
+
+    },
+    "as the file's metadata says; the player can't confirm it" : {
+      "comment" : "Playback info: a note on the video's dynamic range"
+    },
+    "battery at most %lld%%" : {
+      "comment" : "Smart activation rule condition, joined with others by ' · '",
+      "localizations" : {
+
+      }
+    },
+    "between" : {
+      "comment" : "Stash filter condition, as in 'Rating is 3'"
+    },
+    "boosted to %@ fps or less" : {
+      "comment" : "Smart activation rule condition, joined with others by ' · '"
+    },
+    "default size" : {
+      "comment" : "A saved window with no remembered size."
+    },
+    "every video" : {
+      "comment" : "Smart activation rule with no conditions"
+    },
+    "excludes" : {
+      "comment" : "Stash filter condition, as in 'Rating is 3'"
+    },
+    "eyes swapped" : {
+      "comment" : "Video format, as in a list such as 'VR 180°, side by side, eyes swapped'"
+    },
+    "half" : {
+      "comment" : "Video format: each eye has half the resolution, in a list such as '3D, side by side, half'"
+    },
+    "in Low Power Mode or when hot" : {
+      "comment" : "Smart activation rule condition, joined with others by ' · '"
+    },
+    "includes" : {
+      "comment" : "Stash filter condition, as in 'Rating is 3'"
+    },
+    "includes all" : {
+      "comment" : "Stash filter condition, as in 'Rating is 3'"
+    },
+    "is" : {
+      "comment" : "Stash filter condition, as in 'Rating is 3'"
+    },
+    "is not" : {
+      "comment" : "Stash filter condition, as in 'Rating is 3'"
+    },
+    "is not null" : {
+      "comment" : "Stash filter condition, as in 'Rating is 3'"
+    },
+    "is null" : {
+      "comment" : "Stash filter condition, as in 'Rating is 3'"
+    },
+    "it couldn't be read" : {
+      "comment" : "Why the on-device remux declined a file"
+    },
+    "it isn't a Matroska file" : {
+      "comment" : "Why the on-device remux declined a file, completing 'the remux on this device declined it: …'"
+    },
+    "its %lld-channel sound is decoded on this device and placed around you, every channel kept" : {
+      "comment" : "Playback info: a reason, listed under Why (its first letter is capitalized)",
+      "localizations" : {
+
+      }
+    },
+    "its index was rearranged on this device so it streams smoothly" : {
+      "comment" : "Playback info: a reason, listed under Why (its first letter is capitalized)"
+    },
+    "its sound is the server's object audio from %lld sources (%@), not the file's own" : {
+      "comment" : "Playback info: a reason, listed under Why (its first letter is capitalized); the second argument is an audio quality such as High",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "its sound is the server's object audio from %1$lld sources (%2$@), not the file's own"
+          }
+        }
+      }
+    },
+    "its sound is the server's object audio from %lld sources, not the file's own" : {
+      "comment" : "Playback info: a reason, listed under Why (its first letter is capitalized)",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "its sound is the server's object audio from %lld source, not the file's own"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "its sound is the server's object audio from %lld sources, not the file's own"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "mono" : {
+      "comment" : "Video format: one picture for both eyes, in a list such as 'VR 180°, mono'"
+    },
+    "no object audio" : {
+      "comment" : "Playback info: the film's sound"
+    },
+    "not between" : {
+      "comment" : "Stash filter condition, as in 'Rating is 3'"
+    },
+    "object audio" : {
+      "comment" : "Playback info: the film's sound"
+    },
+    "object audio from the plugin" : {
+      "comment" : "Playback info: where the film's sound comes from, after a technical summary of the source"
+    },
+    "on battery" : {
+      "comment" : "Smart activation rule condition, joined with others by ' · '"
+    },
+    "outdated" : {
+      "comment" : "Tag next to a converted video whose 3D was made with an older depth model"
+    },
+    "over-under" : {
+      "comment" : "Video format, as in a list such as 'VR 180°, side by side, eyes swapped'"
+    },
+    "paused %lld players" : {
+      "comment" : "What the last sleep timer did: how many players it paused",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "paused %lld player"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "paused %lld players"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "picture quality set to %lldp" : {
+      "comment" : "Playback info: a reason, listed under Why (its first letter is capitalized); the argument is a picture height, as in 1080p",
+      "localizations" : {
+
+      }
+    },
+    "plugged in" : {
+      "comment" : "Smart activation rule condition, joined with others by ' · '"
+    },
+    "quality set to %@" : {
+      "comment" : "Playback info: a reason, listed under Why (its first letter is capitalized); the argument is a quality level such as 1080p"
+    },
+    "saved address" : {
+      "comment" : "How an analysis server was reached: the address saved when pairing"
+    },
+    "side by side" : {
+      "comment" : "Video format, as in a list such as 'VR 180°, side by side, eyes swapped'"
+    },
+    "the file is malformed (%@)" : {
+      "comment" : "Why the on-device remux declined a file, completing 'the remux on this device declined it: …'; the argument is a technical detail"
+    },
+    "the file's own sound" : {
+      "comment" : "Playback info: where the film's sound comes from, after a technical summary of the source"
+    },
+    "the native player can't open the original file" : {
+      "comment" : "Playback info: a reason, listed under Why (its first letter is capitalized)"
+    },
+    "the native player can't open the server's stream" : {
+      "comment" : "Playback info: a reason, listed under Why (its first letter is capitalized)"
+    },
+    "the native player can't open this file" : {
+      "comment" : "Playback info: a reason, listed under Why (its first letter is capitalized)"
+    },
+    "the native player couldn't play the file" : {
+      "comment" : "Playback info: a reason, listed under Why (its first letter is capitalized)"
+    },
+    "the native player failed on the remux made on this device" : {
+      "comment" : "Playback info: a reason, listed under Why (its first letter is capitalized)"
+    },
+    "the native player refused the remuxed %@ stream" : {
+      "comment" : "Why the on-device remux declined a file, completing 'the remux on this device declined it: …'; the argument is a codec name"
+    },
+    "the remux on this device declined it: %@" : {
+      "comment" : "Playback info: a reason, listed under Why; the argument says why, such as 'it couldn't be read'"
+    },
+    "the server doesn't serve the file in pieces" : {
+      "comment" : "Why the on-device remux declined a file, completing 'the remux on this device declined it: …'"
+    },
+    "the server has no object audio for this film, so its own sound plays, decoded on this device" : {
+      "comment" : "Playback info: a reason, listed under Why (its first letter is capitalized)"
+    },
+    "the server says: %@" : {
+      "comment" : "Playback info: a reason, listed under Why (its first letter is capitalized); the argument is the server's own explanation"
+    },
+    "the web player couldn't decode it either" : {
+      "comment" : "Playback info: a reason, listed under Why (its first letter is capitalized)"
+    },
+    "this device has no decoder for its %@ video (%@)" : {
+      "comment" : "Why the on-device remux declined a file, completing 'the remux on this device declined it: …'; the arguments are a codec name and its codec string",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "this device has no decoder for its %1$@ video (%2$@)"
+          }
+        }
+      }
+    },
+    "this stream has no audio to read." : {
+      "comment" : "Why the equalizer can't shape a stream, completing 'The equalizer couldn't shape this sound: …'"
+    },
+    "this stream is protected." : {
+      "comment" : "Why the equalizer can't shape a stream, completing 'The equalizer couldn't shape this sound: …'"
+    },
+    "this stream's audio format can't be read." : {
+      "comment" : "Why the equalizer can't shape a stream, completing 'The equalizer couldn't shape this sound: …'"
+    },
+    "to" : {
+      "comment" : "Between two numbers in a range: 'min to max'"
+    },
+    "up to %@" : {
+      "comment" : "Smart activation rule condition, joined with others by ' · '; the argument is a resolution such as 1080p"
+    },
+    "with power to spare" : {
+      "comment" : "Smart activation rule condition, joined with others by ' · '"
+    }
+  },
+  "version" : "1.0"
+}
