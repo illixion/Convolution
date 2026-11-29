@@ -26,6 +26,10 @@
         "Hypnos"
       ],
       "sync": false
+    },
+    {
+      "path": "Quest/app/strings.json",
+      "kind": "json"
     }
   ],
   "sync": {

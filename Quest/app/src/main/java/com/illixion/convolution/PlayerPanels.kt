@@ -1,5 +1,6 @@
 package com.illixion.convolution
 
+import androidx.compose.ui.res.stringResource
 import android.content.Intent
 import android.os.Bundle
 import android.view.SurfaceHolder
@@ -63,33 +64,33 @@ fun PlayerControls(session: PlaybackSession, spatial: Boolean, switchMode: () ->
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(session.title(), style = MaterialTheme.typography.titleLarge)
             if (duration > 0) VrSlider(
-                modifier = Modifier.fillMaxWidth(), contentDescription = "Playback position", size = SliderSize.Small,
+                modifier = Modifier.fillMaxWidth(), contentDescription = stringResource(R.string.playback_position), size = SliderSize.Small,
                 value = scrub ?: position.toFloat().coerceIn(0f,duration.toFloat()),
                 onValueChange = { scrub = it }, valueRange = 0f..duration.toFloat(),
                 onValueChangeFinished = { scrub?.let { session.seekTo(it.toDouble()) }; scrub = null })
             FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                LabelButton(label = "−10s", style = ButtonStyle.Secondary, onClick = { session.seekVideo(-10) })
-                LabelButton(label = if (paused) "Play" else "Pause", style = ButtonStyle.Primary,
+                LabelButton(label = stringResource(R.string.seek_back_ten), style = ButtonStyle.Secondary, onClick = { session.seekVideo(-10) })
+                LabelButton(label = if (paused) stringResource(R.string.play) else stringResource(R.string.pause), style = ButtonStyle.Primary,
                     onClick = { session.toggleVideo() })
-                LabelButton(label = "+10s", style = ButtonStyle.Secondary, onClick = { session.seekVideo(10) })
+                LabelButton(label = stringResource(R.string.seek_forward_ten), style = ButtonStyle.Secondary, onClick = { session.seekVideo(10) })
                 skip?.let { suggestion ->
-                    LabelButton(label = suggestion.optString("title", "Skip segment"), onClick = { session.skipSegment() })
+                    LabelButton(label = suggestion.optString("title", stringResource(R.string.skip_segment)), onClick = { session.skipSegment() })
                 }
                 Box {
                     LabelButton(label = speedLabel(speed), style = ButtonStyle.Secondary, onClick = { choosingSpeed = true })
                     DropdownMenu(expanded = choosingSpeed, onDismissRequest = { choosingSpeed = false }) {
                         PLAYBACK_SPEEDS.forEach { choice ->
                             DropdownMenuItem(
-                                text = { Text(if (choice == 1f) "Normal (1×)" else speedLabel(choice)) },
+                                text = { Text(if (choice == 1f) stringResource(R.string.normal_1) else speedLabel(choice)) },
                                 leadingIcon = { if (choice == speed) Text("✓") },
                                 onClick = { choosingSpeed = false; session.setSpeed(choice); speed = choice })
                         }
                     }
                 }
-                LabelButton(label = if (spatial) "Window" else "Spatial view", style = ButtonStyle.Secondary,
+                LabelButton(label = if (spatial) stringResource(R.string.window) else stringResource(R.string.spatial_view), style = ButtonStyle.Secondary,
                     onClick = switchMode, enabled = !spatial || session.packing() == 0 || WindowStereo.supported())
-                LabelButton(label = "Library", style = ButtonStyle.Secondary, onClick = leave)
+                LabelButton(label = stringResource(R.string.library), style = ButtonStyle.Secondary, onClick = leave)
             }
             Text("${position.toInt()/60}:${(position.toInt()%60).toString().padStart(2,'0')} / ${duration.toInt()/60}:${(duration.toInt()%60).toString().padStart(2,'0')}")
         }

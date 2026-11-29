@@ -1,5 +1,6 @@
 package com.illixion.convolution
 
+import androidx.compose.ui.res.stringResource
 import android.content.Intent
 import android.app.DownloadManager
 import android.net.Uri
@@ -38,8 +39,8 @@ import metavrx.layout.window.compose.state.WindowFallback
 import metavrx.uiset.compose.button.ButtonStyle
 import metavrx.uiset.compose.button.LabelButton
 
-private enum class MainTab(val label: String) {
-    Pictures("Pictures"), Albums("Albums"), Library("Library")
+private enum class MainTab(val label: Int) {
+    Pictures(R.string.pictures), Albums(R.string.albums), Library(R.string.library)
 }
 
 /** Authentication/catalog state survives switching presentations, but not process death. */
@@ -102,7 +103,7 @@ class MainActivity : ComponentActivity() {
                             signIn(server, username, secret)
                         }
                         if (!busy && setupStore.jellyfin() != null) {
-                            LabelButton(label = "Reconnect saved Jellyfin account", modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp),
+                            LabelButton(label = stringResource(R.string.reconnect_saved_jellyfin_account), modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp),
                                 onClick = { setupStore.jellyfin()?.let(::restoreJellyfin) })
                         }
                     } else {
@@ -126,11 +127,11 @@ class MainActivity : ComponentActivity() {
                     horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
                 ) {
                     MainTab.entries.forEach { tab ->
-                        LabelButton(label = tab.label, onClick = { mainTab = tab },
+                        LabelButton(label = stringResource(tab.label), onClick = { mainTab = tab },
                             modifier = Modifier.semantics { selected = mainTab == tab },
                             style = if (tab == mainTab) ButtonStyle.Primary else ButtonStyle.Secondary)
                     }
-                    LabelButton(label = "Settings", onClick = { settingsOpen = true }, style = ButtonStyle.Secondary)
+                    LabelButton(label = stringResource(R.string.settings), onClick = { settingsOpen = true }, style = ButtonStyle.Secondary)
                 }
             }
             if (settingsOpen) SpatialWindow(
@@ -155,18 +156,18 @@ class MainActivity : ComponentActivity() {
                 val tracks=plan.optJSONArray("subtitles").objects().filter {it.optBoolean("playable")}
                 val preference=getPreferences(0).getString("subtitleLanguage","")
                 val preferred=tracks.firstOrNull {it.optString("language")==preference} ?: tracks.firstOrNull {preference.isNullOrEmpty() && it.optBoolean("forced")}
-                AlertDialog(onDismissRequest={subtitles=null},title={Text("Subtitles")},text={Column {
-                    TextButton(onClick={launchPlan(plan,-1)}) {Text("Off")}
-                    tracks.forEach { track -> TextButton(onClick={launchPlan(plan,track.optInt("index"))}) {Text(track.optString("name")+if(track==preferred) " · Preferred" else "")} }
-                }},confirmButton={},dismissButton={TextButton(onClick={subtitles=null}) {Text("Cancel")}})
+                AlertDialog(onDismissRequest={subtitles=null},title={Text(stringResource(R.string.subtitles))},text={Column {
+                    TextButton(onClick={launchPlan(plan,-1)}) {Text(stringResource(R.string.off))}
+                    tracks.forEach { track -> TextButton(onClick={launchPlan(plan,track.optInt("index"))}) {Text(if (track == preferred) stringResource(R.string.preferred_subtitle, track.optString("name")) else track.optString("name"))} }
+                }},confirmButton={},dismissButton={TextButton(onClick={subtitles=null}) {Text(stringResource(R.string.cancel))}})
             }
             qualityTarget?.let { item -> AlertDialog(
-                onDismissRequest = { qualityTarget = null }, title = { Text("Playback quality") },
+                onDismissRequest = { qualityTarget = null }, title = { Text(stringResource(R.string.playback_quality)) },
                 text = { Column {
-                listOf("Auto" to "auto", "Always Direct Play" to "original", "4K · 40 Mbps" to "mbps40", "1440p · 30 Mbps" to "mbps30", "1080p · 20 Mbps" to "mbps20", "1080p · 10 Mbps" to "mbps10", "720p · 4 Mbps" to "mbps4", "480p · 1.5 Mbps" to "mbps1_5").forEach { (label, quality) ->
+                listOf(stringResource(R.string.auto) to "auto", stringResource(R.string.always_direct_play) to "original", "4K · 40 Mbps" to "mbps40", "1440p · 30 Mbps" to "mbps30", "1080p · 20 Mbps" to "mbps20", "1080p · 10 Mbps" to "mbps10", "720p · 4 Mbps" to "mbps4", "480p · 1.5 Mbps" to "mbps1_5").forEach { (label, quality) ->
                         TextButton(onClick = { qualityTarget = null; prepare(item, quality) }) { Text(label) }
                     }
-                } }, confirmButton = {}, dismissButton = { TextButton(onClick = { qualityTarget = null }) { Text("Cancel") } }
+                } }, confirmButton = {}, dismissButton = { TextButton(onClick = { qualityTarget = null }) { Text(stringResource(R.string.cancel)) } }
             ) }
           }
         }
@@ -234,7 +235,7 @@ class MainActivity : ComponentActivity() {
     private fun connectLibrary(rememberAccount: Boolean = false, resolve: () -> JellyfinConnection) {
         if (busy) return
         busy = true
-        status = "Connecting to Jellyfin…"
+        status = this@MainActivity.getString(R.string.connecting_to_jellyfin)
         val authorization = clientAuthorization()
         lifecycleScope.launch {
             try {
@@ -257,7 +258,7 @@ class MainActivity : ComponentActivity() {
                 getPreferences(0).edit().putString("server", connection.server).apply()
                 withContext(Dispatchers.IO) { syncOfflineProgress() }
                 busy = false
-                status = "Choose a title"
+                status = this@MainActivity.getString(R.string.choose_a_title)
                 Log.i("ConvolutionCore", "login_ok catalog_items=${catalog.size}")
                 fixture?.optString("playName")?.takeIf { it.isNotEmpty() }?.let { name ->
                     catalog.firstOrNull { it.optString("name").contains(name) }?.let { prepare(it, "original") }
@@ -266,7 +267,7 @@ class MainActivity : ComponentActivity() {
                 throw cancelled
             } catch (_: Exception) {
                 busy = false
-                status = "Could not connect to Jellyfin. Check the server and sign-in."
+                status = this@MainActivity.getString(R.string.could_not_connect_to_jellyfin_check_the_server_and_sign_in)
             }
         }
     }
@@ -296,8 +297,8 @@ class MainActivity : ComponentActivity() {
                 if(searchMode) LibrarySession.searchResults=combined else LibrarySession.catalog=combined
                 if(searchMode) LibrarySession.nextSearchIndex=page.optInt("nextStartIndex",-1)
                 else LibrarySession.nextCatalogIndex=page.optInt("nextStartIndex", -1)
-                status="Loaded ${combined.size} of ${page.optInt("totalCount",combined.size)} titles"
-            } catch(e:Exception) {status=e.message ?: "Could not load more titles"}
+                status=this@MainActivity.getString(R.string.titles_loaded, combined.size, page.optInt("totalCount", combined.size))
+            } catch(e:Exception) {status=e.message ?: this@MainActivity.getString(R.string.could_not_load_more_titles)}
             busy=false
         }
     }
@@ -311,8 +312,8 @@ class MainActivity : ComponentActivity() {
                 searchTextSaved=term
                 LibrarySession.searchResults=page.getJSONArray("items").objects().onEach(::annotateDownloadState)
                 LibrarySession.nextSearchIndex=page.optInt("nextStartIndex",-1)
-                status="${page.optInt("totalCount")} matching titles"
-            } catch(e:Exception) {status=e.message ?: "Search failed"}
+                status=this@MainActivity.getString(R.string.matching_titles, page.optInt("totalCount"))
+            } catch(e:Exception) {status=e.message ?: this@MainActivity.getString(R.string.search_failed)}
             busy=false
         }
     }
@@ -331,13 +332,13 @@ class MainActivity : ComponentActivity() {
                 favorite?.let {item.put("favorite",it)}; played?.let {item.put("played",it)}
                 val home=withContext(Dispatchers.IO) {CoreBridge.call(command("home"))}
                 LibrarySession.homeShelves=home.getJSONArray("shelves").objects()
-                status="Library updated"
-            } catch(e:Exception) {status=e.message ?: "Could not update library item"}
+                status=this@MainActivity.getString(R.string.library_updated)
+            } catch(e:Exception) {status=e.message ?: this@MainActivity.getString(R.string.could_not_update_library_item)}
             busy=false
         }
     }
     private fun prepare(item:JSONObject,quality: String) {
-        if(busy) return; busy=true; status="Preparing playback…"
+        if(busy) return; busy=true; status=this@MainActivity.getString(R.string.preparing_playback)
         lifecycleScope.launch {
             try {
                 val plan=withContext(Dispatchers.IO) { offlinePlan(item.getString("id")) ?: run {
@@ -358,7 +359,7 @@ class MainActivity : ComponentActivity() {
                     val track=plan.optJSONArray("subtitles").objects().firstOrNull {it.optBoolean("playable") && it.optString("language")==developer.optString("subtitleLanguage")}
                     launchPlan(plan,track?.optInt("index") ?: -1)
                 } else if(plan.optJSONArray("subtitles").objects().any {it.optBoolean("playable")}) subtitles=plan else launchPlan(plan,-1)
-            } catch(e: Exception) {busy=false; status=e.message ?: "Playback unavailable"}
+            } catch(e: Exception) {busy=false; status=e.message ?: this@MainActivity.getString(R.string.playback_unavailable)}
         }
     }
     private fun offlinePlan(itemID:String):JSONObject? {
@@ -402,9 +403,9 @@ class MainActivity : ComponentActivity() {
             val id=prefs.getLong("download_$itemID",-1L)
             if(id>=0) getSystemService(DownloadManager::class.java).remove(id)
             prefs.edit().remove("download_$itemID").remove("plan_$itemID").remove("offline_position_$itemID").apply()
-            item.put("downloaded",false); status="Offline download removed"; return
+            item.put("downloaded",false); status=this@MainActivity.getString(R.string.offline_download_removed); return
         }
-        busy=true; status="Preparing offline download…"
+        busy=true; status=this@MainActivity.getString(R.string.preparing_offline_download)
         lifecycleScope.launch {
             try {
                 val (plan,download)=withContext(Dispatchers.IO) {
@@ -417,15 +418,15 @@ class MainActivity : ComponentActivity() {
                 val destination="Convolution_${offlineScope().take(16)}_${download.getString("fileName")}".replace("..","")
                 val request=DownloadManager.Request(Uri.parse(download.getString("url")))
                     .addRequestHeader("Authorization",LibrarySession.authorization)
-                    .setTitle(item.optString("name","Convolution title"))
+                    .setTitle(item.optString("name",this@MainActivity.getString(R.string.convolution_title)))
                     .setDescription("Available for offline playback in Convolution")
                     .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                     .setDestinationInExternalFilesDir(this@MainActivity,Environment.DIRECTORY_MOVIES,destination)
                 val id=getSystemService(DownloadManager::class.java).enqueue(request)
                 offlinePrefs().edit().putLong("download_$itemID",id).putString("plan_$itemID",tokenless.toString()).apply()
                 item.put("downloaded",true)
-                status="Download queued. Android will notify you when it is ready."
-            } catch(e:Exception) {status=e.message ?: "Download unavailable"}
+                status=this@MainActivity.getString(R.string.download_queued_android_will_notify_you_when_it_is_ready)
+            } catch(e:Exception) {status=e.message ?: this@MainActivity.getString(R.string.download_unavailable)}
             busy=false
         }
     }

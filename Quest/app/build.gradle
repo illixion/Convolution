@@ -1,7 +1,34 @@
+import javax.inject.Inject
+import org.gradle.process.ExecOperations
+
 plugins {
     id 'com.android.application'
     id 'org.jetbrains.kotlin.android'
     id 'org.jetbrains.kotlin.plugin.compose'
+}
+
+abstract class GenerateStringResources extends DefaultTask {
+    @InputFile abstract RegularFileProperty getCatalog()
+    @InputFile abstract RegularFileProperty getGenerator()
+    @OutputDirectory abstract DirectoryProperty getOutputDirectory()
+    @Inject abstract ExecOperations getExecOperations()
+
+    @TaskAction
+    void generate() {
+        execOperations.exec {
+            commandLine 'python3', generator.get().asFile, catalog.get().asFile, outputDirectory.get().asFile
+        }
+    }
+}
+
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        def generate = tasks.register("generate${variant.name.capitalize()}Strings", GenerateStringResources) {
+            generator.set(layout.projectDirectory.file('generate-string-resources.py'))
+            catalog.set(layout.projectDirectory.file('strings.json'))
+        }
+        variant.sources.res.addGeneratedSourceDirectory(generate, GenerateStringResources::getOutputDirectory)
+    }
 }
 android {
     namespace 'com.illixion.convolution'

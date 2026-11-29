@@ -1,5 +1,6 @@
 package com.illixion.convolution
 
+import androidx.compose.ui.res.stringResource
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -134,24 +135,24 @@ internal fun DeviceSetupPanel(lifecycle: Lifecycle, onImport: (JSONObject) -> St
     val importPayload by rememberUpdatedState(onImport)
     var retry by remember { mutableIntStateOf(0) }
     var code by remember { mutableStateOf<Bitmap?>(null) }
-    var status by remember { mutableStateOf("Starting Device Setup…") }
+    var status by remember { mutableStateOf(context.getString(R.string.starting_device_setup)) }
     var finished by remember { mutableStateOf(false) }
 
     LaunchedEffect(retry, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             if (finished) return@repeatOnLifecycle
             code = null
-            status = "Starting Device Setup…"
+            status = context.getString(R.string.starting_device_setup)
             try {
                 receiveSetup(context, onCode = { code = it; status = "" }, onImport = { importPayload(it) })
-                status = "Settings received."
+                status = context.getString(R.string.settings_received)
                 finished = true
             } catch (cancelled: kotlinx.coroutines.TimeoutCancellationException) {
-                status = "Setup code expired."
+                status = context.getString(R.string.setup_code_expired)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                status = "Could not receive settings. Check that both devices are on the same network."
+                status = context.getString(R.string.could_not_receive_settings_check_that_both_devices_are_on_)
             } finally {
                 code = null
             }
@@ -159,16 +160,16 @@ internal fun DeviceSetupPanel(lifecycle: Lifecycle, onImport: (JSONObject) -> St
     }
 
     Column(Modifier.fillMaxWidth().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Device Setup")
+        Text(stringResource(R.string.device_setup))
         code?.let {
-            Image(it.asImageBitmap(), contentDescription = "Convolution setup QR code", modifier = Modifier.size(300.dp))
-            Text("Scan the code from Convolution on your other device to send Stash or a signed-in Jellyfin account.")
+            Image(it.asImageBitmap(), contentDescription = stringResource(R.string.convolution_setup_qr_code), modifier = Modifier.size(300.dp))
+            Text(stringResource(R.string.scan_the_code_from_convolution_on_your_other_device_to_sen))
         }
         if (status.isNotBlank()) Text(status)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            LabelButton(label = if (finished) "Done" else "Close", onClick = onClose, style = ButtonStyle.Secondary)
+            LabelButton(label = if (finished) stringResource(R.string.done) else stringResource(R.string.close), onClick = onClose, style = ButtonStyle.Secondary)
             if (code == null && !finished && !status.startsWith("Starting")) {
-                LabelButton(label = "New code", onClick = { retry++ })
+                LabelButton(label = stringResource(R.string.new_code), onClick = { retry++ })
             }
         }
     }

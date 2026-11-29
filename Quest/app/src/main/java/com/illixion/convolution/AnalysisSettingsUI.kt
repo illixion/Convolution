@@ -1,5 +1,6 @@
 package com.illixion.convolution
 
+import androidx.compose.ui.res.stringResource
 import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -46,17 +47,17 @@ fun AnalysisSettingsSection() {
     DisposableEffect(Unit) { onDispose { discovery.stop(); client.cancel() } }
 
     fun pair(host: String, port: Int) {
-        code = null; message = "Connecting…"
+        code = null; message = context.getString(R.string.connecting)
         client.pair(host, port, AnalysisSettings.deviceId(context), "Quest (${Build.MODEL})", object : CoordinatorPairingClient.Listener {
             override fun onCode(code6: String, hostName: String) {
                 code = "${code6.take(3)} ${code6.drop(3)}" to hostName
-                message = "Check that $hostName shows the same code, then press Pair there."
+                message = context.getString(R.string.check_code_and_pair, hostName)
             }
             override fun onPaired(result: CoordinatorPairingClient.Result) {
                 val host = result.addresses.first()
                 AnalysisSettings.savePaired(context, host, result.hostId, result.hostName, result.addresses, result.token)
                 code = null; summary = AnalysisSettings.summary(context); address = host
-                message = "Paired with ${result.hostName}."
+                message = context.getString(R.string.paired_with_host, result.hostName)
             }
             override fun onFailed(text: String) { code = null; message = text }
         })
@@ -64,92 +65,92 @@ fun AnalysisSettingsSection() {
 
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xFF30303A)).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Analysis computer", style = MaterialTheme.typography.titleMedium)
-        Text(summary ?: "Pair with the Vergence app on a Mac or PC (or a Vergence server) so it prepares Smooth Motion for 3D titles while you watch.",
+        Text(stringResource(R.string.analysis_computer), style = MaterialTheme.typography.titleMedium)
+        Text(summary ?: stringResource(R.string.pair_with_the_vergence_app_on_a_mac_or_pc_or_a_vergence_se),
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Smooth Motion", style = MaterialTheme.typography.bodyLarge)
-                Text("In-between frames for 3D and 2D titles from the analysis computer's fields. Plays as usual where it hasn't any yet.",
+                Text(stringResource(R.string.smooth_motion), style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(R.string.in_between_frames_for_3d_and_2d_titles_from_the_analysis_c),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Switch(checked = smooth, onCheckedChange = { smooth = it; AnalysisSettings.setSmoothMotion(context, it) })
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("AI HDR for 2D titles", style = MaterialTheme.typography.bodyLarge)
-                Text(if (hdrDisplay) "Highlights from the analysis computer's gain grids, held below a brightness cap."
-                     else "This headset's display isn't HDR, so 2D titles play as they are.",
+                Text(stringResource(R.string.ai_hdr_for_2d_titles), style = MaterialTheme.typography.bodyLarge)
+                Text(if (hdrDisplay) stringResource(R.string.highlights_from_the_analysis_computer_s_gain_grids_held_be)
+                     else stringResource(R.string.this_headset_s_display_isn_t_hdr_so_2d_titles_play_as_they),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Switch(checked = hdr && hdrDisplay, enabled = hdrDisplay, onCheckedChange = { hdr = it; AnalysisSettings.setAiHdr(context, it) })
         }
         code?.let { (digits, host) ->
             Text(digits, fontFamily = FontFamily.Monospace, fontSize = 40.sp, color = Color.White)
-            Text("Shown on $host too?", style = MaterialTheme.typography.bodyMedium)
-            OutlinedButton(onClick = { client.cancel() }) { Text("Cancel") }
+            Text(stringResource(R.string.same_pairing_code, host), style = MaterialTheme.typography.bodyMedium)
+            OutlinedButton(onClick = { client.cancel() }) { Text(stringResource(R.string.cancel)) }
         }
         if (code == null) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = {
                     if (searching) { discovery.stop(); searching = false } else { found = emptyList(); discovery.start(); searching = true }
-                }) { Text(if (searching) "Stop looking" else "Find computers") }
-                OutlinedButton(onClick = { manual = !manual }) { Text(if (manual) "Hide address" else "Enter address") }
+                }) { Text(if (searching) stringResource(R.string.stop_looking) else stringResource(R.string.find_computers)) }
+                OutlinedButton(onClick = { manual = !manual }) { Text(if (manual) stringResource(R.string.hide_address) else stringResource(R.string.enter_address)) }
             }
-            if (searching && found.isEmpty()) Text("Open Vergence on your computer and choose Pair a headset.",
+            if (searching && found.isEmpty()) Text(stringResource(R.string.open_vergence_on_your_computer_and_choose_pair_a_headset),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             found.forEach { computer ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(computer.name + if (computer.pairing) "" else " (not pairing now)", Modifier.weight(1f))
-                    TextButton(onClick = { pair(computer.host, computer.port) }) { Text("Pair") }
+                    Text(if (computer.pairing) computer.name else stringResource(R.string.host_not_pairing, computer.name), Modifier.weight(1f))
+                    TextButton(onClick = { pair(computer.host, computer.port) }) { Text(stringResource(R.string.pair)) }
                 }
             }
             if (manual) {
-                Text("Pair by address: the computer's address (Vergence shows it while pairing), or its whole vergence://pair link.",
+                Text(stringResource(R.string.pair_by_address_the_computer_s_address_vergence_shows_it_w),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                OutlinedTextField(link, { link = it }, label = { Text("192.168.1.20 or vergence://pair?…") }, singleLine = true)
+                OutlinedTextField(link, { link = it }, label = { Text(stringResource(R.string.pair_address_example)) }, singleLine = true)
                 TextButton(onClick = {
                     val target = pairTarget(link)
-                    if (target == null) message = "Enter the computer's address or its vergence://pair link."
+                    if (target == null) message = context.getString(R.string.enter_the_computer_s_address_or_its_vergence_pair_link)
                     else pair(target.first, target.second)
-                }) { Text("Pair") }
-                Text("Or a Vergence server's HTTP address and a play token:", style = MaterialTheme.typography.bodySmall,
+                }) { Text(stringResource(R.string.pair)) }
+                Text(stringResource(R.string.or_a_vergence_server_s_http_address_and_a_play_token), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedTextField(address, { address = it }, singleLine = true,
-                    label = { Text(if (AnalysisSettings.isPaired(context)) "Paired computer's address" else "Server (http://host:8420)") })
-                OutlinedTextField(token, { token = it }, label = { Text("Token") }, singleLine = true,
+                    label = { Text(if (AnalysisSettings.isPaired(context)) stringResource(R.string.paired_computer_s_address) else stringResource(R.string.server_http_host_8420)) })
+                OutlinedTextField(token, { token = it }, label = { Text(stringResource(R.string.token)) }, singleLine = true,
                     visualTransformation = PasswordVisualTransformation())
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(onClick = {
                         val base = coordinatorBaseUrl(address, AnalysisSettings.DEFAULT_HTTP_PORT)
                         when {
                             token.isBlank() && AnalysisSettings.isPaired(context) && address.isNotBlank() -> {
-                                AnalysisSettings.setPairedHost(context, address.trim()); summary = AnalysisSettings.summary(context); message = "Address saved."
+                                AnalysisSettings.setPairedHost(context, address.trim()); summary = AnalysisSettings.summary(context); message = context.getString(R.string.address_saved)
                             }
-                            base == null -> message = "Enter the server's address."
-                            token.isBlank() -> message = "Enter the token `vergenced token add NAME --grants play` printed."
+                            base == null -> message = context.getString(R.string.enter_the_server_s_address)
+                            token.isBlank() -> message = context.getString(R.string.enter_the_token_vergenced_token_add_name_grants_play_print)
                             else -> {
                                 AnalysisSettings.saveManual(context, base, token.trim()); token = ""
-                                summary = AnalysisSettings.summary(context); message = "Saved."
+                                summary = AnalysisSettings.summary(context); message = context.getString(R.string.saved)
                             }
                         }
-                    }) { Text("Save") }
+                    }) { Text(stringResource(R.string.save)) }
                     TextButton(onClick = {
-                        message = "Checking…"
+                        message = context.getString(R.string.checking)
                         scope.launch {
                             message = withContext(Dispatchers.IO) {
-                                val config = AnalysisSettings.current(context) ?: return@withContext "No analysis computer is set."
+                                val config = AnalysisSettings.current(context) ?: return@withContext context.getString(R.string.no_analysis_computer_is_set)
                                 val client = CoordinatorClient(config)
                                 try {
-                                    if (client.healthy()) "The analysis computer answers." else "It answered, but not as a Vergence server."
-                                } catch (e: Exception) { "Couldn't reach it (${e.javaClass.simpleName})." } finally { client.close() }
+                                    if (client.healthy()) context.getString(R.string.the_analysis_computer_answers) else context.getString(R.string.it_answered_but_not_as_a_vergence_server)
+                                } catch (e: Exception) { context.getString(R.string.analysis_connection_failed, e.javaClass.simpleName) } finally { client.close() }
                             }
                         }
-                    }) { Text("Test") }
+                    }) { Text(stringResource(R.string.test)) }
                 }
             }
-            if (summary != null) TextButton(onClick = { AnalysisSettings.forget(context); summary = null; message = "Forgotten. Remove this Quest from Vergence's Devices list too." }) {
-                Text("Forget this computer")
+            if (summary != null) TextButton(onClick = { AnalysisSettings.forget(context); summary = null; message = context.getString(R.string.forgotten_remove_this_quest_from_vergence_s_devices_list_t) }) {
+                Text(stringResource(R.string.forget_this_computer))
             }
         }
         if (message.isNotEmpty()) Text(message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

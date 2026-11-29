@@ -1,0 +1,2845 @@
+{
+  "pair_address_example": {
+    "en": "192.168.1.20 or vergence://pair?…",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "192.168.1.20 oder vergence://pair?…"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "192.168.1.20 または vergence://pair?…"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "192.168.1.20 или vergence://pair?…"
+      }
+    }
+  },
+  "address_saved": {
+    "en": "Address saved.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Adresse gespeichert."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "アドレスを保存しました。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Адрес сохранен."
+      }
+    }
+  },
+  "adjustments": {
+    "en": "Adjustments",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Anpassungen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "調整"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Коррекция"
+      }
+    }
+  },
+  "ai_3d": {
+    "en": "AI 3D",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "AI 3D"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "AI 3D"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "AI 3D"
+      }
+    }
+  },
+  "ai_3d_unavailable_showing_2d": {
+    "en": "AI 3D unavailable. Showing 2D.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "AI 3D ist nicht verfügbar. Das Bild wird in 2D angezeigt."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "AI 3Dを利用できないため、2Dで表示しています。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "AI 3D недоступно. Изображение показано в 2D."
+      }
+    }
+  },
+  "ai_hdr_for_2d_titles": {
+    "en": "AI HDR for 2D titles",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "AI HDR für 2D-Titel"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "2D作品のAI HDR"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "AI HDR для видео в 2D"
+      }
+    }
+  },
+  "albums": {
+    "en": "Albums",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Alben"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "アルバム"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Альбомы"
+      }
+    }
+  },
+  "always_direct_play": {
+    "en": "Always Direct Play",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Immer direkt wiedergeben"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "常に直接再生"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Всегда воспроизводить напрямую"
+      }
+    }
+  },
+  "analysis_computer": {
+    "en": "Analysis computer",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Analyserechner"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "解析用コンピュータ"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Компьютер для анализа"
+      }
+    }
+  },
+  "analysis_connection_failed": {
+    "en": "Could not reach the analysis computer ({error}).",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Der Analyserechner ist nicht erreichbar ({error})."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "解析用コンピュータに接続できませんでした（{error}）。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Не удалось подключиться к компьютеру для анализа ({error})."
+      }
+    }
+  },
+  "api_key_optional": {
+    "en": "API key (optional)",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "API-Schlüssel (optional)"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "APIキー（オプション）"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Ключ API (необязательно)"
+      }
+    }
+  },
+  "app_name": {
+    "en": "Convolution",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Convolution"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "Convolution"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Convolution"
+      }
+    }
+  },
+  "auto": {
+    "en": "Auto",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Auto"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "自動"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Авто"
+      }
+    }
+  },
+  "back_to_albums": {
+    "en": "Back to albums",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Zurück zu den Alben"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "アルバムに戻る"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "К альбомам"
+      }
+    }
+  },
+  "back_to_grid": {
+    "en": "Back to grid",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Zurück zur Übersicht"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "一覧に戻る"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "К списку"
+      }
+    }
+  },
+  "cancel": {
+    "en": "Cancel",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Abbrechen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "キャンセル"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Отменить"
+      }
+    }
+  },
+  "check_code_and_pair": {
+    "en": "Check that {host} shows the same code, then select Pair there.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Prüfen Sie, ob auf {host} derselbe Code angezeigt wird. Wählen Sie dort dann „Koppeln“."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "{host}に同じコードが表示されていることを確認し、その端末で「ペアリング」を選択してください。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Убедитесь, что на {host} отображается тот же код, затем выберите там «Создать пару»."
+      }
+    }
+  },
+  "checking": {
+    "en": "Checking…",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Wird geprüft …"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "確認中…"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Проверка…"
+      }
+    }
+  },
+  "choose_a_title": {
+    "en": "Choose a title",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Titel auswählen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "作品を選択"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Выберите видео"
+      }
+    }
+  },
+  "choose_stream_quality_and_subtitle_language_before_playbac": {
+    "en": "Choose stream quality and subtitle language before playback.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Wählen Sie vor der Wiedergabe die Qualität und die Untertitelsprache."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "再生前に画質と字幕の言語を選択できます。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Перед воспроизведением можно выбрать качество видео и язык субтитров."
+      }
+    }
+  },
+  "close": {
+    "en": "Close",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Schließen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "閉じる"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Закрыть"
+      }
+    }
+  },
+  "connect": {
+    "en": "Connect",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Verbinden"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "接続"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Подключиться"
+      }
+    }
+  },
+  "connecting": {
+    "en": "Connecting…",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Verbindung wird hergestellt …"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "接続中…"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Подключение…"
+      }
+    }
+  },
+  "connecting_to_jellyfin": {
+    "en": "Connecting to Jellyfin…",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Verbindung mit Jellyfin wird hergestellt …"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "Jellyfinに接続中…"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Подключение к Jellyfin…"
+      }
+    }
+  },
+  "continue_watching": {
+    "en": "Continue Watching",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Weiterschauen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "視聴を続ける"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Продолжить просмотр"
+      }
+    }
+  },
+  "convolution_setup_qr_code": {
+    "en": "Convolution setup QR code",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "QR-Code zur Einrichtung von Convolution"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "Convolutionの設定用QRコード"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "QR-код настройки Convolution"
+      }
+    }
+  },
+  "convolution_title": {
+    "en": "Convolution title",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Titel in Convolution"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "Convolutionの作品"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Видео в Convolution"
+      }
+    }
+  },
+  "could_not_connect_to_jellyfin_check_the_server_and_sign_in": {
+    "en": "Could not connect to Jellyfin. Check the server and sign-in.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Keine Verbindung mit Jellyfin. Prüfen Sie den Server und Ihre Anmeldedaten."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "Jellyfinに接続できませんでした。サーバとサインイン情報を確認してください。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Не удалось подключиться к Jellyfin. Проверьте сервер и данные для входа."
+      }
+    }
+  },
+  "could_not_load_more_titles": {
+    "en": "Could not load more titles",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Weitere Titel konnten nicht geladen werden."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "ほかの作品を読み込めませんでした。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Не удалось загрузить следующие видео."
+      }
+    }
+  },
+  "could_not_load_stash_check_the_server_address_and_api_key": {
+    "en": "Could not load Stash. Check the server address and API key.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Stash konnte nicht geladen werden. Prüfen Sie die Serveradresse und den API-Schlüssel."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "Stashを読み込めませんでした。サーバアドレスとAPIキーを確認してください。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Не удалось загрузить данные Stash. Проверьте адрес сервера и ключ API."
+      }
+    }
+  },
+  "could_not_receive_settings_check_that_both_devices_are_on_": {
+    "en": "Could not receive settings. Check that both devices are on the same network.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Die Einstellungen konnten nicht empfangen werden. Prüfen Sie, ob beide Geräte mit demselben Netzwerk verbunden sind."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "設定を受信できませんでした。両方のデバイスが同じネットワークに接続されていることを確認してください。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Не удалось получить настройки. Убедитесь, что оба устройства подключены к одной сети."
+      }
+    }
+  },
+  "could_not_save_the_stash_connection": {
+    "en": "Could not save the Stash connection.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Die Stash-Verbindung konnte nicht gespeichert werden."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "Stashへの接続設定を保存できませんでした。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Не удалось сохранить подключение к Stash."
+      }
+    }
+  },
+  "could_not_update_library_item": {
+    "en": "Could not update library item",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Der Mediathekeintrag konnte nicht aktualisiert werden."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "ライブラリの項目を更新できませんでした。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Не удалось обновить запись в медиатеке."
+      }
+    }
+  },
+  "device_setup": {
+    "en": "Device Setup",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Geräteeinrichtung"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "デバイスセットアップ"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Настройка устройства"
+      }
+    }
+  },
+  "done": {
+    "en": "Done",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Fertig"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "完了"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Готово"
+      }
+    }
+  },
+  "download": {
+    "en": "Download",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Laden"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "ダウンロード"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Загрузить"
+      }
+    }
+  },
+  "download_ai_3d_model": {
+    "en": "Download AI 3D model?",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "AI 3D-Modell laden?"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "AI 3Dモデルをダウンロードしますか？"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Загрузить модель AI 3D?"
+      }
+    }
+  },
+  "download_for_offline": {
+    "en": "Download for offline",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Für Offline-Wiedergabe laden"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "オフライン再生用にダウンロード"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Загрузить для просмотра офлайн"
+      }
+    }
+  },
+  "download_queued_android_will_notify_you_when_it_is_ready": {
+    "en": "Download queued. Android will notify you when it is ready.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Der Download wurde eingeplant. Android meldet, wenn er abgeschlossen ist."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "ダウンロードを予約しました。完了するとAndroidから通知が届きます。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Загрузка поставлена в очередь. Android сообщит о завершении."
+      }
+    }
+  },
+  "download_the_100_mb_depth_anything_v2_small_model_photo_de": {
+    "en": "Download the 100 MB Depth Anything V2 Small model. Photo depth is generated on this headset.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Laden Sie das Modell Depth Anything V2 Small (100 MB). Die Tiefeninformationen für Fotos werden auf diesem Headset berechnet."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "Depth Anything V2 Smallモデル（100 MB）をダウンロードします。写真の深度はこのヘッドセットで生成されます。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Загрузите модель Depth Anything V2 Small (100 МБ). Карты глубины для фотографий создаются на этой гарнитуре."
+      }
+    }
+  },
+  "download_unavailable": {
+    "en": "Download unavailable",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Download nicht verfügbar"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "ダウンロードできません"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Загрузка недоступна"
+      }
+    }
+  },
+  "enter_a_stash_server_url": {
+    "en": "Enter a Stash server URL.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Geben Sie die URL des Stash-Servers ein."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "StashサーバのURLを入力してください。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Введите URL сервера Stash."
+      }
+    }
+  },
+  "enter_address": {
+    "en": "Enter address",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Adresse eingeben"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "アドレスを入力"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Ввести адрес"
+      }
+    }
+  },
+  "enter_the_computer_s_address_or_its_vergence_pair_link": {
+    "en": "Enter the computer's address or its vergence://pair link.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Geben Sie die Adresse des Computers oder seinen Link vergence://pair ein."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "コンピュータのアドレス、またはvergence://pairリンクを入力してください。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Введите адрес компьютера или ссылку vergence://pair."
+      }
+    }
+  },
+  "enter_the_server_s_address": {
+    "en": "Enter the server's address.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Geben Sie die Serveradresse ein."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "サーバのアドレスを入力してください。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Введите адрес сервера."
+      }
+    }
+  },
+  "enter_the_token_vergenced_token_add_name_grants_play_print": {
+    "en": "Enter the token `vergenced token add NAME --grants play` printed.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Geben Sie das Token ein, das der Befehl „vergenced token add NAME --grants play“ ausgegeben hat."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "コマンド vergenced token add NAME --grants play が出力したトークンを入力してください。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Введите токен, который вывела команда «vergenced token add NAME --grants play»."
+      }
+    }
+  },
+  "episodes": {
+    "en": "Episodes",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Folgen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "エピソード"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Серии"
+      }
+    }
+  },
+  "favorite": {
+    "en": "Favorite",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Favorit"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "お気に入り"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "В избранное"
+      }
+    }
+  },
+  "find_computers": {
+    "en": "Find computers",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Computer suchen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "コンピュータを探す"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Найти компьютеры"
+      }
+    }
+  },
+  "forget_this_computer": {
+    "en": "Forget this computer",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Diesen Computer entfernen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "このコンピュータを削除"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Забыть этот компьютер"
+      }
+    }
+  },
+  "forgotten_remove_this_quest_from_vergence_s_devices_list_t": {
+    "en": "Forgotten. Remove this Quest from Vergence's Devices list too.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Computer entfernt. Entfernen Sie dieses Quest-Headset auch aus der Geräteliste von Vergence."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "コンピュータを削除しました。Vergenceのデバイス一覧からもこのQuestを削除してください。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Компьютер удален. Удалите эту гарнитуру Quest из списка устройств Vergence."
+      }
+    }
+  },
+  "hide_address": {
+    "en": "Hide address",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Adresse ausblenden"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "アドレスを非表示"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Скрыть адрес"
+      }
+    }
+  },
+  "hide_adjustments": {
+    "en": "Hide adjustments",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Anpassungen ausblenden"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "調整を非表示"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Скрыть коррекцию"
+      }
+    }
+  },
+  "highlights_from_the_analysis_computer_s_gain_grids_held_be": {
+    "en": "Highlights from the analysis computer's gain grids, held below a brightness cap.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Die Verstärkungsraster des Analyserechners heben helle Bildbereiche bis zu einer Helligkeitsgrenze an."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "解析用コンピュータのゲイングリッドを使い、上限の範囲内で明るい部分を強調します。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Карты усиления с компьютера для анализа повышают яркость светлых участков до заданного предела."
+      }
+    }
+  },
+  "home": {
+    "en": "Home",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Startseite"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "ホーム"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Главная"
+      }
+    }
+  },
+  "host_not_pairing": {
+    "en": "{host} (not pairing now)",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "{host} (gerade nicht zum Koppeln bereit)"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "{host}（ペアリングを受け付けていません）"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "{host} (сопряжение недоступно)"
+      }
+    }
+  },
+  "in_between_frames_for_3d_and_2d_titles_from_the_analysis_c": {
+    "en": "In-between frames for 3D and 2D titles from the analysis computer's fields. Plays as usual where it hasn't any yet.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Erzeugt Zwischenbilder für 3D- und 2D-Titel mit den Daten des Analyserechners. Ohne diese Daten läuft die Wiedergabe wie gewohnt."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "解析用コンピュータのデータを使って、3Dおよび2D作品の中間フレームを生成します。データがない場合は通常どおり再生します。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Создает промежуточные кадры для видео в 3D и 2D по данным компьютера для анализа. Пока данных нет, видео воспроизводится в обычном режиме."
+      }
+    }
+  },
+  "it_answered_but_not_as_a_vergence_server": {
+    "en": "It answered, but not as a Vergence server.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Die Adresse antwortet, aber dort läuft kein Vergence-Server."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "応答がありましたが、Vergenceサーバではありませんでした。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Ответ получен, но по этому адресу нет сервера Vergence."
+      }
+    }
+  },
+  "jellyfin_title_count": {
+    "en": "Jellyfin · Titles: {count}",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Jellyfin · Titel: {count}"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "Jellyfin · 作品数：{count}"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Jellyfin · Видео: {count}"
+      }
+    }
+  },
+  "library": {
+    "en": "Library",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Mediathek"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "ライブラリ"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Медиатека"
+      }
+    }
+  },
+  "library_updated": {
+    "en": "Library updated",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Mediathek aktualisiert."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "ライブラリを更新しました。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Медиатека обновлена."
+      }
+    }
+  },
+  "load_more": {
+    "en": "Load more",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Mehr laden"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "さらに読み込む"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Загрузить еще"
+      }
+    }
+  },
+  "loading": {
+    "en": "Loading…",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Wird geladen …"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "読み込み中…"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Загрузка…"
+      }
+    }
+  },
+  "mark_unwatched": {
+    "en": "Mark unwatched",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Als ungesehen markieren"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "未視聴にする"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Отметить как непросмотренное"
+      }
+    }
+  },
+  "mark_watched": {
+    "en": "Mark watched",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Als gesehen markieren"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "視聴済みにする"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Отметить как просмотренное"
+      }
+    }
+  },
+  "matching_titles": {
+    "en": "Matching titles: {count}",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Gefundene Titel: {count}"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "一致する作品：{count}"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Найдено видео: {count}"
+      }
+    }
+  },
+  "more_playback_options": {
+    "en": "More playback options",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Weitere Wiedergabeoptionen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "その他の再生オプション"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Другие параметры воспроизведения"
+      }
+    }
+  },
+  "movies": {
+    "en": "Movies",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Filme"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "映画"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Фильмы"
+      }
+    }
+  },
+  "new_code": {
+    "en": "New code",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Neuer Code"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "新しいコード"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Новый код"
+      }
+    }
+  },
+  "next": {
+    "en": "Next",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Weiter"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "次へ"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Следующее"
+      }
+    }
+  },
+  "no_albums_found": {
+    "en": "No albums found.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Keine Alben gefunden."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "アルバムが見つかりませんでした。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Альбомы не найдены."
+      }
+    }
+  },
+  "no_analysis_computer_is_set": {
+    "en": "No analysis computer is set.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Es ist kein Analyserechner eingerichtet."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "解析用コンピュータが設定されていません。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Компьютер для анализа не настроен."
+      }
+    }
+  },
+  "no_description_is_available_for_this_title": {
+    "en": "No description is available for this title.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Zu diesem Titel gibt es keine Beschreibung."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "この作品の説明はありません。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "У этого видео нет описания."
+      }
+    }
+  },
+  "no_pictures_found": {
+    "en": "No pictures found.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Keine Bilder gefunden."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "画像が見つかりませんでした。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Изображения не найдены."
+      }
+    }
+  },
+  "normal_1": {
+    "en": "Normal (1×)",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Normal (1×)"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "標準（1×）"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Обычная (1×)"
+      }
+    }
+  },
+  "off": {
+    "en": "Off",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Aus"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "オフ"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Выкл."
+      }
+    }
+  },
+  "offline_download_removed": {
+    "en": "Offline download removed",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Offline-Download entfernt."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "オフライン用のダウンロードを削除しました。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Загруженная копия удалена."
+      }
+    }
+  },
+  "open_album": {
+    "en": "Open album",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Album öffnen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "アルバムを開く"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Открыть альбом"
+      }
+    }
+  },
+  "open_details_to_see_playback_options": {
+    "en": "Open details to see playback options.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Öffnen Sie die Details, um die Wiedergabeoptionen zu sehen."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "詳細を開くと再生オプションを確認できます。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Откройте сведения, чтобы увидеть параметры воспроизведения."
+      }
+    }
+  },
+  "open_picture": {
+    "en": "Open picture",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Bild öffnen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "画像を開く"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Открыть изображение"
+      }
+    }
+  },
+  "open_vergence_on_your_computer_and_choose_pair_a_headset": {
+    "en": "Open Vergence on your computer and choose Pair a headset.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Öffnen Sie Vergence auf dem Computer und wählen Sie „Headset koppeln“."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "コンピュータでVergenceを開き、「ヘッドセットをペアリング」を選択してください。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Откройте Vergence на компьютере и выберите «Создать пару с гарнитурой»."
+      }
+    }
+  },
+  "or_a_vergence_server_s_http_address_and_a_play_token": {
+    "en": "Or a Vergence server's HTTP address and a play token:",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Oder geben Sie die HTTP-Adresse eines Vergence-Servers und ein Wiedergabe-Token ein."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "または、VergenceサーバのHTTPアドレスと再生トークンを入力してください。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Или введите HTTP-адрес сервера Vergence и токен воспроизведения."
+      }
+    }
+  },
+  "original_quality": {
+    "en": "Original quality",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Originalqualität"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "オリジナル画質"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Исходное качество"
+      }
+    }
+  },
+  "pair": {
+    "en": "Pair",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Koppeln"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "ペアリング"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Создать пару"
+      }
+    }
+  },
+  "pair_by_address_the_computer_s_address_vergence_shows_it_w": {
+    "en": "Pair by address: the computer's address (Vergence shows it while pairing), or its whole vergence://pair link.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Geben Sie zum Koppeln die in Vergence angezeigte Computeradresse oder den vollständigen Link vergence://pair ein."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "アドレスでペアリングするには、Vergenceに表示されるコンピュータのアドレスか、完全なvergence://pairリンクを入力してください。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Для сопряжения введите адрес компьютера из Vergence или полную ссылку vergence://pair."
+      }
+    }
+  },
+  "pair_with_the_vergence_app_on_a_mac_or_pc_or_a_vergence_se": {
+    "en": "Pair with the Vergence app on a Mac or PC (or a Vergence server) so it prepares Smooth Motion for 3D titles while you watch.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Koppeln Sie das Headset mit Vergence auf einem Mac oder PC oder mit einem Vergence-Server. So wird die Bewegungsglättung für 3D-Titel während der Wiedergabe vorbereitet."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "MacやPCのVergence App、またはVergenceサーバとペアリングすると、視聴中に3D作品のスムーズモーションが準備されます。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Создайте пару с приложением Vergence на Mac или ПК либо с сервером Vergence. Тогда данные для плавного движения в 3D будут готовиться прямо во время просмотра."
+      }
+    }
+  },
+  "paired_computer_s_address": {
+    "en": "Paired computer's address",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Adresse des gekoppelten Computers"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "ペアリング済みコンピュータのアドレス"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Адрес сопряженного компьютера"
+      }
+    }
+  },
+  "paired_with_host": {
+    "en": "Paired with {host}.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Mit {host} gekoppelt."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "{host}とのペアリングが完了しました。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Сопряжение с {host} выполнено."
+      }
+    }
+  },
+  "password": {
+    "en": "Password",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Passwort"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "パスワード"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Пароль"
+      }
+    }
+  },
+  "pause": {
+    "en": "Pause",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Pause"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "一時停止"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Пауза"
+      }
+    }
+  },
+  "pause_slideshow": {
+    "en": "Pause slideshow",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Diashow pausieren"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "スライドショーを一時停止"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Приостановить слайд-шоу"
+      }
+    }
+  },
+  "photo_position": {
+    "en": "{index} of {total}",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "{index} von {total}"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "{index} / {total}"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "{index} из {total}"
+      }
+    }
+  },
+  "picture": {
+    "en": "Picture",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Bild"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "画像"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Изображение"
+      }
+    }
+  },
+  "pictures": {
+    "en": "Pictures",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Bilder"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "画像"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Изображения"
+      }
+    }
+  },
+  "play": {
+    "en": "Play",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Abspielen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "再生"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Воспроизвести"
+      }
+    }
+  },
+  "play_beside_home_or_switch_to_the_movable_spatial_screen": {
+    "en": "Play beside Home, or switch to the movable spatial screen.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Spielen Sie Videos neben Horizon Home ab oder wechseln Sie zum beweglichen Bildschirm im Raum."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "Horizonホームの横で再生するか、移動できる空間スクリーンに切り替えられます。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Откройте видео рядом с Horizon Home или переключитесь на перемещаемый экран в пространстве."
+      }
+    }
+  },
+  "play_slideshow": {
+    "en": "Play slideshow",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Diashow starten"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "スライドショーを再生"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Запустить слайд-шоу"
+      }
+    }
+  },
+  "playback": {
+    "en": "Playback",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Wiedergabe"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "再生"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Воспроизведение"
+      }
+    }
+  },
+  "playback_position": {
+    "en": "Playback position",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Wiedergabeposition"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "再生位置"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Позиция воспроизведения"
+      }
+    }
+  },
+  "playback_quality": {
+    "en": "Playback quality",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Wiedergabequalität"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "再生画質"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Качество воспроизведения"
+      }
+    }
+  },
+  "playback_unavailable": {
+    "en": "Playback unavailable",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Wiedergabe nicht verfügbar"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "再生できません"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Воспроизведение недоступно"
+      }
+    }
+  },
+  "player": {
+    "en": "Player",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Player"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "プレーヤー"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Плеер"
+      }
+    }
+  },
+  "preferred_subtitle": {
+    "en": "{track} · Preferred",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "{track} · Bevorzugt"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "{track} · 優先"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "{track} · Предпочтительные"
+      }
+    }
+  },
+  "preparing_ai_3d": {
+    "en": "Preparing AI 3D…",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "AI 3D wird vorbereitet …"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "AI 3Dを準備中…"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Подготовка AI 3D…"
+      }
+    }
+  },
+  "preparing_ai_3d_model": {
+    "en": "Preparing AI 3D model…",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "AI 3D-Modell wird vorbereitet …"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "AI 3Dモデルを準備中…"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Подготовка модели AI 3D…"
+      }
+    }
+  },
+  "preparing_offline_download": {
+    "en": "Preparing offline download…",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Offline-Download wird vorbereitet …"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "オフライン用のダウンロードを準備中…"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Подготовка загрузки для просмотра офлайн…"
+      }
+    }
+  },
+  "preparing_playback": {
+    "en": "Preparing playback…",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Wiedergabe wird vorbereitet …"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "再生を準備中…"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Подготовка к воспроизведению…"
+      }
+    }
+  },
+  "presentation": {
+    "en": "Presentation",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Darstellung"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "表示モード"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Режим просмотра"
+      }
+    }
+  },
+  "previous": {
+    "en": "Previous",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Zurück"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "前へ"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Предыдущее"
+      }
+    }
+  },
+  "receive_settings": {
+    "en": "Receive settings",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Einstellungen empfangen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "設定を受信"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Получить настройки"
+      }
+    }
+  },
+  "recently_added": {
+    "en": "Recently Added",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Zuletzt hinzugefügt"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "最近追加した項目"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Недавно добавленные"
+      }
+    }
+  },
+  "reconnect_saved_jellyfin_account": {
+    "en": "Reconnect saved Jellyfin account",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Gespeichertes Jellyfin-Konto erneut verbinden"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "保存済みのJellyfinアカウントに再接続"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Подключить сохраненную учетную запись Jellyfin"
+      }
+    }
+  },
+  "remove_favorite": {
+    "en": "Remove favorite",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Aus Favoriten entfernen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "お気に入りから削除"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Убрать из избранного"
+      }
+    }
+  },
+  "remove_offline_download": {
+    "en": "Remove offline download",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Offline-Download entfernen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "ダウンロードを削除"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Удалить загруженную копию"
+      }
+    }
+  },
+  "reset_adjustments": {
+    "en": "Reset adjustments",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Anpassungen zurücksetzen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "調整をリセット"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Сбросить коррекцию"
+      }
+    }
+  },
+  "results": {
+    "en": "Results",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Ergebnisse"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "検索結果"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Результаты"
+      }
+    }
+  },
+  "resume": {
+    "en": "Resume",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Fortsetzen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "再開"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Продолжить"
+      }
+    }
+  },
+  "resume_at": {
+    "en": "Resume at {time}",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Fortsetzen bei {time}"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "{time}から再開"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Продолжить с {time}"
+      }
+    }
+  },
+  "retry": {
+    "en": "Retry",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Erneut versuchen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "再試行"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Повторить"
+      }
+    }
+  },
+  "retry_next_page": {
+    "en": "Retry next page",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Nächste Seite erneut laden"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "次のページを再読み込み"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Повторить загрузку страницы"
+      }
+    }
+  },
+  "same_pairing_code": {
+    "en": "Does {host} show the same code?",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Wird auf {host} derselbe Code angezeigt?"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "{host}にも同じコードが表示されていますか？"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "На {host} отображается тот же код?"
+      }
+    }
+  },
+  "save": {
+    "en": "Save",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Sichern"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "保存"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Сохранить"
+      }
+    }
+  },
+  "saved": {
+    "en": "Saved.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Gespeichert."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "保存しました。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Сохранено."
+      }
+    }
+  },
+  "scan_the_code_from_convolution_on_your_other_device_to_sen": {
+    "en": "Scan the code from Convolution on your other device to send Stash or a signed-in Jellyfin account.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Scannen Sie den Code mit Convolution auf Ihrem anderen Gerät, um Einstellungen für Stash oder ein angemeldetes Jellyfin-Konto zu senden."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "もう一方のデバイスでConvolutionからコードをスキャンすると、Stashの設定やサインイン済みのJellyfinアカウントを送信できます。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Отсканируйте код в Convolution на другом устройстве, чтобы передать настройки Stash или подключенную учетную запись Jellyfin."
+      }
+    }
+  },
+  "search": {
+    "en": "Search",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Suchen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "検索"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Поиск"
+      }
+    }
+  },
+  "search_albums": {
+    "en": "Search albums",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Alben suchen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "アルバムを検索"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Поиск альбомов"
+      }
+    }
+  },
+  "search_failed": {
+    "en": "Search failed",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Suche fehlgeschlagen."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "検索できませんでした。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Не удалось выполнить поиск."
+      }
+    }
+  },
+  "search_jellyfin": {
+    "en": "Search Jellyfin",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Jellyfin durchsuchen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "Jellyfinを検索"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Поиск по Jellyfin"
+      }
+    }
+  },
+  "search_pictures": {
+    "en": "Search pictures",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Bilder suchen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "画像を検索"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Поиск изображений"
+      }
+    }
+  },
+  "seconds_short": {
+    "en": "{seconds} s",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "{seconds} s"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "{seconds}秒"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "{seconds} с"
+      }
+    }
+  },
+  "seek_back_ten": {
+    "en": "Back 10 s",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "10 s zurück"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "10秒戻る"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Назад на 10 с"
+      }
+    }
+  },
+  "seek_forward_ten": {
+    "en": "Forward 10 s",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "10 s vor"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "10秒進む"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Вперед на 10 с"
+      }
+    }
+  },
+  "server_http_host_8420": {
+    "en": "Server (http://host:8420)",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Server (http://host:8420)"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "サーバ（http://host:8420）"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Сервер (http://host:8420)"
+      }
+    }
+  },
+  "server_url": {
+    "en": "Server URL",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Server-URL"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "サーバURL"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "URL сервера"
+      }
+    }
+  },
+  "settings": {
+    "en": "Settings",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Einstellungen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "設定"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Настройки"
+      }
+    }
+  },
+  "settings_received": {
+    "en": "Settings received.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Einstellungen empfangen."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "設定を受信しました。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Настройки получены."
+      }
+    }
+  },
+  "setup_code_expired": {
+    "en": "Setup code expired.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Der Einrichtungscode ist abgelaufen."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "設定コードの有効期限が切れました。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Срок действия кода настройки истек."
+      }
+    }
+  },
+  "show_2d": {
+    "en": "Show 2D",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "In 2D anzeigen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "2Dで表示"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Показать в 2D"
+      }
+    }
+  },
+  "sign_in": {
+    "en": "Sign in",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Anmelden"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "サインイン"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Войти"
+      }
+    }
+  },
+  "sign_in_to_jellyfin": {
+    "en": "Sign in to Jellyfin",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Bei Jellyfin anmelden"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "Jellyfinにサインイン"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Войти в Jellyfin"
+      }
+    }
+  },
+  "sign_out_of_jellyfin": {
+    "en": "Sign out of Jellyfin",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Bei Jellyfin abmelden"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "Jellyfinからサインアウト"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Выйти из Jellyfin"
+      }
+    }
+  },
+  "skip_segment": {
+    "en": "Skip segment",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Abschnitt überspringen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "区間をスキップ"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Пропустить фрагмент"
+      }
+    }
+  },
+  "slideshow_interval": {
+    "en": "{seconds} s per photo",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "{seconds} s pro Foto"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "1枚あたり{seconds}秒"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "{seconds} с на фото"
+      }
+    }
+  },
+  "smooth_motion": {
+    "en": "Smooth Motion",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Bewegungsglättung"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "スムーズモーション"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Плавное движение"
+      }
+    }
+  },
+  "spatial_view": {
+    "en": "Spatial view",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Räumliche Ansicht"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "空間表示"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Пространственный экран"
+      }
+    }
+  },
+  "starting_device_setup": {
+    "en": "Starting Device Setup…",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Geräteeinrichtung wird gestartet …"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "デバイスセットアップを開始中…"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Запуск настройки устройства…"
+      }
+    }
+  },
+  "stash_picture": {
+    "en": "Stash picture",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Stash-Bild"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "Stashの画像"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Изображение Stash"
+      }
+    }
+  },
+  "stash_server_url": {
+    "en": "Stash server URL",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Stash-Server-URL"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "StashサーバのURL"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "URL сервера Stash"
+      }
+    }
+  },
+  "stash_settings": {
+    "en": "Stash settings",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Stash-Einstellungen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "Stashの設定"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Настройки Stash"
+      }
+    }
+  },
+  "stereoscopic_format": {
+    "en": "Stereoscopic · {format}",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Stereoskopisch · {format}"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "立体映像 · {format}"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Стереоскопическое видео · {format}"
+      }
+    }
+  },
+  "stop_looking": {
+    "en": "Stop looking",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Suche stoppen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "検索を停止"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Остановить поиск"
+      }
+    }
+  },
+  "subtitles": {
+    "en": "Subtitles",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Untertitel"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "字幕"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Субтитры"
+      }
+    }
+  },
+  "test": {
+    "en": "Test",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Testen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "テスト"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Проверить"
+      }
+    }
+  },
+  "the_analysis_computer_answers": {
+    "en": "The analysis computer answers.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Der Analyserechner antwortet."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "解析用コンピュータから応答がありました。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Компьютер для анализа отвечает."
+      }
+    }
+  },
+  "this_headset_s_display_isn_t_hdr_so_2d_titles_play_as_they": {
+    "en": "This headset's display isn't HDR, so 2D titles play as they are.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Das Display dieses Headsets unterstützt kein HDR. 2D-Titel werden unverändert wiedergegeben."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "このヘッドセットのディスプレイはHDRに対応していないため、2D作品はそのまま再生されます。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Экран гарнитуры не поддерживает HDR, поэтому видео в 2D воспроизводится без изменений."
+      }
+    }
+  },
+  "titles_loaded": {
+    "en": "Titles loaded: {count} of {total}",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Geladene Titel: {count} von {total}"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "読み込んだ作品：{count} / {total}"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Загружено видео: {count} из {total}"
+      }
+    }
+  },
+  "token": {
+    "en": "Token",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Token"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "トークン"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Токен"
+      }
+    }
+  },
+  "username": {
+    "en": "Username",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Benutzername"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "ユーザ名"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Имя пользователя"
+      }
+    }
+  },
+  "view_details": {
+    "en": "View details",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Details anzeigen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "詳細を表示"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Показать сведения"
+      }
+    }
+  },
+  "window": {
+    "en": "Window",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Fenster"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "ウインドウ"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Окно"
+      }
+    }
+  },
+  "your_jellyfin_library_will_appear_here_after_sign_in": {
+    "en": "Your Jellyfin library will appear here after sign in.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Nach der Anmeldung erscheint hier Ihre Jellyfin-Mediathek."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "サインインすると、ここにJellyfinライブラリが表示されます。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "После входа здесь появится ваша медиатека Jellyfin."
+      }
+    }
+  },
+  "up_next": {
+    "en": "Up Next",
+    "comment": "Library shelf heading for upcoming episodes",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Als Nächstes"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "次に観る"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Далее"
+      }
+    }
+  },
+  "recent_movies": {
+    "en": "Recently Added Movies",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Zuletzt hinzugefügte Filme"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "最近追加した映画"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Недавно добавленные фильмы"
+      }
+    }
+  },
+  "recent_shows": {
+    "en": "Recently Added Shows",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Zuletzt hinzugefügte Serien"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "最近追加した番組"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Недавно добавленные сериалы"
+      }
+    }
+  },
+  "brightness": {
+    "en": "Brightness",
+    "comment": "Photo adjustment slider",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Helligkeit"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "明るさ"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Яркость"
+      }
+    }
+  },
+  "contrast": {
+    "en": "Contrast",
+    "comment": "Photo adjustment slider",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Kontrast"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "コントラスト"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Контрастность"
+      }
+    }
+  },
+  "saturation": {
+    "en": "Saturation",
+    "comment": "Photo adjustment slider",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Sättigung"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "彩度"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Насыщенность"
+      }
+    }
+  }
+}

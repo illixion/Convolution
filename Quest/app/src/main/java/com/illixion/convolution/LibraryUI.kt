@@ -1,5 +1,6 @@
 package com.illixion.convolution
 
+import androidx.compose.ui.res.stringResource
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.LruCache
@@ -75,7 +76,7 @@ fun LibraryBrowser(
                 Spacer(Modifier.width(18.dp))
             }
             Column(Modifier.weight(1f)) {
-                Text(if (selected == null) "Library" else selected.optString("name"), style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(if (selected == null) stringResource(R.string.library) else selected.optString("name"), style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         Spacer(Modifier.height(14.dp))
@@ -91,31 +92,40 @@ fun LibraryBrowser(
                     if (featured != null) item { FeaturedTitle(featured, onSelect) }
                     shelves.forEach { shelf ->
                         val shelfItems=shelf.optJSONArray("items")?.objects().orEmpty()
-                        if(shelfItems.isNotEmpty()) item { Shelf(shelf.optString("title"),shelfItems,onSelect) }
+                        if (shelfItems.isNotEmpty()) item {
+                            val title = when (shelf.optString("id")) {
+                                "continue" -> stringResource(R.string.continue_watching)
+                                "up-next" -> stringResource(R.string.up_next)
+                                "recent-movies" -> stringResource(R.string.recent_movies)
+                                "recent-shows" -> stringResource(R.string.recent_shows)
+                                else -> shelf.optString("title")
+                            }
+                            Shelf(title, shelfItems, onSelect)
+                        }
                     }
                 } else if (tab == "Home" && items.isNotEmpty()) {
                     item { FeaturedTitle(newest.first(), onSelect) }
-                    if (resume.isNotEmpty()) item { Shelf("Continue Watching", resume, onSelect) }
-                    if (newest.isNotEmpty()) item { Shelf("Recently Added", newest.take(20), onSelect) }
-                    if (movies.isNotEmpty()) item { Shelf("Movies", movies.take(20), onSelect) }
-                    if (episodes.isNotEmpty()) item { Shelf("Episodes", episodes.take(20), onSelect) }
+                    if (resume.isNotEmpty()) item { Shelf(stringResource(R.string.continue_watching), resume, onSelect) }
+                    if (newest.isNotEmpty()) item { Shelf(stringResource(R.string.recently_added), newest.take(20), onSelect) }
+                    if (movies.isNotEmpty()) item { Shelf(stringResource(R.string.movies), movies.take(20), onSelect) }
+                    if (episodes.isNotEmpty()) item { Shelf(stringResource(R.string.episodes), episodes.take(20), onSelect) }
                 } else {
                     if(tab == "Search") item {
                         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                             SearchBar(query = searchText, onQueryChange = { searchText = it },
-                                placeholder = "Search Jellyfin", modifier = Modifier.weight(1f),
+                                placeholder = stringResource(R.string.search_jellyfin), modifier = Modifier.weight(1f),
                                 onSearch = { if (!busy && searchText.isNotBlank()) onSearch(searchText) })
                             LabelButton(label = "Search", enabled = !busy && searchText.isNotBlank(),
                                 onClick = { onSearch(searchText) }, style = ButtonStyle.Secondary)
                         }
                     }
-                    item { Shelf(if (tab == "Episodes") "Episodes" else if(tab=="Search") "Results" else "Movies", active, onSelect, large = true) }
+                    item { Shelf(if (tab == "Episodes") stringResource(R.string.episodes) else if(tab=="Search") stringResource(R.string.results) else stringResource(R.string.movies), active, onSelect, large = true) }
                     val canLoadMore=if(tab=="Search") LibrarySession.nextSearchIndex>=0 else LibrarySession.nextCatalogIndex>=0
                     if(canLoadMore) item {
-                        Button(enabled=!busy,onClick={onLoadMore(tab=="Search")},modifier=Modifier.fillMaxWidth()) {Text(if(busy) "Loading…" else "Load more")}
+                        Button(enabled=!busy,onClick={onLoadMore(tab=="Search")},modifier=Modifier.fillMaxWidth()) {Text(if(busy) stringResource(R.string.loading) else stringResource(R.string.load_more))}
                     }
                 }
-                if (items.isEmpty()) item { Text("Your Jellyfin library will appear here after sign in.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                if (items.isEmpty()) item { Text(stringResource(R.string.your_jellyfin_library_will_appear_here_after_sign_in), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 if (busy) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
                 if (status.isNotBlank()) item { Text(status, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
@@ -125,9 +135,10 @@ fun LibraryBrowser(
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.Center) {
             Surface(shape = CircleShape, color = Color(0xFF26252E)) {
                 Row(Modifier.padding(horizontal = 14.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    listOf("Home", "Movies", "Episodes", "Search").forEach { destination ->
+                    listOf("Home" to R.string.home, "Movies" to R.string.movies,
+                        "Episodes" to R.string.episodes, "Search" to R.string.search).forEach { (destination, label) ->
                         LabelButton(
-                            label = destination,
+                            label = stringResource(label),
                             onClick = { tab = destination; if (selected != null) onBack() },
                             style = if (tab == destination) ButtonStyle.Primary else ButtonStyle.Secondary,
                         )
@@ -148,13 +159,13 @@ fun SignInPanel(
     Box(Modifier.fillMaxSize().padding(20.dp).verticalScroll(rememberScrollState()), contentAlignment = Alignment.Center) {
         Surface(Modifier.widthIn(max = 480.dp).fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = CardInk) {
             Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Sign in to Jellyfin", style = MaterialTheme.typography.titleLarge)
-                VrTextField(value = server, onValueChange = onServer, label = "Server URL", modifier = Modifier.fillMaxWidth())
-                VrTextField(value = username, onValueChange = onUsername, label = "Username", modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(password, onPassword, label = { Text("Password") }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
+                Text(stringResource(R.string.sign_in_to_jellyfin), style = MaterialTheme.typography.titleLarge)
+                VrTextField(value = server, onValueChange = onServer, label = stringResource(R.string.server_url), modifier = Modifier.fillMaxWidth())
+                VrTextField(value = username, onValueChange = onUsername, label = stringResource(R.string.username), modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(password, onPassword, label = { Text(stringResource(R.string.password)) }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    LabelButton(label = "Sign in", enabled = !busy, onClick = onSignIn)
-                    LabelButton(label = "Receive settings", enabled = !busy, onClick = onSetup, style = ButtonStyle.Secondary)
+                    LabelButton(label = stringResource(R.string.sign_in), enabled = !busy, onClick = onSignIn)
+                    LabelButton(label = stringResource(R.string.receive_settings), enabled = !busy, onClick = onSetup, style = ButtonStyle.Secondary)
                 }
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 if (status.isNotBlank()) Text(status, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -171,9 +182,9 @@ private fun FeaturedTitle(item: JSONObject, onSelect: (JSONObject) -> Unit) {
             Column(Modifier.weight(1f).padding(horizontal = 26.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(item.optString("name"), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(metadata(item), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(item.optString("overview").ifBlank { "Open details to see playback options." }, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(item.optString("overview").ifBlank { stringResource(R.string.open_details_to_see_playback_options) }, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            LabelButton(label = "View details", onClick = { onSelect(item) }, modifier = Modifier.padding(end = 24.dp))
+            LabelButton(label = stringResource(R.string.view_details), onClick = { onSelect(item) }, modifier = Modifier.padding(end = 24.dp))
         }
     }
 }
@@ -235,20 +246,20 @@ private fun DetailPage(item: JSONObject, busy: Boolean, onPlay: (JSONObject, Str
             Poster(item, Modifier.width(210.dp).height(310.dp))
             Column(Modifier.weight(1f).padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(metadata(item), style = MaterialTheme.typography.titleMedium, color = Accent)
-                Text(item.optString("overview").ifBlank { "No description is available for this title." }, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(item.optString("overview").ifBlank { stringResource(R.string.no_description_is_available_for_this_title) }, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    LabelButton(label = if (item.optDouble("position") > 30.0) "Resume" else "Play",
+                    LabelButton(label = if (item.optDouble("position") > 30.0) stringResource(R.string.resume) else stringResource(R.string.play),
                         enabled = !busy, onClick = { onPlay(item, "preferred") }, style = ButtonStyle.Primary)
-                    OutlinedButton(enabled = !busy, onClick = { onPlay(item, "original") }) { Text("Original quality") }
+                    OutlinedButton(enabled = !busy, onClick = { onPlay(item, "original") }) { Text(stringResource(R.string.original_quality)) }
                 }
-                TextButton(enabled = !busy, onClick = { onPlay(item, "choose") }) { Text("More playback options") }
+                TextButton(enabled = !busy, onClick = { onPlay(item, "choose") }) { Text(stringResource(R.string.more_playback_options)) }
                 Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(enabled=!busy,onClick={onStateChange(item,!item.optBoolean("favorite"),null)}) {Text(if(item.optBoolean("favorite")) "Remove favorite" else "Favorite")}
-                    OutlinedButton(enabled=!busy,onClick={onStateChange(item,null,!item.optBoolean("played"))}) {Text(if(item.optBoolean("played")) "Mark unwatched" else "Mark watched")}
+                    OutlinedButton(enabled=!busy,onClick={onStateChange(item,!item.optBoolean("favorite"),null)}) {Text(if(item.optBoolean("favorite")) stringResource(R.string.remove_favorite) else stringResource(R.string.favorite))}
+                    OutlinedButton(enabled=!busy,onClick={onStateChange(item,null,!item.optBoolean("played"))}) {Text(if(item.optBoolean("played")) stringResource(R.string.mark_unwatched) else stringResource(R.string.mark_watched))}
                 }
-                if(item.optBoolean("canDownload")) OutlinedButton(enabled=!busy,onClick={onDownload(item)}) {Text(if(item.optBoolean("downloaded")) "Remove offline download" else "Download for offline")}
-                if (item.optDouble("position") > 30.0) Text("Resume at ${clock(item.optDouble("position"))}", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (item.optString("stereo") != "Mono") Text("Stereoscopic · ${item.optString("stereo")}", color = Accent)
+                if(item.optBoolean("canDownload")) OutlinedButton(enabled=!busy,onClick={onDownload(item)}) {Text(if(item.optBoolean("downloaded")) stringResource(R.string.remove_offline_download) else stringResource(R.string.download_for_offline))}
+                if (item.optDouble("position") > 30.0) Text(stringResource(R.string.resume_at, clock(item.optDouble("position"))), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (item.optString("stereo") != "Mono") Text(stringResource(R.string.stereoscopic_format, item.optString("stereo")), color = Accent)
             }
         }
     }
@@ -268,7 +279,7 @@ private fun PlaybackDock(onOpen: () -> Unit) {
             IconPill(if (paused) "▶" else "Ⅱ") {
                 if (paused) onOpen() else { session.toggleVideo(); paused = true }
             }
-            TextButton(onClick = onOpen) { Text("Player") }
+            TextButton(onClick = onOpen) { Text(stringResource(R.string.player)) }
         }
     }
 }
@@ -278,16 +289,16 @@ fun SpatialSettingsPanel(onClose: () -> Unit, onSignOut: (() -> Unit)?, onSetup:
     Surface(Modifier.fillMaxSize(), color = Color(0xFF24232C), shape = RoundedCornerShape(24.dp)) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Settings", Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium)
-                LabelButton(label = "Close", onClick = onClose, style = ButtonStyle.Secondary)
+                Text(stringResource(R.string.settings), Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium)
+                LabelButton(label = stringResource(R.string.close), onClick = onClose, style = ButtonStyle.Secondary)
             }
-            SettingsRow("Playback", "Choose stream quality and subtitle language before playback.")
-            SettingsRow("Presentation", "Play beside Home, or switch to the movable spatial screen.")
-            SettingsRow("Library", "Jellyfin · ${LibrarySession.catalog.size} titles")
-            LabelButton(label = "Device Setup", onClick = onSetup, enabled = setupEnabled)
+            SettingsRow(stringResource(R.string.playback), stringResource(R.string.choose_stream_quality_and_subtitle_language_before_playbac))
+            SettingsRow(stringResource(R.string.presentation), stringResource(R.string.play_beside_home_or_switch_to_the_movable_spatial_screen))
+            SettingsRow(stringResource(R.string.library), stringResource(R.string.jellyfin_title_count, LibrarySession.catalog.size))
+            LabelButton(label = stringResource(R.string.device_setup), onClick = onSetup, enabled = setupEnabled)
             AnalysisSettingsSection()
             if (onSignOut != null) {
-                LabelButton(label = "Sign out of Jellyfin", onClick = onSignOut, style = ButtonStyle.Secondary)
+                LabelButton(label = stringResource(R.string.sign_out_of_jellyfin), onClick = onSignOut, style = ButtonStyle.Secondary)
             }
         }
     }

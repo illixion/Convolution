@@ -1,5 +1,6 @@
 package com.illixion.convolution
 
+import androidx.compose.ui.res.stringResource
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.activity.compose.BackHandler
@@ -70,24 +71,24 @@ internal fun StashPictures(albums: Boolean, onSetup: () -> Unit, modifier: Modif
 
     Column(modifier.padding(horizontal = 30.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(if (albums) "Albums" else "Pictures", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
-            if (!editing) LabelButton(label = "Stash settings", onClick = { editing = true }, style = ButtonStyle.Secondary)
+            Text(if (albums) stringResource(R.string.albums) else stringResource(R.string.pictures), Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
+            if (!editing) LabelButton(label = stringResource(R.string.stash_settings), onClick = { editing = true }, style = ButtonStyle.Secondary)
         }
 
         if (editing) {
-            VrTextField(value = server, label = "Stash server URL", onValueChange = { server = it },
+            VrTextField(value = server, label = stringResource(R.string.stash_server_url), onValueChange = { server = it },
                 modifier = Modifier.testTag("stash-server"))
-            OutlinedTextField(apiKey, { apiKey = it }, label = { Text("API key (optional)") }, singleLine = true,
+            OutlinedTextField(apiKey, { apiKey = it }, label = { Text(stringResource(R.string.api_key_optional)) }, singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
                 visualTransformation = PasswordVisualTransformation())
             if (setupError.isNotEmpty()) Text(setupError, color = MaterialTheme.colorScheme.error)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                LabelButton(label = "Connect", onClick = {
+                LabelButton(label = stringResource(R.string.connect), onClick = {
                     val address = server.trim()
                     val uri = runCatching { URI(address) }.getOrNull()
                     if (uri == null || uri.scheme !in listOf("http", "https") || uri.host == null ||
                         uri.userInfo != null || uri.query != null || uri.fragment != null) {
-                        setupError = "Enter a Stash server URL."
+                        setupError = context.getString(R.string.enter_a_stash_server_url)
                     } else {
                         try {
                             val key = apiKey.trim()
@@ -97,13 +98,13 @@ internal fun StashPictures(albums: Boolean, onSetup: () -> Unit, modifier: Modif
                             setupError = ""
                             editing = false
                         } catch (_: Exception) {
-                            setupError = "Could not save the Stash connection."
+                            setupError = context.getString(R.string.could_not_save_the_stash_connection)
                         }
                     }
                 })
-                LabelButton(label = "Receive settings", onClick = onSetup, style = ButtonStyle.Secondary)
+                LabelButton(label = stringResource(R.string.receive_settings), onClick = onSetup, style = ButtonStyle.Secondary)
                 connection?.let { saved ->
-                    LabelButton(label = "Cancel", style = ButtonStyle.Secondary, onClick = {
+                    LabelButton(label = stringResource(R.string.cancel), style = ButtonStyle.Secondary, onClick = {
                         server = saved.server
                         apiKey = saved.key
                         setupError = ""
@@ -127,7 +128,7 @@ private fun StashBrowser(connection: StashConnection, albums: Boolean, modifier:
         album?.let { current ->
             BackHandler { album = null }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                LabelButton(label = "Back to albums", onClick = { album = null }, style = ButtonStyle.Secondary)
+                LabelButton(label = stringResource(R.string.back_to_albums), onClick = { album = null }, style = ButtonStyle.Secondary)
                 Text(current.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
@@ -232,10 +233,10 @@ private fun StashGrid(
         var choosingInterval by remember { mutableStateOf(false) }
         Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                LabelButton(label = "Back to grid", onClick = ::goBack, style = ButtonStyle.Secondary)
-                Text(opened.title.ifBlank { "Picture" }, modifier = Modifier.weight(1f), maxLines = 1,
+                LabelButton(label = stringResource(R.string.back_to_grid), onClick = ::goBack, style = ButtonStyle.Secondary)
+                Text(opened.title.ifBlank { stringResource(R.string.picture) }, modifier = Modifier.weight(1f), maxLines = 1,
                     overflow = TextOverflow.Ellipsis)
-                Text("${selectedIndex + 1} of $total", modifier = Modifier.testTag("stash-photo-position"),
+                Text(stringResource(R.string.photo_position, selectedIndex + 1, total), modifier = Modifier.testTag("stash-photo-position"),
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
@@ -243,10 +244,10 @@ private fun StashGrid(
                 val controls: @Composable (Modifier) -> Unit = { panelModifier ->
                     Surface(panelModifier, color = MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.large) {
                         Column(Modifier.padding(12.dp)) {
-                            PhotoAdjustment("Brightness", brightness, -0.5f..0.5f) { brightness = it }
-                            PhotoAdjustment("Contrast", contrast, 0.5f..1.5f) { contrast = it }
-                            PhotoAdjustment("Saturation", saturation, 0f..2f) { saturation = it }
-                            LabelButton(label = "Reset adjustments", style = ButtonStyle.Secondary, onClick = {
+                            PhotoAdjustment(stringResource(R.string.brightness), brightness, -0.5f..0.5f) { brightness = it }
+                            PhotoAdjustment(stringResource(R.string.contrast), contrast, 0.5f..1.5f) { contrast = it }
+                            PhotoAdjustment(stringResource(R.string.saturation), saturation, 0f..2f) { saturation = it }
+                            LabelButton(label = stringResource(R.string.reset_adjustments), style = ButtonStyle.Secondary, onClick = {
                                 brightness = 0f
                                 contrast = 1f
                                 saturation = 1f
@@ -268,12 +269,12 @@ private fun StashGrid(
                 }
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                LabelButton(label = "Previous", enabled = selectedIndex > 0,
+                LabelButton(label = stringResource(R.string.previous), enabled = selectedIndex > 0,
                     onClick = { waitingForNextPage = false; selectedIndex-- }, style = ButtonStyle.Secondary)
-                LabelButton(label = if (failed && selectedIndex == entries.lastIndex) "Retry next page" else "Next",
+                LabelButton(label = if (failed && selectedIndex == entries.lastIndex) stringResource(R.string.retry_next_page) else stringResource(R.string.next),
                     enabled = !waitingForNextPage && (selectedIndex < entries.lastIndex || hasMore || failed),
                     onClick = ::advance, style = ButtonStyle.Secondary)
-                LabelButton(label = if (playing) "Pause slideshow" else "Play slideshow",
+                LabelButton(label = if (playing) stringResource(R.string.pause_slideshow) else stringResource(R.string.play_slideshow),
                     modifier = Modifier.testTag("stash-slideshow-toggle"), onClick = {
                         if (playing) {
                             playing = false
@@ -285,41 +286,41 @@ private fun StashGrid(
                         }
                     })
                 Box {
-                    LabelButton(label = "${displaySeconds}s per photo", style = ButtonStyle.Secondary,
+                    LabelButton(label = stringResource(R.string.slideshow_interval, displaySeconds), style = ButtonStyle.Secondary,
                         onClick = { choosingInterval = true })
                     DropdownMenu(expanded = choosingInterval, onDismissRequest = { choosingInterval = false }) {
                         listOf(3, 5, 10, 20).forEach { seconds ->
-                            DropdownMenuItem(text = { Text("$seconds seconds") }, onClick = {
+                            DropdownMenuItem(text = { Text(stringResource(R.string.seconds_short, seconds)) }, onClick = {
                                 displaySeconds = seconds
                                 choosingInterval = false
                             })
                         }
                     }
                 }
-                if (supportsStereo) LabelButton(label = if (stereo) "Show 2D" else "AI 3D",
+                if (supportsStereo) LabelButton(label = if (stereo) stringResource(R.string.show_2d) else stringResource(R.string.ai_3d),
                     modifier = Modifier.testTag("stash-photo-ai3d"),
                     style = ButtonStyle.Secondary, onClick = {
                         if (stereo) stereo = false
                         else if (PhotoDepth.installed(context)) { adjusting = false; stereo = true }
                         else confirmModelDownload = true
                     })
-                if (!stereo) LabelButton(label = if (adjusting) "Hide adjustments" else "Adjustments",
+                if (!stereo) LabelButton(label = if (adjusting) stringResource(R.string.hide_adjustments) else stringResource(R.string.adjustments),
                     style = ButtonStyle.Secondary, onClick = { adjusting = !adjusting })
             }
             if (waitingForNextPage) LinearProgressIndicator(Modifier.fillMaxWidth())
         }
         if (confirmModelDownload) AlertDialog(
             onDismissRequest = { confirmModelDownload = false },
-            title = { Text("Download AI 3D model?") },
-            text = { Text("Download the 100 MB Depth Anything V2 Small model. Photo depth is generated on this headset.") },
+            title = { Text(stringResource(R.string.download_ai_3d_model)) },
+            text = { Text(stringResource(R.string.download_the_100_mb_depth_anything_v2_small_model_photo_de)) },
             confirmButton = {
-                LabelButton(label = "Download", onClick = {
+                LabelButton(label = stringResource(R.string.download), onClick = {
                     confirmModelDownload = false
                     adjusting = false
                     stereo = true
                 })
             },
-            dismissButton = { TextButton(onClick = { confirmModelDownload = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { confirmModelDownload = false }) { Text(stringResource(R.string.cancel)) } },
         )
         return
     }
@@ -336,17 +337,17 @@ private fun StashGrid(
     Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             SearchBar(query = input, onQueryChange = { input = it }, onSearch = { search(input) },
-                onClear = { search("") }, placeholder = if (albums) "Search albums" else "Search pictures",
+                onClear = { search("") }, placeholder = if (albums) stringResource(R.string.search_albums) else stringResource(R.string.search_pictures),
                 modifier = Modifier.weight(1f))
-            LabelButton(label = "Search", onClick = { search(input) }, style = ButtonStyle.Secondary)
+            LabelButton(label = stringResource(R.string.search), onClick = { search(input) }, style = ButtonStyle.Secondary)
             if (!albums && entries.isNotEmpty()) {
-                LabelButton(label = "Play slideshow", onClick = { selectedIndex = 0; playing = true })
+                LabelButton(label = stringResource(R.string.play_slideshow), onClick = { selectedIndex = 0; playing = true })
             }
         }
         LazyVerticalGrid(columns = GridCells.Adaptive(150.dp), state = gridState, modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             items(entries, key = { it.id }) { entry ->
-                val label = if (albums) "Open album" else "Open picture"
+                val label = if (albums) stringResource(R.string.open_album) else stringResource(R.string.open_picture)
                 Column(Modifier.testTag("stash-item-${entry.id}").clickable(onClickLabel = label) {
                     if (albums) onOpenAlbum(entry) else selectedIndex = entries.indexOf(entry)
                 }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -358,11 +359,11 @@ private fun StashGrid(
         when {
             loading -> LinearProgressIndicator(Modifier.fillMaxWidth())
             failed -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Could not load Stash. Check the server address and API key.")
-                LabelButton(label = "Retry", onClick = { retry++ })
+                Text(stringResource(R.string.could_not_load_stash_check_the_server_address_and_api_key))
+                LabelButton(label = stringResource(R.string.retry), onClick = { retry++ })
             }
-            entries.isEmpty() -> Text(if (albums) "No albums found." else "No pictures found.")
-            page.toLong() * PAGE_SIZE < total -> LabelButton(label = "Load more", onClick = { page++ }, style = ButtonStyle.Secondary)
+            entries.isEmpty() -> Text(if (albums) stringResource(R.string.no_albums_found) else stringResource(R.string.no_pictures_found))
+            page.toLong() * PAGE_SIZE < total -> LabelButton(label = stringResource(R.string.load_more), onClick = { page++ }, style = ButtonStyle.Secondary)
         }
     }
 }
@@ -470,7 +471,7 @@ private fun StashImage(
         }
         when {
             stereoReady && !depthFailed -> Unit
-            bitmap != null -> Image(bitmap.asImageBitmap(), contentDescription = title.ifBlank { "Stash picture" },
+            bitmap != null -> Image(bitmap.asImageBitmap(), contentDescription = title.ifBlank { stringResource(R.string.stash_picture) },
                 modifier = Modifier.fillMaxSize().graphicsLayer {
                     clip = true
                     scaleX = scale
@@ -483,9 +484,9 @@ private fun StashImage(
         }
         if (stereo && bitmap != null && (stereoDepth == null || depthFailed)) {
             val message = when {
-                depthFailed -> "AI 3D unavailable. Showing 2D."
-                !PhotoDepth.installed(context) -> "Preparing AI 3D model…"
-                else -> "Preparing AI 3D…"
+                depthFailed -> stringResource(R.string.ai_3d_unavailable_showing_2d)
+                !PhotoDepth.installed(context) -> stringResource(R.string.preparing_ai_3d_model)
+                else -> stringResource(R.string.preparing_ai_3d)
             }
             Surface(Modifier.align(Alignment.BottomCenter).padding(12.dp), shape = MaterialTheme.shapes.medium) {
                 Text(message, Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
