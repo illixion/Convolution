@@ -14,7 +14,7 @@
  every other subtitle; an ASS line keeps its italics, bold and top-of-screen
  placement, nothing else of its styling. PGS goes to the disc decoder
  (`PGSSupFile`), each display set given back the .sup headers Matroska
- leaves off. VobSub and the rest are listed but can't be picked.
+ leaves off. VobSub is decoded by `VobSubDecoder`; the rest are listed but can't be picked.
  */
 
 import DebugTrace
@@ -73,6 +73,7 @@ enum MatroskaSubtitles {
         case .ass: "ASS"
         case .webVTT: "WebVTT"
         case .pgs: "PGS"
+        case .vobSub: "VobSub"
         case .unsupported: track.codecID.split(separator: "/").last.map(String.init) ?? track.codecID
         }
         let isText = [.subRip, .ass, .webVTT].contains(track.format)
@@ -83,7 +84,7 @@ enum MatroskaSubtitles {
             name: track.name ?? (track.language == nil ? label : nil),
             isDefault: track.isDefault, isForced: track.isForced, isHearingImpaired: track.isHearingImpaired,
             isText: isText && track.unsupportedReason == nil,
-            isBitmap: track.format == .pgs && track.unsupportedReason == nil, isEmbedded: true)
+            isBitmap: (track.format == .pgs || track.format == .vobSub) && track.unsupportedReason == nil, isEmbedded: true)
     }
 
     /// The track's cues, growing as the stretch around the playhead is read.
@@ -100,7 +101,7 @@ enum MatroskaSubtitles {
                             track: track.number, from: time - lookbehind, through: time + lookahead)
                         if revision != shown {
                             shown = revision
-                            continuation.yield(subtitleTrack(blocks, format: track.format, id: id(of: track)))
+                            continuation.yield(subtitleTrack(blocks, format: track.format, id: id(of: track), codecPrivate: track.codecPrivate))
                         }
                         failing = false
                     } catch {
@@ -118,13 +119,16 @@ enum MatroskaSubtitles {
         }
     }
 
-    static func subtitleTrack(_ blocks: [SubtitleBlock], format: MatroskaSubtitleTrack.Format, id: Int) -> RAVESubtitleTrack {
+    static func subtitleTrack(_ blocks: [SubtitleBlock], format: MatroskaSubtitleTrack.Format, id: Int,
+                              codecPrivate: [UInt8] = []) -> RAVESubtitleTrack {
         switch format {
         case .subRip, .ass, .webVTT:
             return (try? RAVESubtitleTrack(text: subRip(blocks, format: format))) ?? RAVESubtitleTrack(cues: [])
         case .pgs:
             guard !blocks.isEmpty else { return RAVESubtitleTrack(cues: []) }
             return (try? PGSSupFile.track(from: sup(blocks), trackID: id)) ?? RAVESubtitleTrack(cues: [])
+        case .vobSub:
+            return VobSubDecoder.track(from: blocks, header: .init(idx: codecPrivate), trackID: id)
         case .unsupported:
             return RAVESubtitleTrack(cues: [])
         }

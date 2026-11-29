@@ -27,6 +27,9 @@ public struct MatroskaSubtitleTrack: Sendable, Equatable {
         case webVTT
         /// S_HDMV/PGS: a display set's segments, without the .sup headers.
         case pgs
+        /// S_VOBSUB: one DVD subpicture unit per block; CodecPrivate is the
+        /// .idx text, whose `palette:` line colours the four pixel values.
+        case vobSub
         case unsupported
     }
 
@@ -44,6 +47,8 @@ public struct MatroskaSubtitleTrack: Sendable, Equatable {
     public var isIndexed: Bool
     /// Why it can't be shown, when it can't (a format, an encryption).
     public var unsupportedReason: String?
+    /// The track's CodecPrivate (VobSub's .idx header).
+    public var codecPrivate: [UInt8] = []
 
     static func format(of codecID: String) -> Format {
         switch codecID {
@@ -51,6 +56,7 @@ public struct MatroskaSubtitleTrack: Sendable, Equatable {
         case "S_TEXT/ASS", "S_TEXT/SSA", "S_ASS", "S_SSA": .ass
         case "S_TEXT/WEBVTT", "D_WEBVTT/SUBTITLES", "D_WEBVTT/CAPTIONS": .webVTT
         case "S_HDMV/PGS": .pgs
+        case "S_VOBSUB": .vobSub
         default: .unsupported
         }
     }

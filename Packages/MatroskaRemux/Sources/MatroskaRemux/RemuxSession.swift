@@ -236,7 +236,8 @@ public actor RemuxSession {
                 number: track.number, codecID: track.codecID, format: format, language: track.bcp47Language,
                 name: track.name.flatMap { $0.isEmpty ? nil : $0 }, isDefault: track.isDefault, isForced: track.isForced,
                 isHearingImpaired: track.isHearingImpaired,
-                isIndexed: !cues.isEmpty && cues.allSatisfy { $0.relativePosition != nil }, unsupportedReason: reason))
+                isIndexed: !cues.isEmpty && cues.allSatisfy { $0.relativePosition != nil }, unsupportedReason: reason,
+                codecPrivate: track.codecPrivate))
             guard reason == nil else { continue }
             subtitleEntries[track.number] = track
             if subtitleTracks.last!.isIndexed { subtitleCues[track.number] = cues }
