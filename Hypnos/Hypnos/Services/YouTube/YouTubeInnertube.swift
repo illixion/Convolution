@@ -69,6 +69,9 @@ struct YouTubePlayerInfo: Sendable {
     /// client's answer carries them beside its HLS master, and they keep
     /// working when that master's playlists 404 (`YouTubeAdaptiveStreams`).
     var adaptiveFormats: [YouTubeAdaptiveFormat] = []
+    /// The scrub-preview sprite sheets (`storyboards.playerStoryboardSpecRenderer.spec`),
+    /// the frames yt-dlp lists as its `sb*` mhtml formats (`YouTubeStoryboard`).
+    var storyboardSpec: String?
 
     /// A live stream is playable too: its manifest is a DVR playlist.
     var isPlayable: Bool { status == "OK" && hlsURL != nil }
@@ -509,7 +512,8 @@ actor YouTubeInnertube {
             channelID: details?["channelId"] as? String,
             viewCount: (details?["viewCount"] as? String).flatMap(Int.init),
             description: details?["shortDescription"] as? String,
-            keywords: details?["keywords"] as? [String] ?? []
+            keywords: details?["keywords"] as? [String] ?? [],
+            storyboardSpec: ((json["storyboards"] as? [String: Any])?["playerStoryboardSpecRenderer"] as? [String: Any])?["spec"] as? String
         )
     }
 

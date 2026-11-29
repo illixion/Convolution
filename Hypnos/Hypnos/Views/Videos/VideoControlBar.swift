@@ -124,7 +124,8 @@ struct VideoControlBar<Accessories: View>: View {
             navigation: navigation,
             pinned: pinned,
             volumeAccessory: windowModel.offersStableAudio
-                ? AnyView(StableAudioToggle(windowModel: windowModel)) : nil
+                ? AnyView(StableAudioToggle(windowModel: windowModel)) : nil,
+            scrubPreview: windowModel.segmentSkipper.scrubPreview
         ) {
             accessories
         }

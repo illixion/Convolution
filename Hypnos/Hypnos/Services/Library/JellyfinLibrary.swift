@@ -61,6 +61,16 @@ private struct JFUserData: Decodable {
     let LastPlayedDate: String?
 }
 
+/// One resolution of an item's trickplay images (`Trickplay[mediaSourceId][width]`).
+private struct JFTrickplayInfo: Decodable {
+    let Width: Int?
+    let Height: Int?
+    let TileWidth: Int?     // frames across one sheet
+    let TileHeight: Int?    // frames down one sheet
+    let ThumbnailCount: Int?
+    let Interval: Int?      // milliseconds between frames
+}
+
 private struct JFChapter: Decodable {
     let Name: String?
     let StartPositionTicks: Int64?
@@ -115,6 +125,8 @@ private struct JFItem: Decodable {
     let ParentThumbImageTag: String?
     /// Only on the single-item endpoint (or with Fields=Chapters).
     let Chapters: [JFChapter]?
+    /// Scrub-preview sheets by media source id, then by width. Only on the single-item endpoint.
+    let Trickplay: [String: [String: JFTrickplayInfo]]?
 
     var kind: LibraryItemKind {
         switch `Type` {
@@ -1315,6 +1327,36 @@ actor JellyfinLibrary: MediaServerLibrary {
             AppLogger.library.info("No skippable segments: MediaSegments \(page.map { "answered \($0.Items?.count ?? 0)" } ?? "unavailable", privacy: .public), \(dto.Chapters?.count ?? 0, privacy: .public) chapter(s), none named intro/recap/credits")
         }
         return fromChapters
+    }
+
+    // MARK: - Scrub preview (trickplay)
+
+    /// The frames Jellyfin cut for the scrubber (`Videos/{id}/Trickplay/{width}/{n}.jpg`),
+    /// nil when the server made none or the title is a download. Takes the
+    /// largest resolution up to 400 pixels wide, else the smallest.
+    func scrubSprites(itemId: String) async -> RAVEScrubSprites? {
+        guard LibraryOfflineStore.shared.record(for: itemId) == nil,
+              let userId = try? await resolveUserId(),
+              let dto: JFItem = try? await get("Users/\(userId)/Items/\(itemId)"),
+              let (sourceId, widths) = dto.Trickplay?.first(where: { !$0.value.isEmpty })
+        else { return nil }
+        let options = widths.compactMap { key, info -> (Int, JFTrickplayInfo)? in
+            Int(key).map { ($0, info) }
+        }.sorted { $0.0 < $1.0 }
+        guard let (width, info) = options.last(where: { $0.0 <= 400 }) ?? options.first,
+              let tileWidth = info.Width, let tileHeight = info.Height,
+              let columns = info.TileWidth, let rows = info.TileHeight,
+              let count = info.ThumbnailCount, let interval = info.Interval, interval > 0
+        else { return nil }
+        let base = baseURL, header = JellyfinClientIdentity.authorizationHeader(token: authHeaderToken)
+        return RAVEScrubSprites(
+            tileWidth: tileWidth, tileHeight: tileHeight, columns: columns, rows: rows,
+            frameCount: count, interval: Double(interval) / 1000,
+            headers: ["Authorization": header]
+        ) { index in
+            base.appending(path: "Videos/\(itemId)/Trickplay/\(width)/\(index).jpg")
+                .appending(queryItems: [.init(name: "mediaSourceId", value: sourceId)])
+        }
     }
 
     private static func segmentKind(_ type: String?) -> LibraryMediaSegment.Kind? {

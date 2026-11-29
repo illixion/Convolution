@@ -631,7 +631,7 @@ struct FilmPlayerView: View {
                               onToggle3D: cinema.mode(for: .film) == .hud ? nil : { stereoSource == nil ? startStereo() : stopStereo() },
                               smoothMotion: stereoSource != nil && smoothMotionApplies ? smoothMotion : nil,
                               onToggleSmoothMotion: { smoothMotionOverride = !smoothMotion },
-                              markedRanges: skipper.markedRanges,
+                              markedRanges: skipper.markedRanges, scrubPreview: skipper.scrubPreview,
                               width: PlayerWindowChromeMetrics.stripWidth(forWindowWidth: windowWidth),
                               onModalChanged: { name, open in holdChrome(name, open) },
                               menuDismissal: menuDismissals,
@@ -655,7 +655,7 @@ struct FilmPlayerView: View {
                                        recenterRequest: session.recenterRequest)
                 }
                 .overlay { subtitleOverlay }
-            FilmTransport(player: player, markedRanges: skipper.markedRanges).frame(width: 820).padding(.bottom, 40)
+            FilmTransport(player: player, markedRanges: skipper.markedRanges, scrubPreview: skipper.scrubPreview).frame(width: 820).padding(.bottom, 40)
         }
         .overlay(alignment: .bottomTrailing) {
             // The animation sits outside the condition, so the prompt plays its exit.
@@ -687,7 +687,7 @@ struct FilmPlayerView: View {
                 // picture against the top of the screen.
                 .aspectRatio(pictureAspect, contentMode: .fit)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-            FilmTransport(player: player, markedRanges: skipper.markedRanges).padding(16)
+            FilmTransport(player: player, markedRanges: skipper.markedRanges, scrubPreview: skipper.scrubPreview).padding(16)
         }
         .overlay(alignment: .bottomTrailing) {
             // The animation sits outside the condition, so the prompt plays its exit.
@@ -789,7 +789,7 @@ struct FilmPlayerView: View {
         cinema.hudControlsView = AnyView(
             VStack(alignment: .leading) {
             titleButton
-            FilmTransport(player: player, markedRanges: skipper.markedRanges, width: 1000,
+            FilmTransport(player: player, markedRanges: skipper.markedRanges, scrubPreview: skipper.scrubPreview, width: 1000,
                           onModalChanged: { name, open in holdChrome(name, open) },
                           menuDismissal: menuDismissals,
                           onInteraction: { revealChrome() },
@@ -1125,6 +1125,7 @@ struct FilmTransport: View {
     var onToggleSmoothMotion: () -> Void = {}
     /// Skippable stretches, marked under the scrubber.
     var markedRanges: [ClosedRange<Double>] = []
+    var scrubPreview: RAVEScrubPreviewLoader?
     /// The strip's width on visionOS (the window's, within limits).
     var width: CGFloat?
     /// A menu, popover or sheet opened or closed, by name ("More", "Cinema").
@@ -1173,7 +1174,8 @@ struct FilmTransport: View {
                 PlayerVolume.saved = value
             },
             menuDismissal: menuDismissal,
-            pinned: cinemaButton
+            pinned: cinemaButton,
+            scrubPreview: scrubPreview
         ) {
             PlayerAccessoryLayout { room in
                 playbackItems(onBar: true, room: room)

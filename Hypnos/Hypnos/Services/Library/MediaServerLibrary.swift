@@ -9,6 +9,7 @@
  */
 
 import Foundation
+import RAVEUI
 
 /// How to reach and authenticate with a media server, independent of the
 /// Library protocol itself — a `MediaServerLibrary` is handed one of these
@@ -222,6 +223,9 @@ protocol MediaServerLibrary: PlaybackProgressReporting {
     /// order; empty when the server knows of none.
     func mediaSegments(itemId: String) async throws -> [LibraryMediaSegment]
 
+    /// Preview frames for the scrubber, when the server cut them for `itemId`.
+    func scrubSprites(itemId: String) async -> RAVEScrubSprites?
+
     func setPlayed(itemId: String, played: Bool) async throws
     func setFavorite(itemId: String, favorite: Bool) async throws
 }
@@ -238,6 +242,8 @@ struct SubtitleStreamChunk: Sendable {
 }
 
 extension MediaServerLibrary {
+    func scrubSprites(itemId: String) async -> RAVEScrubSprites? { nil }
+
     /// The route at the saved quality preference.
     func playbackRoute(for item: LibraryItem) async throws -> PlaybackRoute {
         try await playbackRoute(for: item, quality: .preferred)

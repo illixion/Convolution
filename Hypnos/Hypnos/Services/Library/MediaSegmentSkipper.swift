@@ -30,6 +30,10 @@ import SwiftUI
 final class MediaSegmentSkipper {
     private(set) var segments: [LibraryMediaSegment] = []
     @ObservationIgnored private var loadedItemId: String?
+    /// The frames the scrubber shows while dragged: Jellyfin's trickplay
+    /// sheets or a YouTube video's storyboards. Nil when there are none.
+    private(set) var scrubPreview: RAVEScrubPreviewLoader?
+    @ObservationIgnored private var scrubPreviewKey: String?
 
     /// The last skip, while it can still be undone.
     struct Undo: Equatable {
@@ -75,14 +79,33 @@ final class MediaSegmentSkipper {
         #if HYPNOS_YOUTUBE
         if let id = YouTubeVideoID(videoIdentity: videoIdentity) {
             await loadSponsorBlock(id)
+            await loadScrubPreview(key: videoIdentity) { await YouTubeStoryboard.sprites(for: id) }
             return
         }
         #endif
         await load(itemId: LibraryPlaybackCoordinator.jellyfinItemId(fromVideoIdentity: videoIdentity))
     }
 
+    /// Fetches the scrub-preview description for `key` (once), replacing any
+    /// earlier video's. `sprites` returns nil when the source has none.
+    private func loadScrubPreview(key: String?, _ sprites: () async -> RAVEScrubSprites?) async {
+        guard key != scrubPreviewKey else { return }
+        scrubPreviewKey = key
+        scrubPreview = nil
+        guard key != nil, let found = await sprites(), scrubPreviewKey == key else { return }
+        scrubPreview = RAVEScrubPreviewLoader(sprites: found)
+    }
+
     /// Loads `itemId`'s segments, or clears them for nil (not a Library title).
     func load(itemId: String?) async {
+        await loadSegments(itemId: itemId)
+        await loadScrubPreview(key: itemId) {
+            guard let itemId, let library = LibraryService.current() else { return nil }
+            return await library.scrubSprites(itemId: itemId)
+        }
+    }
+
+    private func loadSegments(itemId: String?) async {
         guard itemId != loadedItemId else { return }
         loadedItemId = itemId
         resetSkips()
