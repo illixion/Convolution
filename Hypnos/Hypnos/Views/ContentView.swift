@@ -241,7 +241,7 @@ struct ContentView: View {
     private var tabs: some View {
         TabView(selection: tabSelection) {
             ForEach(MainTabCatalog.visibleTabs(appModel: appModel)) { tab in
-                SwiftUI.Tab(tab.rawValue, systemImage: tab.systemImage, value: tab) {
+                SwiftUI.Tab(String(localized: tab.localizedTitle), systemImage: tab.systemImage, value: tab) {
                     iosTabPage(tab)
                 }
                 .accessibilityIdentifier(tab.accessibilityIdentifier)
@@ -265,7 +265,7 @@ struct ContentView: View {
             default:
                 NavigationStack {
                     tabContent(tab)
-                        .navigationTitle(tab.rawValue)
+                        .navigationTitle(Text(tab.localizedTitle))
                         #if !os(tvOS) && !os(macOS)
                         .navigationBarTitleDisplayMode(.inline)
                         #endif

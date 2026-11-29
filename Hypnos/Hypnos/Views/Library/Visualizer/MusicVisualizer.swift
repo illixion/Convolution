@@ -24,7 +24,7 @@ enum MusicVisualizerEffect: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .albumArt: "Album Art"
+        case .albumArt: String(localized: "Album Art", comment: "Music visualizer effect")
         }
     }
 

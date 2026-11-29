@@ -30,10 +30,10 @@ enum OnScreenTextSettings {
         var id: String { rawValue }
         var title: String {
             switch self {
-            case .bottom: "Bottom"
-            case .top: "Top"
-            case .whole: "Whole Picture"
-            case .custom: "Custom"
+            case .bottom: String(localized: "Bottom", comment: "On-Screen Text: where to look for subtitles in the picture")
+            case .top: String(localized: "Top", comment: "On-Screen Text: where to look for subtitles in the picture")
+            case .whole: String(localized: "Whole Picture", comment: "On-Screen Text: where to look for subtitles in the picture")
+            case .custom: String(localized: "Custom", comment: "On-Screen Text: where to look for subtitles in the picture")
             }
         }
     }
@@ -92,11 +92,11 @@ enum OnScreenTextSettings {
     }
 
     static func qualityLabel(_ voice: AVSpeechSynthesisVoice) -> String {
-        if voice.voiceTraits.contains(.isPersonalVoice) { return "Personal Voice" }
+        if voice.voiceTraits.contains(.isPersonalVoice) { return String(localized: "Personal Voice", comment: "Speech voice quality") }
         switch voice.quality {
-        case .premium: return "Premium"
-        case .enhanced: return "Enhanced"
-        default: return "Default"
+        case .premium: return String(localized: "Premium", comment: "Speech voice quality")
+        case .enhanced: return String(localized: "Enhanced", comment: "Speech voice quality")
+        default: return String(localized: "Default", comment: "Speech voice quality")
         }
     }
 }

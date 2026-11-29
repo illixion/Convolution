@@ -72,7 +72,7 @@ enum LibraryOfflineCatalog {
             let id = seasonId(of: episode)
             guard seasons[id] == nil else { continue }
             var season = LibraryItem(id: id, kind: .season,
-                                     title: episode.seasonNumber.map { "Season \($0)" } ?? "Episodes")
+                                     title: episode.seasonNumber.map { String(localized: "Season \($0)", comment: "Library: a season of a show") } ?? String(localized: "Episodes", comment: "Library: the heading over episodes with no season number"))
             season.seriesId = episode.seriesId
             season.seriesName = episode.seriesName
             season.seasonNumber = episode.seasonNumber
@@ -114,18 +114,18 @@ enum LibraryOfflineCatalog {
         var shelves: [LibraryShelf] = []
         let resuming = items.filter { $0.userData.resumeSeconds != nil }
         if !resuming.isEmpty {
-            shelves.append(LibraryShelf(id: "up-next", title: "Up Next", items: resuming, style: .landscape))
+            shelves.append(LibraryShelf(id: "up-next", title: String(localized: "Up Next", comment: "Library shelf title"), items: resuming, style: .landscape))
         }
         let movies = items.filter { $0.kind == .movie }
         if !movies.isEmpty {
-            shelves.append(LibraryShelf(id: "downloaded-movies", title: "Downloaded Movies", items: movies))
+            shelves.append(LibraryShelf(id: "downloaded-movies", title: String(localized: "Downloaded Movies", comment: "Library shelf title"), items: movies))
         }
         var shows: [LibraryItem] = []
         for record in records.sorted(by: { $0.downloadedAt > $1.downloadedAt }) {
             if let series = record.series, !shows.contains(where: { $0.id == series.id }) { shows.append(series) }
         }
         if !shows.isEmpty {
-            shelves.append(LibraryShelf(id: "downloaded-shows", title: "Downloaded Shows", items: shows))
+            shelves.append(LibraryShelf(id: "downloaded-shows", title: String(localized: "Downloaded Shows", comment: "Library shelf title"), items: shows))
         }
         let featured = Array((movies + shows).filter { $0.image(.backdrop) != nil }.prefix(6))
         return LibraryHome(featured: featured.isEmpty ? Array((movies + shows).prefix(1)) : featured, shelves: shelves)

@@ -85,11 +85,12 @@ struct VideoControlBar<Accessories: View>: View {
         }
         #endif
         guard windowModel.videoCount > 1 else { return nil }
-        let position = "\(windowModel.currentVideoPosition) of \(windowModel.videoCount)"
+        let position = windowModel.currentVideoPosition, count = windowModel.videoCount
         return RAVEPlayerNavigation(
             previous: windowModel.hasPreviousVideo ? { windowModel.previousVideo() } : nil,
             next: windowModel.hasNextVideo ? { windowModel.nextVideo() } : nil,
-            previousTitle: "Previous Video (\(position))", nextTitle: "Next Video (\(position))"
+            previousTitle: String(localized: "Previous Video (\(position) of \(count))", comment: "Player button; the position of the current video in the list"),
+            nextTitle: String(localized: "Next Video (\(position) of \(count))", comment: "Player button; the position of the current video in the list")
         )
     }
 

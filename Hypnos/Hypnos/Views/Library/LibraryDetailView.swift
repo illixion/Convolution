@@ -92,8 +92,10 @@ struct LibraryDetailView: View {
 
     private var playTitle: String? {
         guard shown.kind == .series else { return nil }
-        guard let next = nextEpisode, let label = next.episodeLabel else { return "Play" }
-        return next.userData.resumeSeconds != nil ? "Resume \(label)" : "Play \(label)"
+        guard let next = nextEpisode, let label = next.episodeLabel else { return String(localized: "Play", comment: "Button") }
+        return next.userData.resumeSeconds != nil
+            ? String(localized: "Resume \(label)", comment: "Button; the argument is an episode such as S1 E2")
+            : String(localized: "Play \(label)", comment: "Button; the argument is an episode such as S1 E2")
     }
 
     private func tapEpisode(_ episode: LibraryItem) {
@@ -198,7 +200,7 @@ private struct LibraryDetailContent: View {
                     .padding(.horizontal, metrics.gutter)
             }
             if !similar.isEmpty {
-                LibraryShelfRow(shelf: LibraryShelf(id: "similar", title: "More Like This", items: similar),
+                LibraryShelfRow(shelf: LibraryShelf(id: "similar", title: String(localized: "More Like This"), items: similar),
                                 playback: playback)
             }
             about
@@ -334,7 +336,7 @@ private struct LibraryDetailContent: View {
                     .pickerStyle(.menu)
                     .fixedSize()
                 } else {
-                    Text(seasons.first?.title ?? "Episodes").font(.title3.weight(.bold))
+                    Text(seasons.first?.title ?? String(localized: "Episodes")).font(.title3.weight(.bold))
                 }
             }
             .padding(.horizontal, metrics.gutter)
@@ -422,9 +424,9 @@ private struct LibraryDetailContent: View {
         .frame(minWidth: 180, alignment: .leading)
     }
 
-    private func fact(_ label: String, _ value: String) -> some View {
+    private func fact(_ label: LocalizedStringKey, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(label.uppercased()).font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+            Text(label).textCase(.uppercase).font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
             Text(value).font(.subheadline)
         }
     }
@@ -462,10 +464,10 @@ private struct LibraryEpisodeLockup: View {
                 if isUpNext || episode.episodeNumber != nil {
                     HStack(spacing: 6) {
                         if isUpNext {
-                            Text("UP NEXT").foregroundStyle(.primary)
+                            Text("Up Next", comment: "Badge on the next episode to watch").textCase(.uppercase).foregroundStyle(.primary)
                         }
                         if let number = episode.episodeNumber {
-                            Text("EPISODE \(number)").foregroundStyle(.secondary)
+                            Text("Episode \(number)").textCase(.uppercase).foregroundStyle(.secondary)
                         }
                     }
                     .font(.caption2.weight(.semibold))
@@ -512,7 +514,7 @@ private struct LibraryQualityButton: View {
         .buttonStyle(.bordered)
         .buttonBorderShape(.circle)
         .controlSize(.large)
-        .help("Streaming quality: \(selected.title)")
+        .help(Text("Streaming quality: \(selected.title)", comment: "Help text; the argument is a quality such as Auto"))
         .accessibilityIdentifier("library.quality")
     }
 }

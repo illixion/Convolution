@@ -40,31 +40,31 @@ extension VideoWindowModel {
         switch route {
         case .direct:
             // The same bytes, with its chunk index split on this device.
-            if reindexedStreamURL != nil { reasons.append("its index was rearranged on this device so it streams smoothly") }
+            if reindexedStreamURL != nil { reasons.append(String(localized: "its index was rearranged on this device so it streams smoothly", comment: "Playback info: a reason, listed under Why (its first letter is capitalized)")) }
         case .opening, .youTube, .deviceDecode:
             break
         case .deviceRemux:
             if let note = remuxDolbyVisionNote { reasons.append(note) }
         case .webPlayer:
             severity = .issue
-            if reasons.isEmpty { reasons = ["the native player can't open this file"] }
+            if reasons.isEmpty { reasons = [String(localized: "the native player can't open this file", comment: "Playback info: a reason, listed under Why (its first letter is capitalized)")] }
         case .serverRemux, .serverTranscode:
             server = libraryItemId != nil ? "Jellyfin" : "Stash"
             if ai3DUsesStashTier {
                 severity = .chosen
-                reasons.append("AI 3D plays the server's 1080p version")
+                reasons.append(String(localized: "AI 3D plays the server's 1080p version", comment: "Playback info: a reason, listed under Why (its first letter is capitalized)"))
             }
             if let level = streamLevel {
                 let reason = streamLevelReason ?? .chosen
                 switch reason {
                 case .chosen:
-                    reasons.append("quality set to \(level.title)")
+                    reasons.append(String(localized: "quality set to \(level.title)", comment: "Playback info: a reason, listed under Why (its first letter is capitalized); the argument is a quality level such as 1080p"))
                     if severity == .normal { severity = .chosen }
                 case .autoBuffering:
-                    reasons.insert("Auto lowered quality to \(level.title) after buffering", at: 0)
+                    reasons.insert(String(localized: "Auto lowered the quality to \(level.title) after buffering", comment: "Playback info: a reason, listed under Why (its first letter is capitalized); the argument is a quality level such as 1080p"), at: 0)
                     severity = .issue
                 case .ai3D:
-                    reasons.append("AI 3D plays at \(level.title) to keep up")
+                    reasons.append(String(localized: "AI 3D plays at \(level.title) to keep up", comment: "Playback info: a reason, listed under Why (its first letter is capitalized); the argument is a quality level such as 1080p"))
                     if severity == .normal { severity = .chosen }
                 }
             } else if libraryItemId != nil, !usingTranscodedStream, playbackRefusals.isEmpty {
@@ -72,26 +72,29 @@ extension VideoWindowModel {
                 if let container = librarySource?.container?.lowercased(),
                    container.split(separator: ",").contains(where: { $0 == "mkv" || $0 == "matroska" }),
                    !JellyfinLibrary.remuxesOnDevice {
-                    reasons.append("Play MKV Files on This Device is off")
+                    reasons.append(String(localized: "Play MKV Files on This Device is off", comment: "Playback info: a reason, listed under Why (its first letter is capitalized); Play MKV Files on This Device is the name of a setting"))
                     severity = .chosen
                 } else {
-                    reasons.append("the native player can't open the original file")
+                    reasons.append(String(localized: "the native player can't open the original file", comment: "Playback info: a reason, listed under Why (its first letter is capitalized)"))
                     severity = .issue
                 }
             }
             if !playbackRefusals.isEmpty { severity = .issue }
             if let transcode = serverTranscode, let why = transcode.reasonsText {
-                reasons.append("the server says: \(why)")
+                reasons.append(String(localized: "the server says: \(why)", comment: "Playback info: a reason, listed under Why (its first letter is capitalized); the argument is the server's own explanation"))
             }
         }
 
         if objectAudioActive {
             let film = objectAudioPlayer
-            let quality = film.audioQuality.isEmpty ? "" : " (\(film.audioQuality))"
+            let sources = film.elements.count
             if objectAudio?.isOwnSound == true {
-                reasons.append("its \(film.elements.count)-channel sound is decoded on this device and placed around you, every channel kept")
+                reasons.append(String(localized: "its \(sources)-channel sound is decoded on this device and placed around you, every channel kept", comment: "Playback info: a reason, listed under Why (its first letter is capitalized)"))
+            } else if film.audioQuality.isEmpty {
+                reasons.append(String(localized: "its sound is the server's object audio from \(sources) sources, not the file's own", comment: "Playback info: a reason, listed under Why (its first letter is capitalized)"))
             } else {
-                reasons.append("its sound is the server's object audio, \(film.elements.count) sources\(quality), not the file's own")
+                let quality = film.audioQuality
+                reasons.append(String(localized: "its sound is the server's object audio from \(sources) sources (\(quality)), not the file's own", comment: "Playback info: a reason, listed under Why (its first letter is capitalized); the second argument is an audio quality such as High"))
             }
         }
 
@@ -99,7 +102,7 @@ extension VideoWindowModel {
         let sourceRange = playbackSourceRange
         var range = VideoDynamicRange.describe(frames: pictureFrameRange, source: sourceRange, displaysHDR: displaysHDR)
         if pictureFrameRange == nil, var named = range {
-            named.note = [named.note, "as the file's metadata says; the player can't confirm it"]
+            named.note = [named.note, String(localized: "as the file's metadata says; the player can't confirm it", comment: "Playback info: a note on the video's dynamic range")]
                 .compactMap { $0 }.joined(separator: "; ")
             range = named
         }
@@ -164,7 +167,7 @@ extension VideoWindowModel {
         guard let remux = remuxedStreamURL, let summary = MatroskaRemuxService.shared.session(playing: remux)?.summary,
               summary.dolbyVisionProfile == 7 else { return nil }
         guard summary.dolbyVisionPlayedProfile == 8 else {
-            return "Dolby Vision profile 7 plays as its HDR10 base layer (this edition can't convert it)"
+            return String(localized: "This HDR picture plays as its HDR10 base layer (this edition can't convert it)", comment: "Playback info reason: a dual-layer HDR video plays its base layer only.")
         }
         switch summary.dolbyVisionEnhancementLayer {
         case .minimal: return "Dolby Vision profile 7 (MEL) converted to 8.1 on this device, losslessly"

@@ -464,19 +464,19 @@ actor AnalysisServerResolver {
         let hasTailscale = AnalysisLocalNetworks.hasTailscaleInterface()
         guard let (host, routeKind) = await reach(server: server, hasTailscale: hasTailscale),
               let coord = AnalysisCoordinator.make(for: server, preferredHost: host) else {
-            return (false, nil, "Couldn't reach \(server.name) on LAN or Tailscale.")
+            return (false, nil, String(localized: "Couldn't reach \(server.name) on the local network or Tailscale.", comment: "Analysis server connection test result; the argument is a server name; LAN is the local network"))
         }
         do {
             let allowed = try await coord.check()
             if allowed {
                 await Self.refreshHealth(for: server, using: coord)
                 cached = nil
-                return (true, routeKind, "Connected via \(routeKind) (\(host)).")
+                return (true, routeKind, String(localized: "Connected via \(routeKind) (\(host)).", comment: "Analysis server connection test result; the arguments are a route, such as LAN or Tailscale, and a host name"))
             } else {
-                return (false, routeKind, "Reached via \(routeKind), but the server refused this device: pair it again.")
+                return (false, routeKind, String(localized: "Reached via \(routeKind), but the server refused this device. Pair it again.", comment: "Analysis server connection test result; the argument is a route, such as LAN or Tailscale"))
             }
         } catch {
-            return (false, routeKind, "Reached \(host), but check failed: \(error.localizedDescription)")
+            return (false, routeKind, String(localized: "Reached \(host), but the check failed: \(error.localizedDescription)", comment: "Analysis server connection test result; the arguments are a host name and an error"))
         }
     }
 
@@ -518,7 +518,7 @@ actor AnalysisServerResolver {
         }
 
         if let first = candidates.first(where: answered.contains) {
-            let kind = onLinkSet.contains(first) ? "LAN" : (tailscaleSet.contains(first) ? "Tailscale" : "saved address")
+            let kind = onLinkSet.contains(first) ? "LAN" : (tailscaleSet.contains(first) ? "Tailscale" : String(localized: "saved address", comment: "How an analysis server was reached: the address saved when pairing"))
             return (first, kind)
         }
 
@@ -530,7 +530,7 @@ actor AnalysisServerResolver {
                servicePort: server.servicePort,
                platform: server.platform
            ) {
-            return (woke, "LAN (woken)")
+            return (woke, String(localized: "LAN (woken)", comment: "How an analysis server was reached: over the local network, after waking it"))
         }
 
         return nil

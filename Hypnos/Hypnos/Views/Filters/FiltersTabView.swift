@@ -44,6 +44,13 @@ struct FiltersTabView: View {
         case filters = "Filters"
         case device = "On This Device"
         var id: String { rawValue }
+
+        var title: LocalizedStringKey {
+            switch self {
+            case .filters: "Filters"
+            case .device: "On This Device"
+            }
+        }
     }
 
     @AppStorage("filters.mode") private var modeRaw = Mode.filters.rawValue
@@ -56,7 +63,7 @@ struct FiltersTabView: View {
         VStack(spacing: 0) {
             if offersFilters {
                 Picker("Mode", selection: $modeRaw) {
-                    ForEach(Mode.allCases) { Text($0.rawValue).tag($0.rawValue) }
+                    ForEach(Mode.allCases) { Text($0.title).tag($0.rawValue) }
                 }
                 .pickerStyle(.segmented)
                 .padding(.horizontal, 20).padding(.vertical, 10)
@@ -80,7 +87,7 @@ struct FiltersTabView: View {
                     HStack {
                         Image(systemName: isVideoFilter ? "video" : "photo.stack")
                             .foregroundColor(.accentColor)
-                        Text("Filtering \(isVideoFilter ? "Videos" : "Pictures")")
+                        (isVideoFilter ? Text("Filtering Videos") : Text("Filtering Pictures"))
                             .font(.headline)
                         Spacer()
                         Label(appModel.effectiveLibrarySource.displayName,
@@ -214,7 +221,9 @@ struct FiltersTabView: View {
                     newViewName = ""
                 }
             } message: {
-                Text("Enter a name for the current \(isVideoFilter ? "video" : "picture") filter configuration.")
+                isVideoFilter
+                    ? Text("Enter a name for the current video filter configuration.")
+                    : Text("Enter a name for the current picture filter configuration.")
             }
         }
     }
@@ -317,12 +326,12 @@ struct FiltersTabView: View {
         // Search Section
         Section("Search") {
             if isVideoFilter {
-                TextField("Search titles...", text: $appModel.currentVideoFilter.searchTerm)
+                TextField("Search titles…", text: $appModel.currentVideoFilter.searchTerm)
                     .textFieldTapTarget()
                     .textFieldStyle(.plain)
                     .autocorrectionDisabled()
             } else {
-                TextField("Search titles...", text: $appModel.currentFilter.searchTerm)
+                TextField("Search titles…", text: $appModel.currentFilter.searchTerm)
                     .textFieldTapTarget()
                     .textFieldStyle(.plain)
                     .autocorrectionDisabled()
@@ -384,7 +393,6 @@ struct PhotosFilterSections: View {
 
     private var indexer: PhotosLibraryIndexer { PhotosLibraryIndexer.shared }
     private var mediaType: PHAssetMediaType { isVideoFilter ? .video : .image }
-    private var noun: String { isVideoFilter ? "videos" : "photos" }
 
     private var albumOptions: [FilterOption] {
         appModel.availablePhotoAlbums.map { album in
@@ -407,7 +415,7 @@ struct PhotosFilterSections: View {
 
     var body: some View {
         Section {
-            TextField("Search file names...", text: $criteria.searchTerm)
+            TextField("Search file names…", text: $criteria.searchTerm)
                 .textFieldTapTarget()
                 .textFieldStyle(.plain)
                 .autocorrectionDisabled()
@@ -464,8 +472,10 @@ struct PhotosFilterSections: View {
 
         MediaMultiSelectSection(
             title: "Albums",
-            footer: "Your own albums first, then the system's smart albums. Counts are for \(noun) only.",
-            emptyMessage: "No albums contain \(noun).",
+            footer: isVideoFilter
+                ? "Your own albums first, then the system's smart albums. Counts are for videos only."
+                : "Your own albums first, then the system's smart albums. Counts are for photos only.",
+            emptyMessage: isVideoFilter ? "No albums contain videos." : "No albums contain photos.",
             options: albumOptions,
             isLoading: appModel.isLoadingPhotoAlbums,
             selection: $criteria.selectedAlbums,
@@ -478,7 +488,9 @@ struct PhotosFilterSections: View {
         if !peopleOptions.isEmpty {
             MediaMultiSelectSection(
                 title: "People",
-                footer: "Defaults to \"All of\", so picking two people finds \(noun) with both in them.",
+                footer: isVideoFilter
+                    ? "Defaults to “All of”, so picking two people finds videos with both in them."
+                    : "Defaults to “All of”, so picking two people finds photos with both in them.",
                 options: peopleOptions,
                 selection: $criteria.selectedPeople,
                 modifier: $criteria.personModifier
@@ -527,8 +539,8 @@ struct PhotosFilterSections: View {
                 indexer.rebuild()
             }
         } footer: {
-            Text(indexer.progressDescription
-                 ?? "Rebuild if your library and what's shown here have drifted apart.")
+            indexer.progressDescription.map { Text(verbatim: $0) }
+                ?? Text("Rebuild if your library and what's shown here have drifted apart.")
         }
     }
 
@@ -617,25 +629,25 @@ struct SavedViewRow: View {
     private var filterSummary: String {
         var parts: [String] = []
         if !view.filter.searchTerm.isEmpty {
-            parts.append("Search: \(view.filter.searchTerm)")
+            parts.append(String(localized: "Search: \(view.filter.searchTerm)", comment: "Part of a saved filter's summary."))
         }
         if !view.filter.selectedTags.isEmpty {
-            parts.append("\(view.filter.selectedTags.count) tags")
+            parts.append(String(localized: "\(view.filter.selectedTags.count) tags", comment: "Part of a saved filter's summary."))
         }
         if !view.filter.selectedStudios.isEmpty {
-            parts.append("\(view.filter.selectedStudios.count) studios")
+            parts.append(String(localized: "\(view.filter.selectedStudios.count) studios", comment: "Part of a saved filter's summary."))
         }
         if !view.filter.selectedPerformers.isEmpty {
-            parts.append("\(view.filter.selectedPerformers.count) performers")
+            parts.append(String(localized: "\(view.filter.selectedPerformers.count) performers", comment: "Part of a saved filter's summary."))
         }
         if !view.filter.selectedGalleries.isEmpty {
-            parts.append("\(view.filter.selectedGalleries.count) galleries")
+            parts.append(String(localized: "\(view.filter.selectedGalleries.count) galleries", comment: "Part of a saved filter's summary."))
         }
         if view.filter.ratingEnabled {
-            parts.append("Rating filter")
+            parts.append(String(localized: "Rating filter", comment: "Part of a saved filter's summary."))
         }
         if view.filter.oCountEnabled {
-            parts.append("Activity filter")
+            parts.append(String(localized: "Activity filter", comment: "Part of a saved filter's summary."))
         }
         parts.append("\(view.filter.sortField.displayName) \(view.filter.sortDirection.displayName)")
         return parts.joined(separator: " | ")
@@ -701,25 +713,25 @@ struct SavedVideoViewRow: View {
     private var filterSummary: String {
         var parts: [String] = []
         if !view.filter.searchTerm.isEmpty {
-            parts.append("Search: \(view.filter.searchTerm)")
+            parts.append(String(localized: "Search: \(view.filter.searchTerm)", comment: "Part of a saved filter's summary."))
         }
         if !view.filter.selectedTags.isEmpty {
-            parts.append("\(view.filter.selectedTags.count) tags")
+            parts.append(String(localized: "\(view.filter.selectedTags.count) tags", comment: "Part of a saved filter's summary."))
         }
         if !view.filter.selectedStudios.isEmpty {
-            parts.append("\(view.filter.selectedStudios.count) studios")
+            parts.append(String(localized: "\(view.filter.selectedStudios.count) studios", comment: "Part of a saved filter's summary."))
         }
         if !view.filter.selectedPerformers.isEmpty {
-            parts.append("\(view.filter.selectedPerformers.count) performers")
+            parts.append(String(localized: "\(view.filter.selectedPerformers.count) performers", comment: "Part of a saved filter's summary."))
         }
         if !view.filter.selectedGalleries.isEmpty {
-            parts.append("\(view.filter.selectedGalleries.count) galleries")
+            parts.append(String(localized: "\(view.filter.selectedGalleries.count) galleries", comment: "Part of a saved filter's summary."))
         }
         if view.filter.ratingEnabled {
-            parts.append("Rating filter")
+            parts.append(String(localized: "Rating filter", comment: "Part of a saved filter's summary."))
         }
         if view.filter.oCountEnabled {
-            parts.append("Activity filter")
+            parts.append(String(localized: "Activity filter", comment: "Part of a saved filter's summary."))
         }
         parts.append("\(view.filter.sortField.displayName) \(view.filter.sortDirection.displayName)")
         return parts.joined(separator: " | ")
@@ -759,7 +771,7 @@ struct GalleryFilterView: View {
             }
 
             // Search field
-            TextField("Search galleries...", text: $searchText)
+            TextField("Search galleries…", text: $searchText)
                 .textFieldTapTarget()
                 .textFieldStyle(.plain)
                 .autocorrectionDisabled()
@@ -854,7 +866,7 @@ struct TagFilterView: View {
             }
 
             // Search field
-            TextField("Search tags...", text: $searchText)
+            TextField("Search tags…", text: $searchText)
                 .textFieldTapTarget()
                 .textFieldStyle(.plain)
                 .autocorrectionDisabled()
@@ -949,7 +961,7 @@ struct StudioFilterView: View {
             }
 
             // Search field
-            TextField("Search studios...", text: $searchText)
+            TextField("Search studios…", text: $searchText)
                 .textFieldTapTarget()
                 .textFieldStyle(.plain)
                 .autocorrectionDisabled()
@@ -1044,7 +1056,7 @@ struct PerformerFilterView: View {
             }
 
             // Search field
-            TextField("Search performers...", text: $searchText)
+            TextField("Search performers…", text: $searchText)
                 .textFieldTapTarget()
                 .textFieldStyle(.plain)
                 .autocorrectionDisabled()

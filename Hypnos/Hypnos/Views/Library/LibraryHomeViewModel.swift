@@ -36,7 +36,7 @@ final class LibraryHomeViewModel {
 
     func refresh() async {
         guard let library else {
-            error = "No Jellyfin server configured."
+            error = String(localized: "No Jellyfin server configured.")
             return
         }
         isLoading = true

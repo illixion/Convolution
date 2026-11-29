@@ -46,10 +46,12 @@ struct AudioEQMenu: View {
 
     private var badge: String? {
         #if os(visionOS)
-        if let cinema, let mode = CinemaMenuSections.badge(owner: cinema.owner), mode != "Head" { return mode }
+        // A mode's own badge (not the head-locked one, which yields to EQ and AI below).
+        if let cinema, ![CinemaMode.window, .vr].contains(Cinema.shared.mode(for: cinema.owner)),
+           let mode = CinemaMenuSections.badge(owner: cinema.owner) { return mode }
         #endif
         if eq.isActive && !unreachable { return "EQ" }
-        if narration?.onScreen.enabled == true { return "AI" }
+        if narration?.onScreen.enabled == true { return String(localized: "AI", comment: "Short badge: AI Narration is on") }
         #if os(visionOS)
         if let cinema { return CinemaMenuSections.badge(owner: cinema.owner) }
         #endif
@@ -57,7 +59,7 @@ struct AudioEQMenu: View {
     }
 
     var body: some View {
-        PlayerChoiceMenu(title: hasCinema ? "Sound & Cinema" : "Equalizer",
+        PlayerChoiceMenu(title: hasCinema ? String(localized: "Sound & Cinema") : String(localized: "Equalizer"),
                          systemImage: hasCinema ? "sparkles.tv" : "slider.vertical.3",
                          badge: badge, badgeIsActive: true,
                          help: helpText, dismissal: dismissal, onOpenChanged: onOpenChanged) { close in
@@ -106,10 +108,12 @@ struct AudioEQMenu: View {
     }
 
     private var helpText: String {
-        if hasCinema { return "Big screen, how the sound is placed, equalizer and AI Narration" }
-        if unreachable { return "Equalizer: can't reach this sound" }
-        if narration?.onScreen.enabled == true, !eq.isActive { return "AI Narration is on" }
-        return eq.isActive ? "Equalizer: \(AudioEQ.statusLabel)" : "Equalizer"
+        if hasCinema { return String(localized: "Big screen, how the sound is placed, equalizer and AI Narration") }
+        if unreachable { return String(localized: "Equalizer: can't reach this sound") }
+        if narration?.onScreen.enabled == true, !eq.isActive { return String(localized: "AI Narration is on") }
+        return eq.isActive
+            ? String(localized: "Equalizer: \(AudioEQ.statusLabel)", comment: "Help text; the argument is the equalizer preset in use")
+            : String(localized: "Equalizer")
     }
 }
 

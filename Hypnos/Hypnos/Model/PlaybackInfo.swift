@@ -22,11 +22,11 @@ struct PlayingAudio: Equatable {
     /// "5.1", "7.1", "Stereo", "Mono", "4 channels".
     var layout: String {
         switch channels {
-        case 1: "Mono"
-        case 2: "Stereo"
+        case 1: String(localized: "Mono", comment: "Audio channel layout")
+        case 2: String(localized: "Stereo", comment: "Audio channel layout")
         case 6: "5.1"
         case 8: "7.1"
-        default: "\(channels) channels"
+        default: String(localized: "\(channels) channels", comment: "Audio channel layout")
         }
     }
 
@@ -52,7 +52,7 @@ struct PlayingAudio: Equatable {
         case "alac": return "ALAC"
         case "flac": return "FLAC"
         case "mp3", ".mp3": return "MP3"
-        case "": return "Audio"
+        case "": return String(localized: "Audio", comment: "Playback info: an audio codec with no name")
         default: return text.uppercased()
         }
     }
@@ -81,14 +81,14 @@ struct PlaybackInfo: Equatable {
 
         var title: String {
             switch self {
-            case .opening: "Opening"
-            case .direct: "Direct Play"
-            case .deviceRemux: "Remuxed on Device"
-            case .serverRemux: "Server Remux"
-            case .serverTranscode: "Server Transcode"
-            case .webPlayer: "Web Player"
+            case .opening: String(localized: "Opening", comment: "Playback info: how a video is played")
+            case .direct: String(localized: "Direct Play", comment: "Playback info: how a video is played")
+            case .deviceRemux: String(localized: "Remuxed on Device", comment: "Playback info: how a video is played")
+            case .serverRemux: String(localized: "Server Remux", comment: "Playback info: how a video is played")
+            case .serverTranscode: String(localized: "Server Transcode", comment: "Playback info: how a video is played")
+            case .webPlayer: String(localized: "Web Player", comment: "Playback info: how a video is played")
             case .youTube: "YouTube Stream"
-            case .deviceDecode: "Decoded on Device"
+            case .deviceDecode: String(localized: "Decoded on Device", comment: "Playback info: how a video is played")
             }
         }
 
@@ -107,14 +107,14 @@ struct PlaybackInfo: Equatable {
         /// What the route means, for the details.
         var explanation: String {
             switch self {
-            case .opening: "Choosing how to play this video."
-            case .direct: "The original file, decoded on this device."
-            case .deviceRemux: "The original video and audio, repackaged on this device without re-encoding."
-            case .serverRemux: "The server repackages the file and sends the video as it is."
-            case .serverTranscode: "The server re-encodes the video before sending it."
-            case .webPlayer: "The web view plays the original. It can't show HDR or play in 3D, and AI 3D needs a server transcode."
+            case .opening: String(localized: "Choosing how to play this video.", comment: "Playback info: what the playback route means")
+            case .direct: String(localized: "The original file, decoded on this device.", comment: "Playback info: what the playback route means")
+            case .deviceRemux: String(localized: "The original video and audio, repackaged on this device without re-encoding.", comment: "Playback info: what the playback route means")
+            case .serverRemux: String(localized: "The server repackages the file and sends the video as it is.", comment: "Playback info: what the playback route means")
+            case .serverTranscode: String(localized: "The server re-encodes the video before sending it.", comment: "Playback info: what the playback route means")
+            case .webPlayer: String(localized: "The web view plays the original. It can't show HDR or play in 3D, and AI 3D needs a server transcode.", comment: "Playback info: what the playback route means")
             case .youTube: "YouTube's own streams, played natively."
-            case .deviceDecode: "The original file's picture (both eyes of a 3D one) is decoded on this device; the server only sends its bytes."
+            case .deviceDecode: String(localized: "The original file's picture (both eyes of a 3D one) is decoded on this device; the server only sends its bytes.", comment: "Playback info: what the playback route means")
             }
         }
 
@@ -191,9 +191,9 @@ enum PlaybackInfoVisibility: String, CaseIterable, Sendable {
 
     var label: String {
         switch self {
-        case .always: "Always"
-        case .whenDegraded: "When Something's Off"
-        case .never: "Never"
+        case .always: String(localized: "Always", comment: "Setting: when to show playback info")
+        case .whenDegraded: String(localized: "When Something's Off", comment: "Setting: when to show playback info")
+        case .never: String(localized: "Never", comment: "Setting: when to show playback info")
         }
     }
 }

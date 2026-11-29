@@ -66,7 +66,7 @@ enum ManagedWindows {
         .value(
             id: HypnosSceneID.main,
             windowId,
-            label: RAVEWindowLabel(title: "Gallery", systemImage: "square.grid.2x2"),
+            label: RAVEWindowLabel(title: String(localized: "Gallery", comment: "Windows tab: the kind of window"), systemImage: "square.grid.2x2"),
             recreate: { _ in UUID() }
         )
     }
@@ -77,7 +77,7 @@ enum ManagedWindows {
             id: HypnosSceneID.photoDetail,
             value,
             label: RAVEWindowLabel(
-                title: "Photo",
+                title: String(localized: "Photo", comment: "Windows tab: the kind of window"),
                 subtitle: value.image.title ?? value.image.fileName
                     ?? value.image.fullSizeURL.lastPathComponent,
                 systemImage: "photo"
@@ -92,7 +92,7 @@ enum ManagedWindows {
             id: HypnosSceneID.videoDetail,
             value,
             label: RAVEWindowLabel(
-                title: "Video",
+                title: String(localized: "Video", comment: "Windows tab: the kind of window"),
                 subtitle: value.video.title ?? value.video.streamURL.lastPathComponent,
                 systemImage: "play.rectangle"
             ),
@@ -109,7 +109,7 @@ enum ManagedWindows {
             id: HypnosSceneID.sharedPhoto,
             item,
             label: RAVEWindowLabel(
-                title: "Shared Photo",
+                title: String(localized: "Shared Photo", comment: "Windows tab: the kind of window"),
                 subtitle: item.originalFileName,
                 systemImage: "square.and.arrow.down"
             )
@@ -122,7 +122,7 @@ enum ManagedWindows {
             id: HypnosSceneID.remoteViewer,
             value,
             label: RAVEWindowLabel(
-                title: "Slideshow",
+                title: String(localized: "Slideshow", comment: "Windows tab: the kind of window"),
                 subtitle: appModel.remoteViewerConfig(id: value.configId)?.name,
                 systemImage: "play.square.stack"
             ),
@@ -132,19 +132,19 @@ enum ManagedWindows {
 
     @MainActor
     static func console() -> RAVEManagedWindow {
-        .singleton(id: HypnosSceneID.console, label: RAVEWindowLabel(title: "Console", systemImage: "terminal"))
+        .singleton(id: HypnosSceneID.console, label: RAVEWindowLabel(title: String(localized: "Console", comment: "Windows tab: the kind of window"), systemImage: "terminal"))
     }
 
     @MainActor
     static func gpuMemory() -> RAVEManagedWindow {
-        .singleton(id: HypnosSceneID.gpuMemory, label: RAVEWindowLabel(title: "GPU Memory", systemImage: "memorychip"))
+        .singleton(id: HypnosSceneID.gpuMemory, label: RAVEWindowLabel(title: String(localized: "GPU Memory", comment: "Windows tab: the kind of window"), systemImage: "memorychip"))
     }
 
     @MainActor
     static func video3DPanel() -> RAVEManagedWindow {
         .singleton(
             id: HypnosSceneID.video3DPanel,
-            label: RAVEWindowLabel(title: "3D Settings", systemImage: "view.3d")
+            label: RAVEWindowLabel(title: String(localized: "3D Settings", comment: "Windows tab: the kind of window"), systemImage: "view.3d")
         )
     }
 
@@ -152,7 +152,7 @@ enum ManagedWindows {
     static func videoAdjustments() -> RAVEManagedWindow {
         .singleton(
             id: HypnosSceneID.videoAdjustments,
-            label: RAVEWindowLabel(title: "Adjustments", systemImage: "slider.horizontal.3")
+            label: RAVEWindowLabel(title: String(localized: "Adjustments", comment: "Windows tab: the kind of window"), systemImage: "slider.horizontal.3")
         )
     }
 

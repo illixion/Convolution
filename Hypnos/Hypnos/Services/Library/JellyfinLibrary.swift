@@ -23,11 +23,11 @@ enum JellyfinLibraryError: Error, LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .notConfigured: return "Set the Jellyfin server URL and sign in first."
+        case .notConfigured: return String(localized: "Set the Jellyfin server URL and sign in first.", comment: "Jellyfin error")
         case .http(_, 401):
-            return "Jellyfin didn't accept the saved sign-in. Sign out and back in under Settings → Jellyfin."
+            return String(localized: "Jellyfin didn't accept the saved sign-in. Sign out and back in under Settings → Jellyfin.", comment: "Jellyfin error")
         case .http(let path, let status): return "\(path): HTTP \(status)"
-        case .noSuchUser: return "No Jellyfin user to report progress as."
+        case .noSuchUser: return String(localized: "There is no Jellyfin user to report progress for.", comment: "Jellyfin error")
         }
     }
 }
@@ -459,7 +459,7 @@ actor JellyfinLibrary: MediaServerLibrary {
         let watched = (try? await watchedEpisodes) ?? []
         let upNext = Self.upNext(resume: resumeItems, nextUp: nextUpItems, watchedEpisodes: watched)
         if !upNext.isEmpty {
-            shelves.append(LibraryShelf(id: "up-next", title: "Up Next", items: upNext, style: .landscape))
+            shelves.append(LibraryShelf(id: "up-next", title: String(localized: "Up Next", comment: "Library shelf title"), items: upNext, style: .landscape))
         }
         // New episodes of the shows this user watches, past where they are
         // in each (an unwatched episode before their place isn't news).
@@ -477,15 +477,15 @@ actor JellyfinLibrary: MediaServerLibrary {
             return (season, number) > place
         }
         if !newEpisodes.isEmpty {
-            shelves.append(LibraryShelf(id: "new-episodes", title: "New Episodes", items: newEpisodes, style: .landscape))
+            shelves.append(LibraryShelf(id: "new-episodes", title: String(localized: "New Episodes", comment: "Library shelf title"), items: newEpisodes, style: .landscape))
         }
         let recentMovieItems = try await recentMovies
         if !recentMovieItems.isEmpty {
-            shelves.append(LibraryShelf(id: "recent-movies", title: "Recently Added Movies", items: recentMovieItems))
+            shelves.append(LibraryShelf(id: "recent-movies", title: String(localized: "Recently Added Movies", comment: "Library shelf title"), items: recentMovieItems))
         }
         let recentShowItems = try await recentShows
         if !recentShowItems.isEmpty {
-            shelves.append(LibraryShelf(id: "recent-shows", title: "Recently Added Shows", items: recentShowItems))
+            shelves.append(LibraryShelf(id: "recent-shows", title: String(localized: "Recently Added Shows", comment: "Library shelf title"), items: recentShowItems))
         }
         let collectionItems = try await collections
         if !collectionItems.isEmpty {

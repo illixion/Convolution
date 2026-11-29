@@ -921,7 +921,7 @@ class PhotoWindowModel {
                 // The loader has nothing for this URL and no error to report
                 // (an unresolvable Photos asset, a non-HTTP response). Nothing
                 // downstream would clear the loading flag, so finish here.
-                recordLoadFailure("This image could not be loaded.", url: url)
+                recordLoadFailure(String(localized: "This image couldn't be loaded.", comment: "Error loading a picture"), url: url)
                 return
             }
             data = loaded
@@ -1019,19 +1019,19 @@ class PhotoWindowModel {
         if let urlError = error as? URLError {
             switch urlError.code {
             case .timedOut:
-                return "The server took too long to respond."
+                return String(localized: "The server took too long to respond.", comment: "Error loading a picture")
             case .notConnectedToInternet:
-                return "No internet connection."
+                return String(localized: "No internet connection.", comment: "Error loading a picture")
             case .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed:
-                return "Can't reach the server."
+                return String(localized: "Can't reach the server.", comment: "Error loading a picture")
             case .networkConnectionLost:
-                return "The connection was lost."
+                return String(localized: "The connection was lost.", comment: "Error loading a picture")
             default:
                 break
             }
         }
         if let loaderError = error as? ImageLoaderError {
-            return loaderError.errorDescription ?? "This image could not be loaded."
+            return loaderError.errorDescription ?? String(localized: "This image couldn't be loaded.", comment: "Error loading a picture")
         }
         return error.localizedDescription
     }

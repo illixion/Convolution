@@ -46,8 +46,8 @@ enum FilmPictureQuality: String, CaseIterable, Sendable {
 
     var title: String {
         switch self {
-        case .auto: "Auto"
-        case .original: "Original"
+        case .auto: String(localized: "Auto", comment: "Film picture quality option")
+        case .original: String(localized: "Original", comment: "Film picture quality option")
         case .p1440: "1440p"
         case .p1080: "1080p"
         }

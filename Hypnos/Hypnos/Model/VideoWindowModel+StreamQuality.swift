@@ -181,13 +181,13 @@ extension VideoWindowModel {
                 self.isChangingQuality = false
                 self.stallMonitor.noteStepped(at: .now)
                 AppLogger.videoWindow.info("Stream \(reason, privacy: .public) at the lowest quality; nothing lower to try")
-                self.showQualityNotice("Still buffering at the lowest quality")
+                self.showQualityNotice(String(localized: "Still buffering at the lowest quality", comment: "Video window notice"))
                 return
             }
             AppLogger.videoWindow.info("Auto quality: stream \(reason, privacy: .public) at \(self.streamLevel?.rawValue ?? "original", privacy: .public); stepping down to \(next.rawValue, privacy: .public)")
             self.isChangingQuality = false
             self.switchStream(to: next, reason: "auto")
-            self.showQualityNotice("Quality lowered to \(next.title) to keep playing")
+            self.showQualityNotice(String(localized: "Quality lowered to \(next.title) to keep playing", comment: "Video window notice; the argument is a quality level such as 720p"))
         }
     }
 
@@ -238,7 +238,7 @@ extension VideoWindowModel {
             } catch {
                 AppLogger.videoWindow.error("Quality change failed: \(error.localizedDescription) (\(error.logCode, privacy: .public))")
                 self?.resumePendingPseudo3DEngage()
-                self?.showQualityNotice("Couldn't change quality")
+                self?.showQualityNotice(String(localized: "Couldn't change the quality", comment: "Video window notice"))
             }
         }
     }
@@ -299,7 +299,7 @@ extension VideoWindowModel {
             AppLogger.videoWindow.info("3D couldn't keep up at \(self.streamLevel?.rawValue ?? "original", privacy: .public), \(sample.sourceHeight, privacy: .public) lines; stepping to \(next.rawValue, privacy: .public)")
             ai3DAutoCappedLibrary = true
             switchStream(to: next, reason: "3D couldn't keep up after buffering", forAI3D: true)
-            showQualityNotice("Quality lowered to \(next.title) so 3D plays smoothly")
+            showQualityNotice(String(localized: "Quality lowered to \(next.title) so 3D plays smoothly", comment: "Video window notice; the argument is a quality level such as 720p"))
             return
         }
         if shouldUsePseudo3D, video.ai3DStreamURL != nil, !ai3DUsesStashTier,
@@ -308,7 +308,7 @@ extension VideoWindowModel {
             streamSwitchStart = currentTime
             ai3DUsesStashTier = true
             resolvePlaybackRenderer()
-            showQualityNotice("Picture lowered to 1080p after AI 3D could not refill its buffer")
+            showQualityNotice(String(localized: "Picture lowered to 1080p because AI 3D couldn't refill its buffer", comment: "Video window notice"))
             return
         }
         guard stereoLoadAdvisedIdentity != video.identity else { return }
@@ -320,11 +320,11 @@ extension VideoWindowModel {
         #endif
         let advice: String
         if choosesQuality {
-            advice = "3D can't keep up with this video. Choose a lower quality for smooth playback."
+            advice = String(localized: "3D can't keep up with this video. Choose a lower quality for smooth playback.", comment: "Video window notice")
         } else if isAI3D, case .realtime = pseudo3DDepthMode {
-            advice = "AI 3D can't keep up with this video. Choose AI 3D (Pre-Processed) for smooth 3D."
+            advice = String(localized: "AI 3D can't keep up with this video. Choose AI 3D (Pre-Processed) for smooth 3D.", comment: "Video window notice")
         } else {
-            advice = "3D can't keep up with this video's resolution."
+            advice = String(localized: "3D can't keep up with this video's resolution.", comment: "Video window notice")
         }
         showQualityNotice(advice)
     }

@@ -17,6 +17,14 @@ struct OfflineBrowserView: View {
         case name = "Name"
         case size = "Size"
         var id: String { rawValue }
+
+        var title: LocalizedStringKey {
+            switch self {
+            case .recent: "Recent"
+            case .name: "Name"
+            case .size: "Size"
+            }
+        }
     }
 
     @Environment(AppModel.self) private var appModel
@@ -74,7 +82,7 @@ struct OfflineBrowserView: View {
                 ToolbarItem(placement: .automatic) {
                     Menu {
                         Picker("Sort By", selection: $sortRaw) {
-                            ForEach(Sort.allCases) { Text($0.rawValue).tag($0.rawValue) }
+                            ForEach(Sort.allCases) { Text($0.title).tag($0.rawValue) }
                         }
                     } label: {
                         Label("Sort", systemImage: "arrow.up.arrow.down")
@@ -95,7 +103,7 @@ struct OfflineBrowserView: View {
         return VStack(alignment: .leading, spacing: 8) {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 10) {
-                    chip("All", symbol: "square.grid.2x2", count: catalog.items.count, on: selectedTypes.isEmpty) {
+                    chip(String(localized: "All", comment: "Filter chip: every kind of item."), symbol: "square.grid.2x2", count: catalog.items.count, on: selectedTypes.isEmpty) {
                         typesRaw = ""
                     }
                     ForEach(OfflineMediaType.available) { type in
@@ -114,7 +122,7 @@ struct OfflineBrowserView: View {
 
     private func chip(_ title: String, symbol: String, count: Int, on: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Label("\(title) \(count)", systemImage: symbol)
+            Label { Text(verbatim: "\(title) \(count)") } icon: { Image(systemName: symbol) }
                 .font(.subheadline)
                 .padding(.horizontal, 14).padding(.vertical, 8)
                 .background(on ? AnyShapeStyle(.tint) : AnyShapeStyle(.quaternary), in: Capsule())

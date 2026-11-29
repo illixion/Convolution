@@ -27,11 +27,12 @@ struct WindowRestorationPlaceholder: View {
                     .font(.body)
                     .foregroundStyle(.secondary)
 
-                Text("Window \(windowID.uuidString.prefix(8))")
+                Text(verbatim: "Window \(windowID.uuidString.prefix(8))")
                     .font(.caption.monospaced())
                     .foregroundStyle(.tertiary)
 
-                Text("If this placeholder is invisible, the restored SwiftUI scene itself is not compositing.")
+                // Diagnostic, for whoever reports an invisible window: stays English.
+                Text(verbatim: "If this placeholder is invisible, the restored SwiftUI scene itself is not compositing.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)

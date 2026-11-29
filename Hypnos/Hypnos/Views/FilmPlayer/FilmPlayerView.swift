@@ -163,7 +163,7 @@ struct FilmPlayerView: View {
                 // Claim Now Playing so the remote's and AirPods' play/pause
                 // reach this player (see RAVEFilm's FilmNowPlaying).
                 AudioSessionConfig.configureFilmPlayback()
-                let nowPlaying = FilmNowPlaying(player: player, title: session.loadedItem?.name ?? "Film")
+                let nowPlaying = FilmNowPlaying(player: player, title: session.loadedItem?.name ?? String(localized: "Film", comment: "Now Playing title when a film has no name"))
                 nowPlaying.activate()
                 self.nowPlaying = nowPlaying
                 #endif
@@ -320,7 +320,7 @@ struct FilmPlayerView: View {
                 while !Task.isCancelled {
                     if source.decodeFailure != nil {
                         stopStereo()
-                        failStereo("This video's picture could not be converted. Playback continues in 2D.", because: "decode failure")
+                        failStereo(String(localized: "This video's picture could not be converted. Playback continues in 2D."), because: "decode failure")
                         return
                     }
                     try? await Task.sleep(for: .milliseconds(250))
@@ -356,7 +356,7 @@ struct FilmPlayerView: View {
         guard let last = lastAudioTier, tier.rawValue > last.rawValue else { return }
         let encoding = ObjectAudioQuality.autoGovernor.currentEncoding.summary
         AppLogger.filmPlayer.info("Auto lowered the object audio to \(encoding, privacy: .public)")
-        audioNotice = "Sound reduced to \(encoding) for this connection"
+        audioNotice = String(localized: "Sound reduced to \(encoding) for this connection", comment: "Notice; the argument is an audio encoding such as AAC 256 kbps")
         audioNoticeTask?.cancel()
         audioNoticeTask = Task {
             try? await Task.sleep(for: .seconds(8))
@@ -387,7 +387,7 @@ struct FilmPlayerView: View {
            let lower = FilmPictureQuality.stepDown(from: current, offering: player.video.offeredPictureHeights) {
             let tier = FilmPictureQuality.name(of: lower)
             AppLogger.filmPlayer.info("3D couldn't keep up at \(FilmPictureQuality.name(of: current), privacy: .public); stepping to \(tier, privacy: .public)")
-            showPictureNotice("Picture lowered to \(tier) so 3D plays smoothly")
+            showPictureNotice(String(localized: "Picture lowered to \(tier) so 3D plays smoothly", comment: "Notice; the argument is a picture tier such as 1080p"))
             Task {
                 if await !player.video.setPictureHeight(lower) {
                     AppLogger.filmPlayer.error("Couldn't step the picture to \(tier, privacy: .public)")
@@ -401,8 +401,8 @@ struct FilmPlayerView: View {
         guard stereoLoadAdvisedItem != item else { return }
         stereoLoadAdvisedItem = item
         showPictureNotice(stereoLayout == nil
-            ? "AI 3D can't keep up with this film's picture. 2D plays smoothly."
-            : "3D can't keep up with this film's picture. 2D plays smoothly.")
+            ? String(localized: "AI 3D can't keep up with this film's picture. 2D plays smoothly.")
+            : String(localized: "3D can't keep up with this film's picture. 2D plays smoothly."))
     }
 
     private func updateLiveMVCFields() async {
@@ -415,7 +415,7 @@ struct FilmPlayerView: View {
         liveMVCDeferred.target = fields
         if fields == nil {
             smoothMotionOverride = false
-            showPictureNotice("Smooth Motion couldn’t start. Check Compute Assistance.")
+            showPictureNotice(String(localized: "Smooth Motion couldn’t start. Check Compute Assistance."))
         }
     }
 
@@ -581,7 +581,7 @@ struct FilmPlayerView: View {
                             stopStereo()
                             failStereo(failure == .needsSystemRenderer
                                 ? Self.dolbyVisionOriginalIn3D
-                                : "The 3D renderer is unavailable. Playback continues in 2D.",
+                                : String(localized: "The 3D renderer is unavailable. Playback continues in 2D."),
                                 because: "engine reported \(String(describing: failure))")
                         },
                         onToggleChrome: { toggleChrome() },
@@ -726,7 +726,7 @@ struct FilmPlayerView: View {
     /// Library title's from the server, a disc or a search result its name.
     private var titleButton: some View {
         let item = session.loadedItem
-        var fallback = PlayerDetails(title: item?.name ?? "Film")
+        var fallback = PlayerDetails(title: item?.name ?? String(localized: "Film", comment: "Title of a film that has no name"))
         if let year = item?.productionYear { fallback.facts = [String(year)] }
         let source: PlayerDetailsSource = FilmSession.isServerItem(item?.id) ? .library(itemId: item?.id ?? "") : .none
         #if os(visionOS)
@@ -878,7 +878,7 @@ struct FilmPlayerView: View {
         }
     }
 
-    static let dolbyVisionOriginalIn3D = "This film's Dolby Vision picture plays in 3D only as the server's converted copy. Playback continues in 2D."
+    static let dolbyVisionOriginalIn3D = String(localized: "This film's HDR picture plays in 3D only as the server's converted copy. Playback continues in 2D.")
 
     /// The cinema space, when the film owns it, closes with this window.
     private func closeCinema() {
@@ -927,8 +927,8 @@ struct FilmPlayerView: View {
         if player.video.index?.needsSystemRenderer == true, player.video.pictureHeight == nil {
             guard let tier = FilmPictureQuality.stepDown(from: nil, offering: player.video.offeredPictureHeights) else {
                 failStereo(player.video.isOffline
-                    ? "This download has only the film's Dolby Vision picture, which can't play in 3D. Playback continues in 2D."
-                    : "This film's Dolby Vision picture needs converting on the server for 3D, and the server can't. Playback continues in 2D.",
+                    ? String(localized: "This download has only the film's original HDR picture, which can't play in 3D. Playback continues in 2D.")
+                    : String(localized: "This film's HDR picture needs converting on the server for 3D, and the server can't. Playback continues in 2D."),
                     because: "Dolby Vision profile 5, no lower tier offered")
                 return
             }
@@ -936,7 +936,7 @@ struct FilmPlayerView: View {
             Task {
                 guard await player.video.setPictureHeight(tier) else {
                     stereoTierForDolbyVision = nil
-                    failStereo("The converted picture for 3D couldn't be loaded. Playback continues in 2D.", because: "tier switch failed")
+                    failStereo(String(localized: "The converted picture for 3D couldn't be loaded. Playback continues in 2D."), because: "tier switch failed")
                     return
                 }
                 startStereo()
@@ -1007,6 +1007,13 @@ struct TVFilmSoundSettings: View {
     private enum RoomSize: String, CaseIterable, Identifiable {
         case small = "Small", medium = "Medium", large = "Large"
         var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .small: String(localized: "Small", comment: "Room size")
+            case .medium: String(localized: "Medium", comment: "Room size")
+            case .large: String(localized: "Large", comment: "Room size")
+            }
+        }
         var dimensions: SIMD3<Float> {
             switch self {
             case .small: SIMD3(1.5, 1.8, 1.2)
@@ -1017,7 +1024,9 @@ struct TVFilmSoundSettings: View {
     }
 
     private static let reverbLevels: [(title: String, db: Float)] = [
-        ("Off", -40), ("Low", -24), ("Medium", -12), ("High", -6), ("Very High", -2),
+        (String(localized: "Off", comment: "Reverb level"), -40), (String(localized: "Low", comment: "Reverb level"), -24),
+        (String(localized: "Medium", comment: "Reverb level"), -12), (String(localized: "High", comment: "Reverb level"), -6),
+        (String(localized: "Very High", comment: "Reverb level"), -2),
     ]
     private static let bassLevels: [Float] = [-12, -6, -3, 0, 3, 6]
 
@@ -1036,8 +1045,8 @@ struct TVFilmSoundSettings: View {
                         }
                     }
                     Picker("Room Size", selection: roomSize) {
-                        ForEach(RoomSize.allCases) { Text($0.rawValue).tag(Optional($0)) }
-                        if roomSize.wrappedValue == nil { Text("Custom").tag(RoomSize?.none) }
+                        ForEach(RoomSize.allCases) { Text($0.title).tag(Optional($0)) }
+                        if roomSize.wrappedValue == nil { Text("Custom", comment: "Room size that matches no preset").tag(RoomSize?.none) }
                     }
                 } footer: {
                     Text("The room the film's sound plays in: its reverb and how far away its speakers seem.")
@@ -1172,20 +1181,20 @@ struct FilmTransport: View {
                 if room == .max { soundAndPictureButton }
             } menu: { room in
                 if room < 2, hasPlaybackItems(above: room) {
-                    PlayerPopoverSectionHeader("Playback")
+                    PlayerPopoverSectionHeader(String(localized: "Playback", comment: "Section header in the player's More menu"))
                     playbackItems(onBar: false, room: room)
                     Divider()
                 }
-                PlayerPopoverSectionHeader("Sound and Picture")
+                PlayerPopoverSectionHeader(String(localized: "Sound and Picture"))
                 #if os(visionOS)
                 if stereoEnabled, session.stereoIsPacked {
                     // The film's own pair: where its depth sits, and its eyes.
-                    PlayerStepRow(title: "Depth Position",
+                    PlayerStepRow(title: String(localized: "Depth Position"),
                                   value: Self.depthPositionText(session.stereoSettings.packedDepthShift),
                                   decrease: { nudgeDepthPosition(-0.0025) }, increase: { nudgeDepthPosition(0.0025) })
                     Toggle("Swap Eyes", isOn: $session.stereoEyesReversed)
                 } else if stereoEnabled {
-                    PlayerStepRow(title: "Convergence",
+                    PlayerStepRow(title: String(localized: "Convergence", comment: "Stereo 3D setting: where the two eyes' pictures meet"),
                                   value: String(format: "%.2f", session.stereoSettings.convergence),
                                   decrease: { nudgeConvergence(-0.05) }, increase: { nudgeConvergence(0.05) })
                 }
@@ -1194,7 +1203,7 @@ struct FilmTransport: View {
                 #if os(visionOS)
                 if room < 3 {
                     Divider()
-                    PlayerPopoverSectionHeader("Window")
+                    PlayerPopoverSectionHeader(String(localized: "Window", comment: "Section header in the player's More menu"))
                     homeButton
                 }
                 #endif
@@ -1244,12 +1253,12 @@ struct FilmTransport: View {
 
     /// A 3D film plays its own two eyes; a 2D one gets AI 3D.
     private var isStereoFilm: Bool { session.stereoFormat != nil }
-    private var stereoMode: String { isStereoFilm ? "3D" : "AI 3D" }
+    private var stereoMode: String { isStereoFilm ? "3D" : String(localized: "AI 3D") }
 
     /// 2D or 3D, the bar's badge naming the one in force, as in the video
     /// window; picking the other switches.
     private func viewModeMenu(toggle: @escaping () -> Void) -> some View {
-        PlayerChoiceMenu(title: "View Mode", systemImage: isStereoFilm ? "view.3d" : "wand.and.sparkles",
+        PlayerChoiceMenu(title: String(localized: "View Mode"), systemImage: isStereoFilm ? "view.3d" : "wand.and.sparkles",
                          badge: stereoEnabled ? stereoMode : "2D", badgeIsActive: stereoEnabled,
                          onOpenChanged: { menuChanged("View Mode", $0) }) { close in
             ForEach([false, true], id: \.self) { stereo in
@@ -1347,7 +1356,7 @@ struct FilmTransport: View {
 
     #if os(visionOS)
     private var homeButton: some View {
-        PlayerHomeButton(title: "Videos", help: "Show the app's home screen") {
+        PlayerHomeButton(title: String(localized: "Videos", comment: "Button that shows the app's home screen"), help: String(localized: "Show the app's home screen")) {
             appModel.showMainWindow(openWindow: openWindow)
         }
     }
@@ -1412,8 +1421,11 @@ struct FilmTransport: View {
 
     /// "As mastered", "Back 1.0%", "Forward 0.5%": the shift as a share of the picture's width.
     static func depthPositionText(_ shift: Double) -> String {
-        guard abs(shift) >= 0.0001 else { return "As Mastered" }
-        return String(format: "%@ %.2g%%", shift > 0 ? "Back" : "Forward", abs(shift) * 100)
+        guard abs(shift) >= 0.0001 else { return String(localized: "As Mastered", comment: "Depth position of a 3D film: unchanged") }
+        let percent = String(format: "%.2g%%", abs(shift) * 100)
+        return shift > 0
+            ? String(localized: "Back \(percent)", comment: "Depth position moved back by a share of the picture width, e.g. Back 1%")
+            : String(localized: "Forward \(percent)", comment: "Depth position moved forward by a share of the picture width, e.g. Forward 1%")
     }
     #endif
 
@@ -1504,7 +1516,7 @@ struct FilmAdjustmentsView: View {
         }
         Section("Room") { FilmRoomPicker() }
         Section("Sound") { FilmTuning() }
-        Section("Telemetry") { FilmTelemetry(player: session.player) }
+        Section { FilmTelemetry(player: session.player) } header: { Text(verbatim: "Telemetry") }
     }
 }
 
@@ -1540,7 +1552,7 @@ struct FilmRoomPicker: View {
             Text("System").tag(Choice.system)
             #endif
             ForEach(RAVEReverbPreset.allCases) { preset in
-                Text(preset == .none ? "Open Air" : preset.title).tag(Choice.preset(preset))
+                Text(preset == .none ? String(localized: "Open Air", comment: "Film room: no room reverb at all") : preset.title).tag(Choice.preset(preset))
             }
         }
         #if os(visionOS)
@@ -1571,7 +1583,7 @@ struct FilmTuning: View {
                 session.listenerDistanceAuto = auto
             })
             if session.listenerDistanceAuto {
-                Text(String(format: "You, in front of the window: about %.1f m (window scaled ×%.2f)",
+                Text(String(format: String(localized: "You, in front of the window: about %.1f m (window scaled ×%.2f)"),
                             session.listenerPlacement.metres(windowScale: session.windowScale), session.windowScale))
                     .font(.caption)
             } else {
@@ -1584,12 +1596,12 @@ struct FilmTuning: View {
             CinemaSettings()
             #endif
             VStack(alignment: .leading, spacing: 2) {
-                Text(String(format: "Picture offset: %+.0f ms", player.avOffsetMs)).font(.caption)
+                Text(String(format: String(localized: "Picture offset: %+.0f ms"), player.avOffsetMs)).font(.caption)
                 #if !os(tvOS)
                 Slider(value: $player.avOffsetMs, in: -300 ... 300, step: 10)
                 #endif
             }
-            Toggle("Flatten heights (A/B vs no height)", isOn: $player.flattenHeights)
+            Toggle(isOn: $player.flattenHeights) { Text(verbatim: "Flatten heights (A/B vs no height)") }
         }
     }
 
@@ -1597,9 +1609,9 @@ struct FilmTuning: View {
     // ornament section and the iOS Form tool sheet, never the tvOS film
     // player (see TVFilmPlayerView) — but `Slider` still has to typecheck
     // for a tvOS build of the module.
-    private func slider(_ title: String, value: Binding<Float>, in range: ClosedRange<Float>, unit: String) -> some View {
+    private func slider(_ title: LocalizedStringResource, value: Binding<Float>, in range: ClosedRange<Float>, unit: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text("\(title): \(String(format: "%.1f", value.wrappedValue)) \(unit)").font(.caption)
+            Text(verbatim: "\(String(localized: title)): \(String(format: "%.1f", value.wrappedValue)) \(unit)").font(.caption)
             #if !os(tvOS)
             Slider(value: value, in: range)
             #endif
@@ -1627,7 +1639,7 @@ struct FilmHeadTrackingRow: View {
                     .disabled(!tracker.isTracking)
             }
             VStack(alignment: .leading, spacing: 2) {
-                Text("Prediction: \(Int(tracker.predictionMs)) ms (route reports \(Int(tracker.reportedLatencyMs)) ms)")
+                Text(verbatim: "Prediction: \(Int(tracker.predictionMs)) ms (route reports \(Int(tracker.reportedLatencyMs)) ms)")
                     .font(.caption)
                 HStack {
                     Slider(value: $tracker.predictionMs, in: 0 ... 400, step: 10)
@@ -1649,7 +1661,7 @@ struct FilmTelemetry: View {
                 Text(player.video.formatSummary)
                 Text(String(format: "Video: %@ · segment %d · last seek %.0f ms",
                             player.video.status, player.video.currentSegment, player.video.lastSeekLatency * 1000))
-                Text("Audio: \(player.audioStatus) · \(player.clockReport)")
+                Text(verbatim: "Audio: \(player.audioStatus) · \(player.clockReport)")
                 Text(String(format: "Output latency %.0f ms · skew %@", player.outputLatency * 1000,
                             player.scheduledSkewMs.map { String(format: "%+.0f ms", $0) } ?? "—"))
             }

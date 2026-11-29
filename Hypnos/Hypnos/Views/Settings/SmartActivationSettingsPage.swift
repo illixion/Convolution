@@ -19,13 +19,13 @@ struct SmartActivationSettingsPage: View {
     @MainActor static func statusLabel(_ appModel: AppModel) -> String {
         var on: [String] = []
         #if os(visionOS)
-        if appModel.smartSmoothMotion { on.append("Smooth Motion") }
+        if appModel.smartSmoothMotion { on.append(String(localized: "Smooth Motion")) }
         #endif
-        if appModel.smartUpscaling { on.append("Upscaling") }
+        if appModel.smartUpscaling { on.append(String(localized: "Upscaling", comment: "Short name of AI Upscaling, in a list of the features Smart Activation decides.")) }
         #if os(visionOS)
-        if Cinema.shared.headLockedMode == .byLayout { on.append("Head-Locked Sound") }
+        if Cinema.shared.headLockedMode == .byLayout { on.append(String(localized: "Head-Locked Sound")) }
         #endif
-        return on.isEmpty ? "Off" : on.joined(separator: ", ")
+        return on.isEmpty ? String(localized: "Off", comment: "Smart Activation status: no feature uses rules.") : on.joined(separator: ", ")
     }
 
     #if os(visionOS)
@@ -63,12 +63,12 @@ struct SmartActivationSettingsPage: View {
 
             #if os(visionOS)
             featureSection(
-                "Smooth Motion", isOn: $appModel.smartSmoothMotion, rules: $appModel.smartRules.smoothMotion,
+                String(localized: "Smooth Motion"), isOn: $appModel.smartSmoothMotion, rules: $appModel.smartRules.smoothMotion,
                 boosts: true, defaultOn: appModel.smoothMotion,
                 note: "A video is boosted to twice its frame rate, so a rule for 24–30 fps boosts to 48–60 fps, and leaving out 50–60 fps keeps those from reaching 100–120.")
             #endif
             featureSection(
-                "AI Upscaling", isOn: $appModel.smartUpscaling, rules: $appModel.smartRules.upscaling,
+                String(localized: "AI Upscaling"), isOn: $appModel.smartUpscaling, rules: $appModel.smartRules.upscaling,
                 boosts: false, defaultOn: appModel.aiUpscaling,
                 note: "Upscaling only ever runs on pictures of 720p and below that are not HDR, so a rule for a bigger picture changes nothing.")
 
@@ -92,7 +92,7 @@ struct SmartActivationSettingsPage: View {
 
     @ViewBuilder
     private func featureSection(_ name: String, isOn: Binding<Bool>, rules: Binding<[SmartRule]>,
-                                boosts: Bool, defaultOn: Bool, note: String) -> some View {
+                                boosts: Bool, defaultOn: Bool, note: LocalizedStringKey) -> some View {
         Section {
             Toggle("Use Rules for \(name)", isOn: isOn)
             if isOn.wrappedValue {
@@ -115,9 +115,14 @@ struct SmartActivationSettingsPage: View {
             Text(name)
         } footer: {
             if isOn.wrappedValue {
-                Text("Videos no rule fits: \(name) \(defaultOn ? "on" : "off") (the default). \(note)")
+                (defaultOn
+                    ? Text("Videos no rule fits: \(name) on (the default).", comment: "The argument is a feature name, such as Smooth Motion.")
+                    : Text("Videos no rule fits: \(name) off (the default).", comment: "The argument is a feature name, such as Smooth Motion."))
+                + Text(verbatim: " ") + Text(note)
             } else {
-                Text("Off: \(name) follows the default alone (\(defaultOn ? "on" : "off")).")
+                defaultOn
+                    ? Text("Off: \(name) follows the default alone (on).", comment: "The argument is a feature name, such as Smooth Motion.")
+                    : Text("Off: \(name) follows the default alone (off).", comment: "The argument is a feature name, such as Smooth Motion.")
             }
         }
     }
@@ -132,7 +137,9 @@ private struct SmartRuleRow: View {
         VStack(alignment: .leading, spacing: 2) {
             Label(rule.turnsOn ? "Turn On" : "Turn Off",
                   systemImage: rule.turnsOn ? "checkmark.circle" : "xmark.circle")
-            Text(rule.summary(boosts: boosts) + (rule.isEnabled ? "" : " · paused"))
+            Text(rule.isEnabled
+                 ? rule.summary(boosts: boosts)
+                 : String(localized: "\(rule.summary(boosts: boosts)) · paused", comment: "A Smart Activation rule that is turned off; the argument is its conditions."))
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -156,7 +163,9 @@ private struct SmartRuleEditor: View {
                 .pickerStyle(.segmented)
                 Toggle("Rule Is Active", isOn: $rule.isEnabled)
             } footer: {
-                Text(rule.turnsOn ? "Turns \(feature) on for the videos below." : "Keeps \(feature) off for the videos below.")
+                rule.turnsOn
+                    ? Text("Turns \(feature) on for the videos below.", comment: "The argument is a feature name, such as Smooth Motion.")
+                    : Text("Keeps \(feature) off for the videos below.", comment: "The argument is a feature name, such as Smooth Motion.")
             }
 
             Section {
@@ -195,11 +204,11 @@ private struct SmartRuleEditor: View {
         }
     }
 
-    private func choice<T: Hashable>(_ title: String, _ selection: Binding<T?>, _ options: [T],
+    private func choice<T: Hashable>(_ title: LocalizedStringKey, _ selection: Binding<T?>, _ options: [T],
                                      label: @escaping (T) -> String) -> some View {
         Picker(title, selection: selection) {
             Text("Any").tag(T?.none)
-            ForEach(options, id: \.self) { Text(label($0)).tag(T?.some($0)) }
+            ForEach(options, id: \.self) { Text(verbatim: label($0)).tag(T?.some($0)) }
         }
         .pickerStyle(.menu)
     }

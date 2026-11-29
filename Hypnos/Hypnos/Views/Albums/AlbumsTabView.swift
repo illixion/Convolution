@@ -63,7 +63,53 @@ struct AlbumsTabView: View {
     }
 
     private var containerTitle: String { containerKind.pluralTitle }
-    private var containerNoun: String { containerTitle.lowercased() }
+
+    /// The library's messages, whole per kind of collection: a translated
+    /// sentence can't take its noun as a fragment.
+    private var loadingTitle: String {
+        switch containerKind {
+        case .album, .smartAlbum: String(localized: "Loading Albums")
+        case .gallery: String(localized: "Loading Galleries")
+        case .group: String(localized: "Loading Groups")
+        }
+    }
+
+    private var loadingMessage: String {
+        switch containerKind {
+        case .album, .smartAlbum: String(localized: "Reading your albums.")
+        case .gallery: String(localized: "Reading your galleries.")
+        case .group: String(localized: "Reading your groups.")
+        }
+    }
+
+    private func noMatchesMessage(_ query: String) -> String {
+        switch containerKind {
+        case .album, .smartAlbum: String(localized: "No albums match “\(query)”.", comment: "The argument is the search text.")
+        case .gallery: String(localized: "No galleries match “\(query)”.", comment: "The argument is the search text.")
+        case .group: String(localized: "No groups match “\(query)”.", comment: "The argument is the search text.")
+        }
+    }
+
+    private var emptyTitle: String {
+        switch containerKind {
+        case .album, .smartAlbum: String(localized: "No Albums")
+        case .gallery: String(localized: "No Galleries")
+        case .group: String(localized: "No Groups")
+        }
+    }
+
+    private var emptyMessage: String {
+        if isPhotosLibrary {
+            return isVideo
+                ? String(localized: "No albums contain videos yet.")
+                : String(localized: "No albums contain photos yet.")
+        }
+        switch containerKind {
+        case .album, .smartAlbum: return String(localized: "This server has no albums.")
+        case .gallery: return String(localized: "This server has no galleries.")
+        case .group: return String(localized: "This server has no groups.")
+        }
+    }
 
     private var filteredContainers: [MediaContainer] {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -136,14 +182,14 @@ struct AlbumsTabView: View {
     private var content: some View {
         if appModel.isLoadingMediaContainers && appModel.mediaContainers.isEmpty {
             MediaLibraryMessageView(icon: "rectangle.stack",
-                                    title: "Loading \(containerTitle)",
-                                    message: "Reading your \(containerNoun).")
+                                    title: loadingTitle,
+                                    message: loadingMessage)
         } else if appModel.mediaContainers.isEmpty {
             emptyState
         } else if filteredContainers.isEmpty {
             MediaLibraryMessageView(icon: "magnifyingglass",
-                                    title: "No Matches",
-                                    message: "No \(containerNoun) match \"\(query)\".")
+                                    title: String(localized: "No Matches"),
+                                    message: noMatchesMessage(query))
         } else {
             grid
         }
@@ -153,15 +199,13 @@ struct AlbumsTabView: View {
     private var emptyState: some View {
         if isPhotosLibrary, let indexing = PhotosLibraryIndexer.shared.blockingMessage {
             MediaLibraryMessageView(icon: "hourglass",
-                                    title: "Indexing Your Library",
+                                    title: String(localized: "Indexing Your Library"),
                                     message: indexing)
         } else {
             MediaLibraryMessageView(
                 icon: "rectangle.stack",
-                title: "No \(containerTitle)",
-                message: isPhotosLibrary
-                    ? "No albums contain \(isVideo ? "videos" : "photos") yet."
-                    : "This server has no \(containerNoun)."
+                title: emptyTitle,
+                message: emptyMessage
             )
         }
     }
@@ -214,8 +258,8 @@ struct AlbumsTabView: View {
     }
 
     private var allTitle: String {
-        if isVideo { return "All Videos" }
-        return isPhotosLibrary ? "All Photos" : "All Images"
+        if isVideo { return String(localized: "All Videos") }
+        return isPhotosLibrary ? String(localized: "All Photos") : String(localized: "All Images")
     }
 
     /// Whether any container is currently narrowing this media kind.
@@ -256,7 +300,7 @@ struct MediaContainerCard: View {
                     .font(.headline)
                     .lineLimit(1)
                     .foregroundStyle(container.kind.isSecondary ? .secondary : .primary)
-                Text("\(container.count) item\(container.count == 1 ? "" : "s")")
+                Text("\(container.count) items")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .monospacedDigit()

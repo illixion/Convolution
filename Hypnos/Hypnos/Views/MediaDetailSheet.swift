@@ -112,7 +112,7 @@ struct MediaDetailSheet: View {
         NavigationStack {
             Group {
                 if isLoading {
-                    ProgressView("Loading...")
+                    ProgressView("Loading…")
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if let error = loadError {
                     VStack(spacing: 12) {
@@ -193,8 +193,8 @@ struct MediaDetailSheet: View {
 
     private var navigationTitle: String {
         switch mediaType {
-        case .image: return "Image Details"
-        case .scene: return "Video Details"
+        case .image: return String(localized: "Image Details")
+        case .scene: return String(localized: "Video Details")
         }
     }
 
@@ -208,7 +208,7 @@ struct MediaDetailSheet: View {
                     copyableLabeledRow("Path", value: path)
                 }
                 if let w = fileWidth, let h = fileHeight {
-                    copyableLabeledRow("Dimensions", value: "\(w) x \(h)")
+                    copyableLabeledRow("Dimensions", value: "\(w) × \(h)")
                 }
                 if let size = fileSize {
                     copyableLabeledRow("Size", value: ByteCountFormatter.string(fromByteCount: size, countStyle: .file))
@@ -275,7 +275,7 @@ struct MediaDetailSheet: View {
                 if !currentGalleries.isEmpty {
                     associationGroup(
                         label: "Galleries",
-                        items: currentGalleries.map { $0.title ?? "Gallery \($0.id)" }
+                        items: currentGalleries.map { $0.title ?? String(localized: "Gallery \($0.id)", comment: "An untitled Stash gallery; the argument is its id.") }
                     )
                 }
                 if let groups = currentGroups, !groups.isEmpty {
@@ -295,7 +295,7 @@ struct MediaDetailSheet: View {
                         copyableLabeledRow("Play Duration", value: formatDuration(dur))
                     }
                 }
-                LabeledContent("Organized", value: currentOrganized ? "Yes" : "No")
+                LabeledContent("Organized", value: currentOrganized ? String(localized: "Yes") : String(localized: "No"))
             }
 
             // URLs section
@@ -317,7 +317,7 @@ struct MediaDetailSheet: View {
     /// LabeledContent row with a context menu offering Copy of the value.
     /// On visionOS, pinch-and-hold opens the context menu via gaze focus,
     /// which avoids the tap-location issues caused by gaze drift.
-    private func copyableLabeledRow(_ label: String, value: String) -> some View {
+    private func copyableLabeledRow(_ label: LocalizedStringKey, value: String) -> some View {
         LabeledContent(label, value: value)
             .copyOnHold(value)
     }
@@ -327,7 +327,7 @@ struct MediaDetailSheet: View {
     /// avoids the chip/hover-shape problems where the system highlight wrapped the whole
     /// section instead of an individual badge.
     @ViewBuilder
-    private func associationGroup(label: String, items: [String]) -> some View {
+    private func associationGroup(label: LocalizedStringKey, items: [String]) -> some View {
         let cleaned = items.filter { !$0.isEmpty }
         if !cleaned.isEmpty {
             platformDisclosureGroup {
@@ -454,7 +454,7 @@ struct MediaDetailSheet: View {
                     }
                 }
                 HStack {
-                    TextField("Search studios...", text: $studioSearchText)
+                    TextField("Search studios…", text: $studioSearchText)
                         .textFieldTapTarget()
                         #if !os(macOS)
                         .textInputAutocapitalization(.never)
@@ -494,7 +494,7 @@ struct MediaDetailSheet: View {
                     }
                 }
                 HStack {
-                    TextField("Search performers...", text: $performerSearchText)
+                    TextField("Search performers…", text: $performerSearchText)
                         .textFieldTapTarget()
                         #if !os(macOS)
                         .textInputAutocapitalization(.never)
@@ -536,7 +536,7 @@ struct MediaDetailSheet: View {
                     }
                 }
                 HStack {
-                    TextField("Search tags...", text: $tagSearchText)
+                    TextField("Search tags…", text: $tagSearchText)
                         .textFieldTapTarget()
                         #if !os(macOS)
                         .textInputAutocapitalization(.never)
@@ -687,7 +687,7 @@ struct MediaDetailSheet: View {
                     ProgressView()
                         .frame(minWidth: 30)
                 } else {
-                    Text("\(currentOCounter)")
+                    Text(verbatim: "\(currentOCounter)")
                         .font(.title3.monospacedDigit())
                         .frame(minWidth: 30)
                 }
@@ -741,7 +741,7 @@ struct MediaDetailSheet: View {
         }
     }
 
-    private var creatorLabel: String {
+    private var creatorLabel: LocalizedStringKey {
         switch mediaType {
         case .image: return "Photographer"
         case .scene: return "Director"
@@ -1091,7 +1091,7 @@ struct MediaDetailSheet: View {
             onDelete?()
             dismiss()
         } catch {
-            saveError = "Delete failed: \(error.localizedDescription)"
+            saveError = String(localized: "Delete failed: \(error.localizedDescription)", comment: "The argument is the server's error message.")
         }
         isDeleting = false
     }

@@ -39,11 +39,11 @@ enum PhotosSortField: String, CaseIterable, Identifiable, Codable, Sendable {
 
     var displayName: String {
         switch self {
-        case .dateAdded: return "Date Added"
-        case .dateModified: return "Date Modified"
-        case .filename: return "Name"
-        case .albumOrder: return "Album Order"
-        case .random: return "Random"
+        case .dateAdded: return String(localized: "Date Added", comment: "Photos library sort order")
+        case .dateModified: return String(localized: "Date Modified", comment: "Photos library sort order")
+        case .filename: return String(localized: "Name", comment: "Photos library sort order")
+        case .albumOrder: return String(localized: "Album Order", comment: "Photos library sort order")
+        case .random: return String(localized: "Random", comment: "Photos library sort order")
         }
     }
 
@@ -77,17 +77,17 @@ enum PhotosMediaKind: String, CaseIterable, Identifiable, Codable, Sendable {
 
     var displayName: String {
         switch self {
-        case .any: return "Any"
-        case .spatial: return "Spatial"
-        case .panorama: return "Panorama"
-        case .screenshot: return "Screenshot"
-        case .livePhoto: return "Live Photo"
-        case .portrait: return "Portrait"
-        case .hdr: return "HDR"
-        case .highFrameRate: return "Slo-mo & High Frame Rate"
-        case .timelapse: return "Time-lapse"
-        case .cinematic: return "Cinematic"
-        case .screenRecording: return "Screen Recording"
+        case .any: return String(localized: "Any", comment: "Photos media type filter")
+        case .spatial: return String(localized: "Spatial", comment: "Photos media type filter")
+        case .panorama: return String(localized: "Panorama", comment: "Photos media type filter")
+        case .screenshot: return String(localized: "Screenshot", comment: "Photos media type filter")
+        case .livePhoto: return String(localized: "Live Photo", comment: "Photos media type filter")
+        case .portrait: return String(localized: "Portrait", comment: "Photos media type filter")
+        case .hdr: return String(localized: "HDR", comment: "Photos media type filter")
+        case .highFrameRate: return String(localized: "Slo-mo & High Frame Rate", comment: "Photos media type filter")
+        case .timelapse: return String(localized: "Time-lapse", comment: "Photos media type filter")
+        case .cinematic: return String(localized: "Cinematic", comment: "Photos media type filter")
+        case .screenRecording: return String(localized: "Screen Recording", comment: "Photos media type filter")
         }
     }
 

@@ -62,7 +62,7 @@ struct LocalDiscHandoffView: View {
                 await session.loadLocalDisc(video.streamURL, title: title)
             }
             guard loaded else {
-                failure = session.error ?? "The disc couldn't be read."
+                failure = session.error ?? String(localized: "The disc couldn't be read.")
                 return
             }
             session.player.play()

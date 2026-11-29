@@ -20,7 +20,7 @@ struct SleepTimerMenu: View {
     }
 
     private func menu(badge: String?) -> some View {
-        PlayerChoiceMenu(title: "Sleep Timer", systemImage: timer.isRunning ? "moon.zzz.fill" : "moon.zzz",
+        PlayerChoiceMenu(title: String(localized: "Sleep Timer"), systemImage: timer.isRunning ? "moon.zzz.fill" : "moon.zzz",
                          badge: badge, badgeIsActive: timer.isRunning,
                          help: helpText, onOpenChanged: onOpenChanged) { close in
             if let end = timer.endDate {
@@ -53,7 +53,7 @@ struct SleepTimerMenu: View {
     }
 
     private var helpText: String {
-        guard let end = timer.endDate else { return "Pause playback after a while" }
-        return "Sleep timer ends at \(end.formatted(date: .omitted, time: .shortened))"
+        guard let end = timer.endDate else { return String(localized: "Pause playback after a while") }
+        return String(localized: "Sleep timer ends at \(end.formatted(date: .omitted, time: .shortened))", comment: "Help text; the argument is a time of day")
     }
 }

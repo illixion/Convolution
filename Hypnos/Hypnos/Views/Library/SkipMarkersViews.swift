@@ -120,9 +120,10 @@ struct SkipMarkersSection: View {
     }
 
     private var analysisCaption: String {
-        let schedule = "It also runs every night and picks up new episodes by itself."
-        guard let lastRun = setup.analysis?.lastRun else { return "Not run yet. " + schedule }
-        return "Last run \(lastRun.formatted(.relative(presentation: .named))). " + schedule
+        guard let lastRun = setup.analysis?.lastRun else {
+            return String(localized: "Not run yet. It also runs every night and picks up new episodes by itself.", comment: "Intro Skipper analysis status")
+        }
+        return String(localized: "Last run \(lastRun.formatted(.relative(presentation: .named))). It also runs every night and picks up new episodes by itself.", comment: "Intro Skipper analysis status; the argument is a relative time such as yesterday")
     }
 
     private var serverHost: String {

@@ -20,9 +20,9 @@ struct StreamQualityMenu: View {
     let onSelect: (LibraryStreamQuality) -> Void
 
     var body: some View {
-        PlayerChoiceMenu(title: "Quality", systemImage: "gauge.with.dots.needle.67percent",
+        PlayerChoiceMenu(title: String(localized: "Quality", comment: "Player menu: streaming quality"), systemImage: "gauge.with.dots.needle.67percent",
                          badge: isChanging ? "…" : badge,
-                         help: isChanging ? "Changing quality…" : "Streaming quality: \(label)",
+                         help: isChanging ? String(localized: "Changing quality…") : String(localized: "Streaming quality: \(label)", comment: "Help text; the argument is the quality in force, e.g. Auto · 720p"),
                          onOpenChanged: onOpenChanged) { close in
             ForEach(offered, id: \.self) { quality in
                 Button {
@@ -55,16 +55,16 @@ struct PlaybackSpeedMenu: View {
     let onSelect: (Double) -> Void
 
     var body: some View {
-        PlayerChoiceMenu(title: "Speed", systemImage: "gauge.open.with.lines.needle.33percent.and.arrowtriangle",
+        PlayerChoiceMenu(title: String(localized: "Speed", comment: "Player menu: playback speed"), systemImage: "gauge.open.with.lines.needle.33percent.and.arrowtriangle",
                          badge: PlaybackSpeed.label(speed), badgeIsActive: speed != 1,
-                         help: "Playback speed: \(PlaybackSpeed.label(speed))",
+                         help: String(localized: "Playback speed: \(PlaybackSpeed.label(speed))", comment: "Help text; the argument is a speed such as 1.5×"),
                          onOpenChanged: onOpenChanged) { close in
             ForEach(PlaybackSpeed.choices, id: \.self) { choice in
                 Button {
                     close()
                     onSelect(choice)
                 } label: {
-                    PlayerChoiceRow(choice == 1 ? "Normal (1×)" : PlaybackSpeed.label(choice), isChecked: choice == speed)
+                    PlayerChoiceRow(choice == 1 ? String(localized: "Normal (1×)", comment: "Playback speed") : PlaybackSpeed.label(choice), isChecked: choice == speed)
                 }
             }
         }
@@ -81,8 +81,9 @@ struct VideoAudioTrackMenu: View {
     let onSelect: (VideoAudioTrack) -> Void
 
     var body: some View {
-        PlayerChoiceMenu(title: "Audio", systemImage: "speaker.wave.2",
-                         help: tracks.first { $0.id == selected }.map { "Audio: \($0.title)" } ?? "Audio",
+        PlayerChoiceMenu(title: String(localized: "Audio", comment: "Player menu: audio tracks"), systemImage: "speaker.wave.2",
+                         help: tracks.first { $0.id == selected }.map { String(localized: "Audio: \($0.title)", comment: "Help text; the argument is the audio track playing") }
+                            ?? String(localized: "Audio", comment: "Player menu: audio tracks"),
                          onOpenChanged: onOpenChanged) { close in
             ForEach(tracks) { track in
                 Button {
@@ -109,8 +110,8 @@ struct StreamQualityRow: View {
     private var detail: String? {
         guard let sourceLabel else { return quality.detail }
         switch quality {
-        case .auto: return "Original \(sourceLabel), lowered if the stream can't keep up"
-        case .original: return "Original \(sourceLabel), never lowered"
+        case .auto: return String(localized: "Original \(sourceLabel), lowered if the stream can't keep up", comment: "Streaming quality Auto; the argument is the title's own picture, e.g. 1080p")
+        case .original: return String(localized: "Original \(sourceLabel), never lowered", comment: "Streaming quality Original; the argument is the title's own picture, e.g. 1080p")
         default: return quality.detail
         }
     }
@@ -159,10 +160,10 @@ struct PlayerStepRow: View {
                 Text(value).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
             }
             Spacer(minLength: 16)
-            step("minus", action: decrease, label: "Decrease \(title)")
-            step("plus", action: increase, label: "Increase \(title)")
+            step("minus", action: decrease, label: String(localized: "Decrease \(title)", comment: "Accessibility; the argument is a setting such as Convergence"))
+            step("plus", action: increase, label: String(localized: "Increase \(title)", comment: "Accessibility; the argument is a setting such as Convergence"))
             if let reset {
-                step("arrow.counterclockwise", action: reset, label: "Reset \(title)")
+                step("arrow.counterclockwise", action: reset, label: String(localized: "Reset \(title)", comment: "Accessibility; the argument is a setting such as Convergence"))
             }
         }
         .padding(.horizontal, 12)

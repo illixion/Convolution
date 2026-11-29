@@ -11,8 +11,8 @@ struct FilmAudioTrackMenu: View {
     var onOpenChanged: (Bool) -> Void = { _ in }
 
     var body: some View {
-        PlayerChoiceMenu(title: "Audio", systemImage: "speaker.wave.2",
-                         help: player.audioTracks.first { $0.index == player.audioStream }.map { "Audio: \($0.title)" },
+        PlayerChoiceMenu(title: String(localized: "Audio", comment: "Player menu: audio tracks"), systemImage: "speaker.wave.2",
+                         help: player.audioTracks.first { $0.index == player.audioStream }.map { String(localized: "Audio: \($0.title)", comment: "Help text; the argument is the audio track playing") },
                          onOpenChanged: onOpenChanged) { close in
             ForEach(player.audioTracks) { track in
                 Button {
@@ -43,9 +43,9 @@ struct ObjectAudioQualityMenu: View {
     private var selected: ObjectAudioQuality { ObjectAudioQuality(rawValue: stored) ?? .auto }
 
     var body: some View {
-        PlayerChoiceMenu(title: "Audio Quality", systemImage: "waveform.badge.magnifyingglass",
+        PlayerChoiceMenu(title: String(localized: "Audio Quality"), systemImage: "waveform.badge.magnifyingglass",
                          badge: badge,
-                         help: "Object audio: \(player.audioQuality.isEmpty ? selected.title : player.audioQuality)",
+                         help: String(localized: "Object audio: \(player.audioQuality.isEmpty ? selected.title : player.audioQuality)", comment: "Help text; the argument is the audio quality playing"),
                          onOpenChanged: onOpenChanged) { close in
             ForEach(ObjectAudioQuality.allCases, id: \.self) { quality in
                 Button {
@@ -73,13 +73,15 @@ struct ObjectAudioQualityMenu: View {
     private var badge: String {
         switch player.audioEncoding {
         case .aac(let bitrate)?, .opus(let bitrate)?: "\(bitrate / 1000)k"
-        default: "Lossless"
+        default: String(localized: "Lossless", comment: "Badge: lossless audio")
         }
     }
 
     /// Under Auto, where it is now ("Now AAC 64 kbps").
     private func detail(of quality: ObjectAudioQuality) -> String? {
         guard quality == .auto, selected == .auto, let now = player.audioQuality.split(separator: "·").last else { return quality.detail }
-        return "\(quality.detail ?? "") · Now \(now.trimmingCharacters(in: .whitespaces))"
+        let current = now.trimmingCharacters(in: .whitespaces)
+        guard let detail = quality.detail else { return String(localized: "Now \(current)", comment: "The quality Auto is playing now, e.g. Now AAC 64 kbps") }
+        return String(localized: "\(detail) · Now \(current)", comment: "A quality's description, then what Auto is playing now")
     }
 }

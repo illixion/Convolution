@@ -18,8 +18,8 @@ enum GalleryGridStyle: String, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .square: return "Square"
-        case .original: return "Original Aspect Ratio"
+        case .square: return String(localized: "Square", comment: "Grid layout option")
+        case .original: return String(localized: "Original Aspect Ratio", comment: "Grid layout option")
         }
     }
 }

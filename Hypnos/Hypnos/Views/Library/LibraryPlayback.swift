@@ -80,7 +80,7 @@ final class LibraryPlayback {
                 target = (try? await library.item(id: item.id)) ?? item
             } else {
                 guard item.kind == .series, let episode = try await library.nextUp(seriesId: item.id) else {
-                    error = "Nothing to play in \(item.title) yet."
+                    error = String(localized: "Nothing to play in \(item.title) yet.", comment: "The argument is a show's title")
                     return
                 }
                 target = episode
@@ -130,7 +130,7 @@ final class LibraryPlayback {
             // window instead; a disc has nowhere else to go, so its error
             // shows under Play.
             guard !item.isBlurayDisc, LibraryOfflineStore.shared.record(for: item.id) == nil else {
-                throw LibraryPlaybackFailure(message: FilmSession.shared.error ?? "The film couldn't be opened.")
+                throw LibraryPlaybackFailure(message: FilmSession.shared.error ?? String(localized: "The film couldn't be opened."))
             }
             route = .genericPlayer(try await library.streamPlan(itemId: item.id, quality: .preferred,
                                                                 resumeSeconds: item.userData.resumeSeconds))

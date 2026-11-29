@@ -241,7 +241,7 @@ final class MatroskaRemuxService: Sendable {
             return nil
         } catch let failure as RemoteByteSource.Failure {
             AppLogger.remux.info("Not remuxed: \(failure.description, privacy: .public)")
-            if case .noRanges = failure { decline(key, reason: "the server doesn't serve the file in pieces") }
+            if case .noRanges = failure { decline(key, reason: String(localized: "the server doesn't serve the file in pieces", comment: "Why the on-device remux declined a file, completing 'the remux on this device declined it: …'")) }
             return nil
         } catch {
             // Network trouble: worth another try later, so not remembered.
@@ -252,7 +252,7 @@ final class MatroskaRemuxService: Sendable {
         let summary = session.summary
         guard Self.canDecode(sampleEntry: session.videoSampleEntry) else {
             AppLogger.remux.info("Not remuxed: no decoder for \(summary.video.codec, privacy: .public) (\(summary.video.codecs, privacy: .public)) on this device")
-            decline(key, reason: "this device has no decoder for its \(summary.video.codec) video (\(summary.video.codecs))")
+            decline(key, reason: String(localized: "this device has no decoder for its \(summary.video.codec) video (\(summary.video.codecs))", comment: "Why the on-device remux declined a file, completing 'the remux on this device declined it: …'; the arguments are a codec name and its codec string"))
             return nil
         }
 
@@ -276,7 +276,7 @@ final class MatroskaRemuxService: Sendable {
         guard await NativeVideoDecodeProbe.canPlayNatively(url: probeURL, timeout: 15) else {
             AppLogger.remux.error("Remuxed \(summary.video.codec, privacy: .public) isn't playable here; keeping the fallback")
             LoopbackHTTPServer.shared.unregister(prefix: prefix)
-            decline(key, reason: "the native player refused the remuxed \(summary.video.codec) stream")
+            decline(key, reason: String(localized: "the native player refused the remuxed \(summary.video.codec) stream", comment: "Why the on-device remux declined a file, completing 'the remux on this device declined it: …'; the argument is a codec name"))
             return nil
         }
 
@@ -307,9 +307,9 @@ final class MatroskaRemuxService: Sendable {
 
     private static func reason(_ error: RemuxError) -> String {
         switch error {
-        case .notMatroska: "it isn't a Matroska file"
+        case .notMatroska: String(localized: "it isn't a Matroska file", comment: "Why the on-device remux declined a file, completing 'the remux on this device declined it: …'")
         case .declined(let reason): reason
-        case .malformed(let detail): "the file is malformed (\(detail))"
+        case .malformed(let detail): String(localized: "the file is malformed (\(detail))", comment: "Why the on-device remux declined a file, completing 'the remux on this device declined it: …'; the argument is a technical detail")
         }
     }
 

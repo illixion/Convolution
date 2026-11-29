@@ -6,15 +6,15 @@ enum MusicSection: String, CaseIterable, Identifiable, Sendable {
     var id: Self { self }
     var title: String {
         switch self {
-        case .recent: "Recently Added"
-        case .albums: "Albums"
-        case .artists: "Artists"
-        case .songs: "Songs"
-        case .genres: "Genres"
-        case .playlists: "Playlists"
-        case .favorites: "Favorite Songs"
-        case .recentlyPlayed: "Recently Played"
-        case .mostPlayed: "Most Played"
+        case .recent: String(localized: "Recently Added", comment: "Music library section")
+        case .albums: String(localized: "Albums", comment: "Music library section")
+        case .artists: String(localized: "Artists", comment: "Music library section")
+        case .songs: String(localized: "Songs", comment: "Music library section")
+        case .genres: String(localized: "Genres", comment: "Music library section")
+        case .playlists: String(localized: "Playlists", comment: "Music library section")
+        case .favorites: String(localized: "Favorite Songs", comment: "Music library section")
+        case .recentlyPlayed: String(localized: "Recently Played", comment: "Music library section")
+        case .mostPlayed: String(localized: "Most Played", comment: "Music library section")
         }
     }
     var symbol: String {
@@ -68,16 +68,16 @@ enum MusicSort: String, CaseIterable, Identifiable, Sendable {
     var id: Self { self }
     var title: String {
         switch self {
-        case .listOrder: "Original Order"
-        case .title: "Title"
-        case .artist: "Artist"
-        case .album: "Album"
-        case .year: "Year"
-        case .time: "Time"
-        case .plays: "Plays"
-        case .lastPlayed: "Last Played"
-        case .dateAdded: "Date Added"
-        case .random: "Random"
+        case .listOrder: String(localized: "Original Order", comment: "Music sort order")
+        case .title: String(localized: "Title", comment: "Music sort order")
+        case .artist: String(localized: "Artist", comment: "Music sort order")
+        case .album: String(localized: "Album", comment: "Music sort order")
+        case .year: String(localized: "Year", comment: "Music sort order")
+        case .time: String(localized: "Time", comment: "Music sort order")
+        case .plays: String(localized: "Plays", comment: "Music sort order")
+        case .lastPlayed: String(localized: "Last Played", comment: "Music sort order")
+        case .dateAdded: String(localized: "Date Added", comment: "Music sort order")
+        case .random: String(localized: "Random", comment: "Music sort order")
         }
     }
     var symbol: String {
@@ -97,7 +97,7 @@ enum MusicSort: String, CaseIterable, Identifiable, Sendable {
     /// What the menu calls this order where it is shown: an album's own order is its track numbers.
     func label(in request: MusicRequest) -> String {
         guard self == .listOrder else { return title }
-        return request.playlistID != nil ? "Playlist Order" : request.albumID != nil ? "Track Number" : title
+        return request.playlistID != nil ? String(localized: "Playlist Order", comment: "Music sort order") : request.albumID != nil ? String(localized: "Track Number", comment: "Music sort order") : title
     }
     /// Jellyfin's `SortBy` for this order, ending in a name so paging never sees ties in a different order twice.
     /// A song's `SortName` starts with its track number, so songs break ties by `Name`.
@@ -256,8 +256,8 @@ enum MusicGrouping: Sendable {
         case .none: return nil
         case .letter: return Self.letter(of: item.Name)
         case .artist: return item.isSong || item.Type == "MusicAlbum" ? item.artist : Self.letter(of: item.Name)
-        case .album: return item.isSong ? (item.Album ?? "Unknown Album") : Self.letter(of: item.Name)
-        case .year: return item.ProductionYear.map(String.init) ?? "Unknown Year"
+        case .album: return item.isSong ? (item.Album ?? String(localized: "Unknown Album", comment: "Music list section header")) : Self.letter(of: item.Name)
+        case .year: return item.ProductionYear.map(String.init) ?? String(localized: "Unknown Year", comment: "Music list section header")
         case .dateAdded: return Self.dateBucket(item.DateCreated, now: now)
         }
     }
@@ -277,12 +277,12 @@ enum MusicGrouping: Sendable {
     }
 
     static func dateBucket(_ raw: String?, now: Date = Date(), calendar: Calendar = .current) -> String {
-        guard let raw, let date = MusicDates.parse(raw) else { return "Earlier" }
-        if calendar.isDate(date, inSameDayAs: now) { return "Today" }
-        if let yesterday = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(date, inSameDayAs: yesterday) { return "Yesterday" }
+        guard let raw, let date = MusicDates.parse(raw) else { return String(localized: "Earlier", comment: "Music list section header: items added before this month") }
+        if calendar.isDate(date, inSameDayAs: now) { return String(localized: "Today", comment: "Music list section header") }
+        if let yesterday = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(date, inSameDayAs: yesterday) { return String(localized: "Yesterday", comment: "Music list section header") }
         if let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: date), to: calendar.startOfDay(for: now)).day,
-           days >= 0, days < 7 { return "This Week" }
-        if calendar.isDate(date, equalTo: now, toGranularity: .month) { return "This Month" }
+           days >= 0, days < 7 { return String(localized: "This Week", comment: "Music list section header") }
+        if calendar.isDate(date, equalTo: now, toGranularity: .month) { return String(localized: "This Month", comment: "Music list section header") }
         let style = Date.FormatStyle(calendar: calendar).month(.wide).year()
         return date.formatted(style)
     }
@@ -376,7 +376,7 @@ final class MusicListing {
 
     private func fetchNextPage() async {
         guard !isLoading, hasMore else { return }
-        guard let library else { error = "Configure Jellyfin in Settings first."; return }
+        guard let library else { error = String(localized: "Set up Jellyfin in Settings first.", comment: "Music error"); return }
         let ticket = generation
         isLoading = true
         error = nil
@@ -430,7 +430,7 @@ final class MusicListing {
             if !request.search.isEmpty {
                 let artists = albums.filter { $0.Type == "MusicArtist" }
                 let rest = albums.filter { $0.Type != "MusicArtist" }
-                groups = [MusicAlbumGroup(title: "Artists", items: artists), MusicAlbumGroup(title: "Albums", items: rest)]
+                groups = [MusicAlbumGroup(title: String(localized: "Artists", comment: "Music search results heading"), items: artists), MusicAlbumGroup(title: String(localized: "Albums", comment: "Music search results heading"), items: rest)]
                     .filter { !$0.items.isEmpty }
             } else if grouping != .none {
                 groups = grouping.runs(albums, item: { $0 }).enumerated().map { index, run in
@@ -484,7 +484,7 @@ final class MusicListing {
         // Ask the server for a random song page; never enumerate every album
         // or limit shuffle to the browsing page that happens to be on screen.
         guard let library = LibraryService.current() else {
-            error = "Configure Jellyfin in Settings first."
+            error = String(localized: "Set up Jellyfin in Settings first.", comment: "Music error")
             return
         }
         let key = LibraryService.configurationKey

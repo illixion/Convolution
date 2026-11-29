@@ -43,7 +43,7 @@ struct MusicPlaylistPickerSheet: View {
                                         .frame(width: 40, height: 40).clipShape(RoundedRectangle(cornerRadius: 6))
                                     VStack(alignment: .leading) {
                                         Text(playlist.Name)
-                                        if let count = playlist.ChildCount { Text("\(count) songs").font(.caption).foregroundStyle(.secondary) }
+                                        if let count = playlist.ChildCount { Text("\(count) songs", comment: "Number of songs in a playlist").font(.caption).foregroundStyle(.secondary) }
                                     }
                                     Spacer()
                                 }
@@ -55,7 +55,7 @@ struct MusicPlaylistPickerSheet: View {
                 }
                 if let failure { Text(failure).foregroundStyle(.red) }
             }
-            .navigationTitle("Add \(request.items.count == 1 ? "“\(request.title)”" : "\(request.items.count) Songs")")
+            .navigationTitle(request.items.count == 1 ? String(localized: "Add “\(request.title)”", comment: "Title of the Add to Playlist sheet for one song") : String(localized: "Add \(request.items.count) Songs", comment: "Title of the Add to Playlist sheet for several songs"))
             #if os(iOS) || os(visionOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
@@ -80,7 +80,7 @@ struct MusicPlaylistPickerSheet: View {
             try await library.addToMusicPlaylist(id: playlist.id, itemIDs: request.items.map(\.id))
             MusicCatalog.shared.invalidate { $0.playlistID == playlist.id || $0.section == .playlists }
             actions.libraryChanged()
-            actions.post("Added to “\(playlist.Name)”")
+            actions.post(String(localized: "Added to “\(playlist.Name)”", comment: "Notice; the argument is a playlist name"))
             dismiss()
         } catch { failure = error.localizedDescription }
     }
@@ -92,7 +92,7 @@ struct MusicPlaylistPickerSheet: View {
         do {
             try await library.createMusicPlaylist(name: name, itemIDs: request.items.map(\.id))
             actions.libraryChanged()
-            actions.post("Created “\(name)”")
+            actions.post(String(localized: "Created “\(name)”", comment: "Notice; the argument is a new playlist's name"))
             dismiss()
         } catch { failure = error.localizedDescription }
     }

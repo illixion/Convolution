@@ -26,7 +26,7 @@ struct DepthModelSetupSheet: View {
 
     var body: some View {
         RAVEDepthModelSetupView(
-            prompt: "Convert this video to 3D in real time. Pick a depth model to download — it estimates 3D structure from each frame. Bigger models look better; smaller ones are quicker and lighter. You only need to do this once."
+            prompt: String(localized: "Convert this video to 3D in real time. Pick a depth model to download — it estimates 3D structure from each frame. Bigger models look better; smaller ones are quicker and lighter. You only need to do this once.")
         ) { variant in
             // First model on the device — make it the pick for both roles.
             appModel.realtimeDepthModelName = variant.name
@@ -34,7 +34,7 @@ struct DepthModelSetupSheet: View {
             onModelReady()
         } footer: {
             Label {
-                Text("Advanced: you can also use your own Core ML depth model — push it with `scripts/push-depth-model.sh` or drop it into the app's Documents folder, and it'll appear here after a relaunch.")
+                Text("Advanced: you can also use your own Core ML depth model. Put it in the app's Documents folder and it appears here after a relaunch.")
             } icon: {
                 Image(systemName: "lightbulb")
             }

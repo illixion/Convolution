@@ -267,18 +267,18 @@ struct SpatialAudioProbeSection: View {
     ]
 
     var body: some View {
-        Section("Spatial Audio Probe") {
-            LabeledContent("Scene", value: sceneID ?? "unknown")
+        Section(String("Spatial Audio Probe")) {
+            LabeledContent(String("Scene"), value: sceneID ?? "unknown")
                 .font(.caption.monospaced())
                 .background(SceneIdentifierReader(identifier: $sceneID))
 
-            Picker("Layout", selection: $layout) {
+            Picker(String("Layout"), selection: $layout) {
                 ForEach(ProbeLayout.allCases) { Text($0.rawValue).tag($0) }
             }
-            Picker("Anchoring", selection: $anchoring) {
+            Picker(String("Anchoring"), selection: $anchoring) {
                 ForEach(Anchoring.allCases) { Text($0.rawValue).tag($0) }
             }
-            Picker("Sound stage", selection: $stage) {
+            Picker(String("Sound stage"), selection: $stage) {
                 ForEach(Stage.allCases) { Text($0.rawValue).tag($0) }
             }
             .disabled(anchoring == .automatic)
@@ -292,11 +292,11 @@ struct SpatialAudioProbeSection: View {
 
             if running == .engine || running == .player {
                 TimelineView(.periodic(from: .now, by: 0.05)) { context in
-                    Text("Playing: \(currentSpeaker(at: context.date))")
+                    Text(verbatim: "Playing: \(currentSpeaker(at: context.date))")
                         .font(.headline.monospaced())
                 }
             } else if running == .realityKit {
-                Text("Source: \(waypoint)").font(.headline.monospaced())
+                Text(verbatim: "Source: \(waypoint)").font(.headline.monospaced())
             }
 
             RealityView { content in
@@ -311,7 +311,7 @@ struct SpatialAudioProbeSection: View {
                     .textSelection(.enabled)
             }
 
-            Text("Engine and Player sweeps play a noise burst from one channel at a time: listen for whether each comes from its own direction, and whether they follow this window when you move it. The RealityKit test steps one source to points far outside the window.")
+            Text(verbatim: "Engine and Player sweeps play a noise burst from one channel at a time: listen for whether each comes from its own direction, and whether they follow this window when you move it. The RealityKit test steps one source to points far outside the window.")
                 .font(.caption)
                 .foregroundColor(.secondary)
         }

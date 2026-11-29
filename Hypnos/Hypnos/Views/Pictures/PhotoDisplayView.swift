@@ -271,7 +271,7 @@ struct PhotoDisplayView: View {
                 VStack {
                     Spacer()
                     HStack(spacing: 12) {
-                        Text("Switch to \(windowModel.autoRestoreImmersive ? "RealityKit 3D (Immersive)" : "RealityKit 3D")?")
+                        (windowModel.autoRestoreImmersive ? Text("Switch to RealityKit 3D (Immersive)?") : Text("Switch to RealityKit 3D?"))
                             .font(.callout)
                             .lineLimit(1)
 

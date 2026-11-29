@@ -77,7 +77,7 @@ final class SettingsBackupImporter {
     func loadNewestFromDocuments() {
         let fileManager = FileManager.default
         guard let documents = fileManager.urls(for: .documentDirectory, in: .userDomainMask).first else {
-            errorMessage = "Could not locate the Documents folder."
+            errorMessage = String(localized: "Could not locate the Documents folder.")
             return
         }
         do {
@@ -91,7 +91,7 @@ final class SettingsBackupImporter {
                 .max { lhs, rhs in modified(lhs) < modified(rhs) }
 
             guard let newest else {
-                errorMessage = "No JSON files found in the Documents folder. Place a settings backup there and try again."
+                errorMessage = String(localized: "No JSON files found in the Documents folder. Place a settings backup there and try again.")
                 return
             }
             pendingData = try Data(contentsOf: newest)

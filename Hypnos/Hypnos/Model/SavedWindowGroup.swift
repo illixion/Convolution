@@ -201,14 +201,14 @@ struct SavedWindowEntry: Codable, Identifiable, Hashable {
     var displayTitle: String {
         switch kind {
         case .photo:
-            return image?.title ?? image?.fileName ?? "Photo"
+            return image?.title ?? image?.fileName ?? String(localized: "Photo", comment: "Saved window tile: the kind of window")
         case .video:
-            return video?.title ?? video?.fileName ?? "Video"
+            return video?.title ?? video?.fileName ?? String(localized: "Video", comment: "Saved window tile: the kind of window")
         case .remote:
             let name = remoteName?.trimmingCharacters(in: .whitespaces) ?? ""
-            return name.isEmpty ? "Slideshow" : name
+            return name.isEmpty ? String(localized: "Slideshow", comment: "Saved window tile: the kind of window") : name
         case .unknown:
-            return "Unsupported Window"
+            return String(localized: "Unsupported Window", comment: "Saved window tile: the kind of window")
         }
     }
 
@@ -218,13 +218,14 @@ struct SavedWindowEntry: Codable, Identifiable, Hashable {
         case .photo:
             return nil
         case .video:
-            guard let duration = video?.duration, duration > 0 else { return "Video" }
+            guard let duration = video?.duration, duration > 0 else { return String(localized: "Video", comment: "Saved window tile: the kind of window") }
             let total = Int(duration.rounded())
-            return String(format: "Video · %d:%02d", total / 60, total % 60)
+            let length = String(format: "%d:%02d", total / 60, total % 60)
+            return String(localized: "Video · \(length)", comment: "Saved window tile subtitle; the argument is the video's length, such as 4:05")
         case .remote:
-            return "Slideshow"
+            return String(localized: "Slideshow", comment: "Saved window tile: the kind of window")
         case .unknown:
-            return "Saved by a newer version"
+            return String(localized: "Saved by a newer version", comment: "Saved window tile: the kind of window")
         }
     }
 
@@ -312,13 +313,12 @@ struct SavedWindowGroup: Codable, Identifiable {
     /// two saved arrangements apart at a glance.
     var contentSummary: String {
         var parts: [String] = []
-        func append(_ count: Int, _ singular: String, _ plural: String) {
-            guard count > 0 else { return }
-            parts.append("\(count) \(count == 1 ? singular : plural)")
-        }
-        append(entries.filter { $0.kind == .photo }.count, "photo", "photos")
-        append(entries.filter { $0.kind == .video }.count, "video", "videos")
-        append(entries.filter { $0.kind == .remote }.count, "slideshow", "slideshows")
-        return parts.isEmpty ? "empty" : parts.joined(separator: " · ")
+        let photos = entries.filter { $0.kind == .photo }.count
+        let videos = entries.filter { $0.kind == .video }.count
+        let slideshows = entries.filter { $0.kind == .remote }.count
+        if photos > 0 { parts.append(String(localized: "\(photos) photos", comment: "Saved window group contents")) }
+        if videos > 0 { parts.append(String(localized: "\(videos) videos", comment: "Saved window group contents")) }
+        if slideshows > 0 { parts.append(String(localized: "\(slideshows) slideshows", comment: "Saved window group contents")) }
+        return parts.isEmpty ? String(localized: "Empty", comment: "A saved window group with no windows") : parts.joined(separator: " · ")
     }
 }

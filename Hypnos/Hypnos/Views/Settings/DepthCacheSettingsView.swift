@@ -59,7 +59,7 @@ struct DepthCacheSettingsView: View {
                     HStack {
                         Text("Converted 3D Videos")
                         Spacer()
-                        Text("\(entries.count) · \(ByteCountFormatter.string(fromByteCount: totalSize, countStyle: .file))")
+                        Text(verbatim: "\(entries.count) · \(ByteCountFormatter.string(fromByteCount: totalSize, countStyle: .file))")
                             .font(.caption)
                             .foregroundColor(.secondary)
                     }

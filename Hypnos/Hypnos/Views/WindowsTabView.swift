@@ -27,7 +27,7 @@ struct WindowsTabView: View {
     var body: some View {
         #if os(visionOS)
         RAVEWindowManagerView(
-            emptyMessage: "Photo, video, slideshow and tool windows you open will be listed here, so you can bring them back to you or close them."
+            emptyMessage: String(localized: "Photo, video, slideshow and tool windows you open will be listed here, so you can bring them back to you or close them.")
         ) {
             #if HYPNOS_GEN3D
             TimelineView(.periodic(from: .now, by: 1)) { _ in

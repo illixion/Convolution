@@ -29,7 +29,7 @@ struct BackupSettingsPage: View {
                         HStack {
                             ProgressView()
                                 .scaleEffect(0.8)
-                            Text("Preparing...")
+                            Text("Preparing…")
                         }
                     } else {
                         Label("Export Settings", systemImage: "square.and.arrow.up")

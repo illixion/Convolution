@@ -71,11 +71,11 @@ private final class VRPhotoSleeveRemote: SleeveRemote {
 
     let kind = "vr-photo"
     let layout = RAVESleeveLayout(outer: [
-        RAVESleevePage("vrPhoto", title: "VR Photo", rows: [
+        RAVESleevePage("vrPhoto", title: String(localized: "VR Photo", comment: "A page title on the forearm remote."), rows: [
             [RAVESleeveTile(Tile.title, .label, span: 4)],
             [
-                RAVESleeveTile(Tile.recenter, .button(RAVESleeveAction(Action.recenter)), label: "Recenter", icon: "scope", span: 2),
-                RAVESleeveTile(Tile.window, .button(RAVESleeveAction(Action.window)), label: "Window", icon: "rectangle.on.rectangle", span: 2),
+                RAVESleeveTile(Tile.recenter, .button(RAVESleeveAction(Action.recenter)), label: String(localized: "Recenter", comment: "A button on the forearm remote."), icon: "scope", span: 2),
+                RAVESleeveTile(Tile.window, .button(RAVESleeveAction(Action.window)), label: String(localized: "Window", comment: "A button on the forearm remote."), icon: "rectangle.on.rectangle", span: 2),
             ],
         ]),
     ])
@@ -91,7 +91,7 @@ private final class VRPhotoSleeveRemote: SleeveRemote {
     func refresh(_ wearer: RAVESleeveWearer) {
         let presenter = VRPhotoPresenter.shared
         let projection = presenter.format?.projection.label ?? "VR"
-        set(wearer, Tile.title, RAVESleeveTileState(text: "VR Photo · \(projection)"))
+        set(wearer, Tile.title, RAVESleeveTileState(text: String(localized: "VR Photo · \(projection)", comment: "Forearm remote title: a VR photo and its projection, such as 180° or 360°.")))
     }
 
     func handle(_ event: RAVESleeveEvent, _ wearer: RAVESleeveWearer) {

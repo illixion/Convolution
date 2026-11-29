@@ -41,6 +41,8 @@ struct LocalFolderBrowserView: View {
         nonmutating set { windowModel.localFolderPath = newValue }
     }
 
+    /// The folders' real names on disk, so they stay English (they read the
+    /// same in the Files app).
     private var rootName: String { isVideo ? "Videos" : "Photos" }
     private var rootURL: URL { isVideo ? LocalMediaSource.videosDirectory : LocalMediaSource.photosDirectory }
 
@@ -62,7 +64,7 @@ struct LocalFolderBrowserView: View {
     }
 
     private var breadcrumb: String {
-        (["Local", rootName] + folderPath).joined(separator: " / ")
+        ([String(localized: "Local", comment: "Breadcrumb root: the Local Files library.")] + [rootName] + folderPath).joined(separator: " / ")
     }
 
     /// Resolved on-disk URL for the folder this view is showing.
@@ -89,7 +91,7 @@ struct LocalFolderBrowserView: View {
                 VStack(spacing: 20) {
                     ProgressView()
                         .scaleEffect(2)
-                    Text("Loading \(currentFolderName.lowercased())...")
+                    Text("Loading “\(currentFolderName)”…", comment: "The argument is a folder name.")
                         .font(.title2)
                         .foregroundColor(.secondary)
                 }

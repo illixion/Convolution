@@ -59,7 +59,7 @@ struct JellyfinMusicItem: Decodable, Identifiable, Hashable, Sendable {
     let PlaylistItemId: String?
     var isSong: Bool { self.Type == "Audio" }
     var id: String { Id }
-    var artist: String { AlbumArtist ?? Artists?.joined(separator: ", ") ?? "Unknown Artist" }
+    var artist: String { AlbumArtist ?? Artists?.joined(separator: ", ") ?? String(localized: "Unknown Artist", comment: "Music: a song or album with no artist") }
     /// Who performs a song: its own artists, which differ from the album's on a compilation or a feature.
     var songArtist: String { Artists.flatMap { $0.isEmpty ? nil : $0.joined(separator: ", ") } ?? artist }
     /// The first audio stream, which is what a lossless badge is read from.
@@ -99,7 +99,7 @@ enum JellyfinMusicAudioMode: String, CaseIterable, Identifiable {
     case speaker
     case music
     var id: String { rawValue }
-    var title: String { self == .music ? "Music Mode" : "Speaker Mode" }
+    var title: String { self == .music ? String(localized: "Music Mode", comment: "Music audio mode") : String(localized: "Speaker Mode", comment: "Music audio mode") }
     var symbol: String { self == .music ? "music.note" : "hifispeaker" }
 }
 
@@ -171,7 +171,7 @@ final class JellyfinMusicSession {
 
     /// Play `track` as part of `tracks`. `index` names the entry when the same song is in the list twice.
     func play(_ track: JellyfinMusicItem, from tracks: [JellyfinMusicItem]? = nil, at index: Int? = nil) {
-        guard let (base, token) = connection() else { error = "Configure Jellyfin in Settings first."; return }
+        guard let (base, token) = connection() else { error = String(localized: "Set up Jellyfin in Settings first.", comment: "Music error"); return }
         resetRandomSource()
         isShuffled = false
         queue = tracks ?? [track]

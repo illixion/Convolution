@@ -79,7 +79,7 @@ struct StashServerSection: View {
         do {
             let count = try await appModel.verifyStashServer(url: appModel.stashServerURL,
                                                             apiKey: appModel.stashAPIKey)
-            connectionTestResult = .success("Connected — \(count) image\(count == 1 ? "" : "s")")
+            connectionTestResult = .success(String(localized: "Connected — \(count) images", comment: "The Stash server answered; the argument is how many images it has."))
             AppLogger.settings.info("Connection successful, \(count, privacy: .public) images")
         } catch {
             connectionTestResult = .failure(error.localizedDescription)
@@ -94,10 +94,10 @@ struct PhotoLibrarySection: View {
     /// The short form, for the row that opens this page.
     static var statusLabel: String {
         switch PhotosAuthorization.status {
-        case .authorized: "Full Access"
-        case .limited: "Selected Photos"
-        case .denied, .restricted: "No Access"
-        default: "Not Allowed Yet"
+        case .authorized: String(localized: "Full Access", comment: "Photo library access: everything.")
+        case .limited: String(localized: "Selected Photos", comment: "Photo library access: only the photos the person picked.")
+        case .denied, .restricted: String(localized: "No Access", comment: "Photo library access: denied.")
+        default: String(localized: "Not Allowed Yet", comment: "Photo library access: not asked yet.")
         }
     }
 
@@ -137,7 +137,7 @@ struct LocalFilesSection: View {
         // "where do I put files" gets explained.
         Section {
             #if os(macOS)
-            Text("Browse and convert files placed in this app's Documents folder: pictures in its Photos folder, videos in Videos.")
+            Text("Browse and convert files placed in this app's Documents folder: pictures in its Photos folder, videos in Videos.", comment: "Photos and Videos are the names of folders the app creates; they stay in English on disk.")
             Button("Show in Finder") {
                 for folder in [LocalMediaSource.photosDirectory, LocalMediaSource.videosDirectory] {
                     try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -146,7 +146,7 @@ struct LocalFilesSection: View {
                                                                 LocalMediaSource.videosDirectory])
             }
             #else
-            Text("Browse and convert files you place in this app's Documents folder — in the Files app, under \"On My \(PlatformCapabilities.deviceFamilyName)\" → Convolution. Pictures go in its Photos folder, videos in Videos.")
+            Text("Browse and convert files you place in this app's Documents folder — in the Files app, under \"On My \(PlatformCapabilities.deviceFamilyName)\" → Convolution. Pictures go in its Photos folder, videos in Videos.", comment: "Photos and Videos are the names of folders the app creates; they stay in English on disk.")
             #endif
         } footer: {
             Text("Always available as a library alongside Photos and any server.")

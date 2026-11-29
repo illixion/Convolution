@@ -77,7 +77,7 @@ struct MediaInfoPopover: View {
                         ProgressView()
                             .frame(minWidth: 40)
                     } else {
-                        Text("\(oCounter)")
+                        Text(verbatim: "\(oCounter)")
                             .font(.title2.monospacedDigit())
                             .frame(minWidth: 40)
                     }

@@ -172,7 +172,7 @@ struct WelcomeFlowView: View {
 
     private func introCopy(titleSize: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(PlatformCapabilities.supportsSpatial3D ? "Photos, with depth" : "Your photos, everywhere")
+            (PlatformCapabilities.supportsSpatial3D ? Text("Photos, with depth") : Text("Your photos, everywhere"))
                 .font(.system(size: titleSize, weight: .semibold))
                 .fixedSize(horizontal: false, vertical: true)
 

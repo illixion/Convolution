@@ -361,7 +361,7 @@ struct QuickLook3DView: View {
         VStack(spacing: 0) {
             if PlatformCapabilities.supportsSpatial3D {
                 menuButton(
-                    title: spatialReady ? "Spatial 3D" : (spatialLoading ? "Generating…" : "View in 3D"),
+                    title: spatialReady ? String(localized: "Spatial 3D") : (spatialLoading ? String(localized: "Generating…") : String(localized: "View in 3D")),
                     systemImage: "cube",
                     tinted: spatialReady,
                     disabled: spatialLoading || spatialReady || spatialFailed
@@ -378,7 +378,7 @@ struct QuickLook3DView: View {
             }
 
             menuButton(
-                title: "Close",
+                title: String(localized: "Close"),
                 systemImage: "xmark",
                 tinted: false,
                 disabled: false

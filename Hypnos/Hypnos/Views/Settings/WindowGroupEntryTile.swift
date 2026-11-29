@@ -32,7 +32,7 @@ struct WindowGroupEntryTile: View {
 
             // Saved geometry. The whole point of a group is coming back to the
             // same arrangement, so it's worth showing which window is which size.
-            Text(entry.sizeDescription ?? "default size")
+            (entry.sizeDescription.map { Text(verbatim: $0) } ?? Text("default size", comment: "A saved window with no remembered size."))
                 .font(.caption2)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)

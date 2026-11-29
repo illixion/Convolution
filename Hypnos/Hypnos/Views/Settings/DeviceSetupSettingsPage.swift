@@ -32,18 +32,19 @@ struct DeviceSetupServerToggles: View {
         if let nextcloud = available.nextcloud {
             Toggle(isOn: $includeNextcloud) {
                 row("Nextcloud", systemImage: LibrarySource.nextcloud.symbolName,
-                    detail: "\(nextcloud.username) on \(host(nextcloud.url))")
+                    detail: String(localized: "\(nextcloud.username) on \(host(nextcloud.url))", comment: "A user name, then the server it signs in to."))
             }
         }
         if let jellyfin = available.jellyfin {
             Toggle(isOn: $includeJellyfin) {
                 row("Jellyfin", systemImage: "film.stack",
-                    detail: (jellyfin.session.map { "\($0.userName) on " } ?? "") + host(jellyfin.server))
+                    detail: jellyfin.session.map { String(localized: "\($0.userName) on \(host(jellyfin.server))", comment: "A user name, then the server it signs in to.") }
+                        ?? host(jellyfin.server))
             }
         }
     }
 
-    private func row(_ title: String, systemImage: String, detail: String) -> some View {
+    private func row(_ title: LocalizedStringKey, systemImage: String, detail: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Label(title, systemImage: systemImage)
             Text(detail).font(.caption).foregroundStyle(.secondary)
@@ -237,11 +238,11 @@ struct DeviceSetupSettingsPage: View {
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             guard let data = try? Data(contentsOf: url) else {
-                fileError = "Couldn't read that file."
+                fileError = String(localized: "Couldn't read that file.")
                 return
             }
             guard let sender = RAVESealedFile.sender(of: data, format: DeviceSetupFile.format) else {
-                fileError = "That isn't a Convolution setup file. Setup files are saved from Settings → Device Setup; a settings backup is opened under Backup."
+                fileError = String(localized: "That isn't a Convolution setup file. Setup files are saved from Settings → Device Setup; a settings backup is opened under Backup.")
                 return
             }
             // The picker is still closing: a sheet presented in the same turn is dropped (see
@@ -265,9 +266,9 @@ struct DeviceSetupSettingsPage: View {
 
     private var sendFooter: String {
         #if os(iOS)
-        "Sends this device's server addresses and sign-ins, so you don't have to type them again. On the other device (an Apple TV, iPhone, iPad, Mac or Vision Pro), open Convolution → Settings → Device Setup, then point the Camera app at its code. Or take a photo of the code and pick it here."
+        String(localized: "Sends this device's server addresses and sign-ins, so you don't have to type them again. On the other device (an Apple TV, iPhone, iPad, Mac or Vision Pro), open Convolution → Settings → Device Setup, then point the Camera app at its code. Or take a photo of the code and pick it here.")
         #else
-        "Sends this device's server addresses and sign-ins, so you don't have to type them again. On the other device (an Apple TV, iPhone, iPad, Mac or Vision Pro), open Convolution → Settings → Device Setup, take a photo of its code, and pick it here."
+        String(localized: "Sends this device's server addresses and sign-ins, so you don't have to type them again. On the other device (an Apple TV, iPhone, iPad, Mac or Vision Pro), open Convolution → Settings → Device Setup, take a photo of its code, and pick it here.")
         #endif
     }
 }

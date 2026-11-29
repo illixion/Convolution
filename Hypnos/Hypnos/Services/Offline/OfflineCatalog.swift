@@ -33,10 +33,10 @@ enum OfflineMediaType: String, CaseIterable, Identifiable, Codable {
 
     var label: String {
         switch self {
-        case .pictures: return "Pictures"
-        case .videos: return "Videos"
-        case .films: return "Films & Shows"
-        case .models: return "3D Models"
+        case .pictures: return String(localized: "Pictures", comment: "On This Device: a kind of media")
+        case .videos: return String(localized: "Videos", comment: "On This Device: a kind of media")
+        case .films: return String(localized: "Films & Shows", comment: "On This Device: a kind of media")
+        case .models: return String(localized: "3D Models", comment: "On This Device: a kind of media")
         }
     }
 

@@ -66,9 +66,9 @@ enum JellyfinAuthError: Error, LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .invalidServerURL: return "Enter a valid Jellyfin server URL first."
-        case .http(let status): return "Sign-in failed (HTTP \(status))."
-        case .decodeFailed: return "Unexpected response from the server."
+        case .invalidServerURL: return String(localized: "Enter a valid Jellyfin server URL first.", comment: "Jellyfin sign-in error")
+        case .http(let status): return String(localized: "Sign-in failed (HTTP \(status)).", comment: "Jellyfin sign-in error; the argument is an HTTP status code")
+        case .decodeFailed: return String(localized: "The server's response wasn't what was expected.", comment: "Jellyfin sign-in error")
         }
     }
 }

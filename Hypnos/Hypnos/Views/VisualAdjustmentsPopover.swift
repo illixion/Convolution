@@ -15,6 +15,14 @@ struct VisualAdjustmentsPopover: View {
         case current = "Current"
         case global = "Global"
         case viewer = "Viewer"
+
+        var title: LocalizedStringKey {
+            switch self {
+            case .current: "Current"
+            case .global: "Global"
+            case .viewer: "Viewer"
+            }
+        }
     }
 
     @State private var selectedTab: Tab = .current
@@ -110,9 +118,9 @@ struct VisualAdjustmentsPopover: View {
 
     var body: some View {
         VStack(spacing: 16) {
-            Picker("", selection: $selectedTab) {
+            Picker(String(), selection: $selectedTab) {
                 ForEach(visibleTabs, id: \.self) { tab in
-                    Text(tab.rawValue).tag(tab)
+                    Text(tab.title).tag(tab)
                 }
             }
             .pickerStyle(.segmented)
@@ -435,7 +443,7 @@ struct VisualAdjustmentsPopover: View {
     @ViewBuilder
     private func actionToggle(
         icon: String,
-        tooltip: String,
+        tooltip: LocalizedStringKey,
         isActive: Bool,
         isProcessing: Bool,
         action: @escaping () -> Void
@@ -468,7 +476,7 @@ struct VisualAdjustmentsPopover: View {
 
     @ViewBuilder
     private func adjustmentSlider(
-        label: String,
+        label: LocalizedStringKey,
         value: Binding<Double>,
         range: ClosedRange<Double>,
         defaultValue: Double,
@@ -547,12 +555,8 @@ struct VisualAdjustmentsPopover: View {
 
     /// Format slideshow delay as human-readable string
     private func formatDelay(_ seconds: TimeInterval) -> String {
-        if seconds >= 60 {
-            let mins = Int(seconds) / 60
-            let secs = Int(seconds) % 60
-            return secs > 0 ? "\(mins)m \(secs)s" : "\(mins)m"
-        }
-        return "\(Int(seconds))s"
+        // "1m 30s", in the reader's language.
+        Duration.seconds(Int(seconds)).formatted(.units(allowed: [.minutes, .seconds], width: .narrow))
     }
 
     /// Format a slider value for display, showing "+/-" prefix for brightness-style values.

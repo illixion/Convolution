@@ -19,9 +19,9 @@ enum ThumbnailStyle: String, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .flat: return "Flat"
-        case .diorama: return "Diorama"
-        case .depth: return "3D Depth"
+        case .flat: return String(localized: "Flat", comment: "Thumbnail style option")
+        case .diorama: return String(localized: "Diorama", comment: "Thumbnail style option")
+        case .depth: return String(localized: "3D Depth", comment: "Thumbnail style option")
         }
     }
 }

@@ -99,14 +99,14 @@ struct WelcomeSourcesPage: View {
         ) {
             switch photosStatus {
             case .authorized:
-                statusLine("Full library access granted", symbol: "checkmark.circle.fill", tint: .green)
+                statusLine(String(localized: "Full library access granted"), symbol: "checkmark.circle.fill", tint: .green)
             case .limited:
-                statusLine("Access limited to the photos you picked", symbol: "checkmark.circle", tint: .yellow)
+                statusLine(String(localized: "Access limited to the photos you picked"), symbol: "checkmark.circle", tint: .yellow)
                 Text("Choose more any time in Settings → Privacy & Security → Photos.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             case .denied, .restricted:
-                statusLine("Access denied", symbol: "xmark.circle", tint: .red)
+                statusLine(String(localized: "Access denied"), symbol: "xmark.circle", tint: .red)
                 Text("Grant access in Settings → Privacy & Security → Photos.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -167,7 +167,7 @@ struct WelcomeSourcesPage: View {
     @ViewBuilder
     private var serverForm: some View {
         VStack(alignment: .leading, spacing: 12) {
-            TextField("http://stash.local:9999", text: $draftServerURL)
+            TextField(String("http://stash.local:9999"), text: $draftServerURL)
                 .textFieldTapTarget()
                 .accessibilityIdentifier(A11y.Welcome.serverURLField)
                 .roundedTextFieldStyle()
@@ -208,7 +208,7 @@ struct WelcomeSourcesPage: View {
 
                 switch serverState {
                 case .connected(let count):
-                    statusLine("Connected — \(count) image\(count == 1 ? "" : "s")",
+                    statusLine(String(localized: "Connected — \(count) images", comment: "The Stash server answered; the argument is how many images it has."),
                                symbol: "checkmark.circle.fill", tint: .green)
                 case .failed(let message):
                     statusLine(message, symbol: "exclamationmark.triangle.fill", tint: .orange)
@@ -241,7 +241,7 @@ struct WelcomeSourcesPage: View {
             isDone: backupImporter.didImport
         ) {
             if backupImporter.didImport {
-                statusLine("Settings restored", symbol: "checkmark.circle.fill", tint: .green)
+                statusLine(String(localized: "Settings restored"), symbol: "checkmark.circle.fill", tint: .green)
             } else {
                 Button("Choose Backup File…") { backupImporter.pickFile() }
                     .buttonStyle(.bordered)
@@ -264,8 +264,8 @@ struct WelcomeSourcesPage: View {
 /// One setup option: an icon, a claim, and whatever it takes to act on it.
 struct WelcomeSetupCard<Content: View>: View {
     let symbol: String
-    let title: String
-    let summary: String
+    let title: LocalizedStringKey
+    let summary: LocalizedStringKey
     let isDone: Bool
     @ViewBuilder let content: () -> Content
 

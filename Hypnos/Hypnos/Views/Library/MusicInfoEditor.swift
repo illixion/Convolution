@@ -74,7 +74,11 @@ struct MusicInfoEditorSheet: View {
         #endif
         .confirmationDialog("Re-read “\(item.Name)” from its file?", isPresented: $confirmingRevert, titleVisibility: .visible) {
             Button("Discard My Edits", role: .destructive) { Task { await revert() } }
-        } message: { Text("Your edits to this \(isSong ? "song" : isAlbum ? "album" : "artist") are replaced by what the file says.") }
+        } message: {
+            if isSong { Text("Your edits to this song are replaced by what the file says.") }
+            else if isAlbum { Text("Your edits to this album are replaced by what the file says.") }
+            else { Text("Your edits to this artist are replaced by what the file says.") }
+        }
     }
 
     private var form: some View {
@@ -117,7 +121,7 @@ struct MusicInfoEditorSheet: View {
     }
 
     @ViewBuilder
-    private func field(_ title: String, _ text: Binding<String>, prompt: String? = nil, numeric: Bool = false) -> some View {
+    private func field(_ title: LocalizedStringKey, _ text: Binding<String>, prompt: LocalizedStringKey? = nil, numeric: Bool = false) -> some View {
         TextField(title, text: text, prompt: prompt.map { Text($0) })
             #if os(iOS) || os(visionOS)
             .keyboardType(numeric ? .numberPad : .default)
@@ -134,7 +138,7 @@ struct MusicInfoEditorSheet: View {
 
     private func load() async {
         guard actions.isAdministrator else { phase = .failed(MusicServerError.notAdministrator.localizedDescription); return }
-        guard let library = LibraryService.current() else { phase = .failed("Configure Jellyfin in Settings first."); return }
+        guard let library = LibraryService.current() else { phase = .failed(String(localized: "Configure Jellyfin in Settings first.")); return }
         do {
             let data = try await library.musicEditableItem(id: item.id)
             guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw MusicServerError.notAdministrator }
@@ -194,7 +198,7 @@ struct MusicInfoEditorSheet: View {
         do {
             try await library.saveMusicItem(id: item.id, json: try JSONSerialization.data(withJSONObject: object))
             actions.libraryChanged(namesChanged: true)
-            actions.post("Saved “\(draft.name)”")
+            actions.post(String(localized: "Saved “\(draft.name)”", comment: "Notice; the argument is a song, album or artist name"))
             dismiss()
         } catch JellyfinHTTP.Failure.http(403) {
             phase = .failed(MusicServerError.notAdministrator.localizedDescription)
@@ -206,7 +210,7 @@ struct MusicInfoEditorSheet: View {
         isWorking = true; defer { isWorking = false }
         do {
             try await library.refreshMusicMetadata(id: item.id, replaceAll: false)
-            actions.post(keepEdits ? "Refreshing. Your edits stay." : "Refreshing from the file…")
+            actions.post(keepEdits ? String(localized: "Refreshing. Your edits stay.") : String(localized: "Refreshing from the file…"))
             try? await Task.sleep(for: .seconds(2))
             actions.libraryChanged(namesChanged: true)
         } catch { actions.post(error.localizedDescription) }
@@ -225,7 +229,7 @@ struct MusicInfoEditorSheet: View {
             object["Tags"] = [String]()
             try await library.saveMusicItem(id: item.id, json: try JSONSerialization.data(withJSONObject: object))
             try await library.refreshMusicMetadata(id: item.id, replaceAll: true)
-            actions.post("Re-reading “\(item.Name)” from its file…")
+            actions.post(String(localized: "Re-reading “\(item.Name)” from its file…", comment: "Notice; the argument is a song, album or artist name"))
             try? await Task.sleep(for: .seconds(3))
             actions.libraryChanged(namesChanged: true)
             dismiss()

@@ -80,6 +80,8 @@ struct SleepTimerAccessoryPicker: View {
         }
     }
 
+    private static let noRoom = String(localized: "No Room", comment: "Group of accessories not assigned to a room")
+
     private struct RoomSection {
         let room: String
         let entities: [HAEntity]
@@ -92,12 +94,12 @@ struct SleepTimerAccessoryPicker: View {
                 && (query.isEmpty || entity.friendlyName.localizedCaseInsensitiveContains(query)
                     || (backend.areaName(forEntity: entity.entityId) ?? "").localizedCaseInsensitiveContains(query))
         }
-        let byRoom = Dictionary(grouping: found) { backend.areaName(forEntity: $0.entityId) ?? "No Room" }
+        let byRoom = Dictionary(grouping: found) { backend.areaName(forEntity: $0.entityId) ?? Self.noRoom }
         return byRoom
             .map { RoomSection(room: $0.key, entities: $0.value.sorted { $0.friendlyName.localizedStandardCompare($1.friendlyName) == .orderedAscending }) }
             .sorted { lhs, rhs in
                 // "No Room" last, the rest alphabetical.
-                if (lhs.room == "No Room") != (rhs.room == "No Room") { return rhs.room == "No Room" }
+                if (lhs.room == Self.noRoom) != (rhs.room == Self.noRoom) { return rhs.room == Self.noRoom }
                 return lhs.room.localizedStandardCompare(rhs.room) == .orderedAscending
             }
     }
@@ -144,7 +146,7 @@ struct SleepTimerActionEditor: View {
                         select(option)
                     } label: {
                         HStack {
-                            Text(option.isLevel ? "Brightness or Position" : option.title)
+                            Text(option.isLevel ? String(localized: "Brightness or Position") : option.title)
                             Spacer()
                             if option.sameKind(as: target.state) { Image(systemName: "checkmark") }
                         }
@@ -153,7 +155,7 @@ struct SleepTimerActionEditor: View {
                 }
                 if case .level(let percent) = target.state {
                     Picker("Level", selection: Binding(get: { percent }, set: { target.state = .level($0) })) {
-                        ForEach(Self.levels, id: \.self) { Text("\($0)%").tag($0) }
+                        ForEach(Self.levels, id: \.self) { Text(verbatim: "\($0)%").tag($0) }
                     }
                 }
             }

@@ -30,9 +30,9 @@ enum DeviceSetupFile {
     /// Who the file says it is from ("Convolution on Apple Vision Pro"), readable without the words.
     static var sender: String {
         #if canImport(UIKit)
-        "Convolution on \(UIDevice.current.name)"
+        String(localized: "Convolution on \(UIDevice.current.name)", comment: "Who a setup file is from; the argument is the device's name.")
         #else
-        "Convolution on \(Host.current().localizedName ?? "a Mac")"
+        String(localized: "Convolution on \(Host.current().localizedName ?? String(localized: "a Mac"))", comment: "Who a setup file is from; the argument is the device's name.")
         #endif
     }
 

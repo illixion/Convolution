@@ -44,7 +44,7 @@ struct CacheSettingsSection: View {
                     preset = option
                 } label: {
                     HStack {
-                        Text("\(option.label) (\(formatBytes(totalAllowance(option))))")
+                        Text(verbatim: "\(option.label) (\(formatBytes(totalAllowance(option))))")
                         Spacer()
                         if option == preset { Image(systemName: "checkmark") }
                     }
@@ -83,7 +83,7 @@ struct CacheSettingsSection: View {
         Section {
             Picker("Cache Size", selection: $preset) {
                 ForEach(CacheSizePreset.allCases) { preset in
-                    Text("\(preset.label) (\(formatBytes(totalAllowance(preset))))").tag(preset)
+                    Text(verbatim: "\(preset.label) (\(formatBytes(totalAllowance(preset))))").tag(preset)
                 }
             }
             .pickerStyle(.menu)

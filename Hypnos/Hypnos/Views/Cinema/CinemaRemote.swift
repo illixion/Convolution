@@ -47,16 +47,16 @@ final class CinemaRemote: SleeveRemote {
         // Match the hold on the regular visionOS player controls.
         var page = RAVESleevePresets.mediaRemote(skipSeconds: CinemaRemote.skipSeconds, seekHoldSeconds: 0.4)
         page.rows.removeAll { row in row.contains { $0.id == Tile.title } }
-        let controls = RAVESleevePage("cinema.controls", title: "Cinema", rows: [
+        let controls = RAVESleevePage("cinema.controls", title: String(localized: "Cinema", comment: "Page of the forearm remote"), rows: [
             [RAVESleeveTile(Tile.volume, .slider(RAVESleeveAction(RAVESleevePresets.MediaAction.volume)),
-                            label: "Volume", span: 4)],
+                            label: String(localized: "Volume"), span: 4)],
             [RAVESleeveTile(SpaceTile.stabilization, .slider(RAVESleeveAction(SpaceAction.stabilization)),
-                            label: "Stabilization", span: 4)],
+                            label: String(localized: "Stabilization", comment: "How steady the head-locked picture stays"), span: 4)],
             [
                 RAVESleeveTile(SpaceTile.recenter, .button(RAVESleeveAction(SpaceAction.recenter)),
-                               label: "Recenter", icon: "scope", span: 2),
+                               label: String(localized: "Recenter", comment: "Button"), icon: "scope", span: 2),
                 RAVESleeveTile(SpaceTile.window, .button(RAVESleeveAction(SpaceAction.window)),
-                               label: "Window", icon: "macwindow", span: 2),
+                               label: String(localized: "Window", comment: "Forearm remote button: return the video to its window"), icon: "macwindow", span: 2),
             ],
         ])
         return RAVESleeveLayout(outer: [page], inner: [controls])
@@ -98,13 +98,13 @@ final class CinemaRemote: SleeveRemote {
             disabled: !seekable))
         set(wearer, Tile.back, RAVESleeveTileState(disabled: !seekable))
         set(wearer, Tile.forward, RAVESleeveTileState(disabled: !seekable))
-        set(wearer, Tile.playPause, RAVESleeveTileState(isOn: player.isPlaying, text: player.isPlaying ? "Pause" : "Play"))
+        set(wearer, Tile.playPause, RAVESleeveTileState(isOn: player.isPlaying, text: player.isPlaying ? String(localized: "Pause") : String(localized: "Play", comment: "Button")))
         set(wearer, Tile.next, RAVESleeveTileState(disabled: !player.canPlayNext))
         set(wearer, Tile.volume, RAVESleeveTileState(fraction: Float(player.volume),
-                                                     text: player.isMuted ? "Muted" : "Volume \(Int((player.volume * 100).rounded()))%"))
+                                                     text: player.isMuted ? String(localized: "Muted") : String(localized: "Volume \(Int((player.volume * 100).rounded()))%", comment: "Forearm remote volume tile")))
         set(wearer, SpaceTile.stabilization, RAVESleeveTileState(
             fraction: Cinema.shared.hudStabilization,
-            text: "Stabilization \(Int((Cinema.shared.hudStabilization * 100).rounded()))%",
+            text: String(localized: "Stabilization \(Int((Cinema.shared.hudStabilization * 100).rounded()))%", comment: "Forearm remote stabilization tile"),
             disabled: Cinema.shared.mode != .hud))
     }
 

@@ -1073,7 +1073,7 @@ final class VideoWindowModel {
             track.onFallingBehind = { [weak self] in
                 Task { @MainActor in
                     guard let self, self.video.identity == identity else { return }
-                    self.showQualityNotice("Compute Assistance can't keep up with AI 3D here, so this device is making the depth.")
+                    self.showQualityNotice(String(localized: "Compute Assistance can't keep up with AI 3D here, so this device is making the depth.", comment: "Video window notice"))
                 }
             }
             self.depthTrack = track
@@ -1403,7 +1403,7 @@ final class VideoWindowModel {
                   !self.hasPresentedVideo, self.playbackFailure == nil else { return }
             if self.playbackRenderer == .webKit, self.canUseTranscodedStream,
                self.switchToTranscodedStream(reason: "WebKit produced no frame before the startup timeout") {
-                self.showQualityNotice("The original stream did not start. The server is converting it.")
+                self.showQualityNotice(String(localized: "The original stream didn't start. The server is converting it.", comment: "Video window notice"))
                 return
             }
             AppLogger.videoWindow.error("[\(self.videoDisplayName, privacy: .private(mask: .hash))] no picture after \(Self.loadStallTimeout, privacy: .public)")
@@ -1772,7 +1772,7 @@ final class VideoWindowModel {
     /// or on open when a completed conversion already exists (restore).
     var showDepthReadyPrompt = false
     /// Pill label — "ready" (conversion just finished) vs "available" (restore).
-    var depthReadyPromptMessage = "3D version ready"
+    var depthReadyPromptMessage = String(localized: "3D version ready", comment: "Pill shown when a video's 3D conversion has finished")
     /// Non-nil while the conversion-failed alert is up.
     var depthConversionFailureMessage: String?
     /// Playhead captured when fake-3D is engaged so the stereo player resumes
@@ -1997,7 +1997,7 @@ final class VideoWindowModel {
 
     /// Called when the conversion manager reports a completion for this video,
     /// or with the "available" message when opening an already-converted video.
-    func presentDepthReadyPrompt(message: String = "3D version ready") {
+    func presentDepthReadyPrompt(message: String = String(localized: "3D version ready", comment: "Pill shown when a video's 3D conversion has finished")) {
         // Already watching from the cache — nothing to offer.
         if shouldUsePseudo3D, case .cached = pseudo3DDepthMode { return }
         // The progressive monitor engages it on its next poll (from 2D or
@@ -2076,7 +2076,7 @@ final class VideoWindowModel {
             // The transcode isn't AVFoundation-playable either (a server that
             // only offers the non-seekable /stream.mp4 lands here). Say so
             // rather than leaving a menu item that silently does nothing.
-            depthConversionFailureMessage = "AI 3D isn't available for this video: the server's transcode of it can't be decoded here. HLS transcoding must be available on the server."
+            depthConversionFailureMessage = String(localized: "AI 3D isn't available for this video: the server's transcode of it can't be decoded here. HLS transcoding must be available on the server.", comment: "Alert message")
             return
         }
         pseudo3DDepthMode = pending.depthMode
@@ -2214,7 +2214,7 @@ final class VideoWindowModel {
         guard !pictureNeedsSystemRenderer else { return }
         pictureNeedsSystemRenderer = true
         AppLogger.videoWindow.info("Dolby Vision profile 5 picture: 3D is unavailable, playing in 2D")
-        showQualityNotice("This Dolby Vision video plays in 2D only. 3D needs a converted copy from the server.")
+        showQualityNotice(String(localized: "This video's HDR format plays in 2D only. 3D needs a converted copy from the server.", comment: "Notice when a video's HDR picture can only be shown by the system player."))
     }
 
     func forceWebKitPlayback() {
@@ -2235,7 +2235,7 @@ final class VideoWindowModel {
             // read does not make a previously playing MKV unsupported: keep
             // its renderer/session and offer Retry at the current position.
             pauseCommand?()
-            reportPlaybackFailure("The connection was interrupted. Check your network, then retry to continue from this position.")
+            reportPlaybackFailure(String(localized: "The connection was interrupted. Check your network, then retry to continue from this position.", comment: "Playback error"))
             return
         }
         #if HYPNOS_YOUTUBE
@@ -2245,8 +2245,8 @@ final class VideoWindowModel {
         if dropYouTubeDirectFormats(reason: "the native player couldn't play the composed formats") { return }
         #endif
         notePlaybackRefusal(remuxedStreamURL != nil
-            ? "the native player failed on the remux made on this device"
-            : "the native player couldn't play the file")
+            ? String(localized: "the native player failed on the remux made on this device", comment: "Playback info: a reason, listed under Why (its first letter is capitalized)")
+            : String(localized: "the native player couldn't play the file", comment: "Playback info: a reason, listed under Why (its first letter is capitalized)"))
         if remuxedStreamURL != nil {
             // The remux opened but didn't play: the original goes to WebKit.
             AppLogger.remux.error("[\(self.videoDisplayName, privacy: .private(mask: .hash))] the native player failed on the remux; falling back")
@@ -2281,17 +2281,17 @@ final class VideoWindowModel {
     /// its network retries are exhausted). Falls forward to the transcode; with
     /// no transcode available the player keeps its own retry behaviour.
     func handleSourceUnplayable() {
-        notePlaybackRefusal("the web player couldn't decode it either")
+        notePlaybackRefusal(String(localized: "the web player couldn't decode it either", comment: "Playback info: a reason, listed under Why (its first letter is capitalized)"))
         guard !switchToTranscodedStream(reason: "original file is not decodable by WebKit") else {
             // The silent fallback: say so, under the window.
-            showQualityNotice("This video can't play here as it is. The server is converting it.")
+            showQualityNotice(String(localized: "This video can't play here as it is. The server is converting it.", comment: "Video window notice"))
             return
         }
-        reportPlaybackFailure("The server didn't send a video this device can play. Check that the server is reachable and that you're still signed in.")
+        reportPlaybackFailure(String(localized: "The server didn't send a video this device can play. Check that the server is reachable and that you're still signed in.", comment: "Playback error"))
     }
 
     /// Why a 3D video plays flat (`live3DUnavailable`).
-    private static let live3DUnavailableNotice = "This video can't play in 3D here: its format needs a transcode from the server, and none is available. Playing in 2D."
+    private static var live3DUnavailableNotice: String { String(localized: "This video can't play in 3D here: its format needs a transcode from the server, and none is available. Playing in 2D.", comment: "Video window notice") }
 
     func resolvePlaybackRenderer() {
         playbackRendererTask?.cancel()
@@ -2357,12 +2357,12 @@ final class VideoWindowModel {
                 if !opensNatively {
                     if let remuxSource, remuxed == nil {
                         let why = MatroskaRemuxService.shared.declineReason(for: remuxSource)
-                            ?? "it couldn't be read"
-                        self.notePlaybackRefusal("the remux on this device declined it: \(why)")
+                            ?? String(localized: "it couldn't be read", comment: "Why the on-device remux declined a file")
+                        self.notePlaybackRefusal(String(localized: "the remux on this device declined it: \(why)", comment: "Playback info: a reason, listed under Why; the argument says why, such as 'it couldn\'t be read'"))
                     } else if remuxSource == nil {
                         self.notePlaybackRefusal(onTranscode
-                            ? "the native player can't open the server's stream"
-                            : "the native player can't open this file")
+                            ? String(localized: "the native player can't open the server's stream", comment: "Playback info: a reason, listed under Why (its first letter is capitalized)")
+                            : String(localized: "the native player can't open this file", comment: "Playback info: a reason, listed under Why (its first letter is capitalized)"))
                     }
                 }
                 if let reindexed, remuxed == nil {
@@ -2450,7 +2450,7 @@ final class VideoWindowModel {
     private func offerCached3DIfAvailable() {
         guard !pseudo3DEnabled, !shouldUse3DMode, pseudo3DAvailable,
               DepthCacheStore.engageEntry(videoIdentity: video.identity) != nil else { return }
-        presentDepthReadyPrompt(message: "3D version available")
+        presentDepthReadyPrompt(message: String(localized: "3D version available", comment: "Pill shown on opening a video whose 3D conversion already exists"))
     }
 
     private func authenticatedURL(_ url: URL) -> URL {

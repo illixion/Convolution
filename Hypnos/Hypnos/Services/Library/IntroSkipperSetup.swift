@@ -158,7 +158,7 @@ final class IntroSkipperSetup {
             guard let package = packages.first(where: { $0.guid?.replacingOccurrences(of: "-", with: "").lowercased() == Self.pluginId }),
                   !(package.versions ?? []).isEmpty
             else {
-                error = "Intro Skipper has no build for this server's version of Jellyfin yet."
+                error = String(localized: "Intro Skipper has no build for this server's version of Jellyfin yet.", comment: "Intro Skipper setup error; Intro Skipper is a Jellyfin plugin, Dashboard → Plugins is a page in Jellyfin's web interface")
                 return
             }
             _ = try await http.data("Packages/Installed/\(Self.pluginName)", query: [
@@ -172,10 +172,10 @@ final class IntroSkipperSetup {
                 if status != .missing && status != .unknown { return }
                 try await Task.sleep(for: .seconds(2))
             }
-            error = "The server took the request but hasn't finished installing. Check Dashboard → Plugins on the server."
+            error = String(localized: "The server took the request but hasn't finished installing. Check Dashboard → Plugins on the server.", comment: "Intro Skipper setup error; Intro Skipper is a Jellyfin plugin, Dashboard → Plugins is a page in Jellyfin's web interface")
         } catch {
             AppLogger.library.error("Intro Skipper install failed: \(error.localizedDescription) (\(error.logCode, privacy: .public))")
-            self.error = "Couldn't install Intro Skipper: \(error.localizedDescription)"
+            self.error = String(localized: "Couldn't install Intro Skipper: \(error.localizedDescription)", comment: "Intro Skipper setup error; Intro Skipper is a Jellyfin plugin, Dashboard → Plugins is a page in Jellyfin's web interface")
         }
     }
 
@@ -189,7 +189,7 @@ final class IntroSkipperSetup {
         do {
             _ = try await http.data("System/Restart", method: "POST")
         } catch {
-            self.error = "Couldn't restart the server: \(error.localizedDescription)"
+            self.error = String(localized: "Couldn't restart the server: \(error.localizedDescription)", comment: "Intro Skipper setup error; Intro Skipper is a Jellyfin plugin, Dashboard → Plugins is a page in Jellyfin's web interface")
             return
         }
         // It keeps answering for a moment before it goes down.
@@ -200,7 +200,7 @@ final class IntroSkipperSetup {
         }
         await refresh(force: true)
         if status == .needsRestart {
-            error = "The server is back but hasn't loaded Intro Skipper. Check Dashboard → Plugins on the server."
+            error = String(localized: "The server is back but hasn't loaded Intro Skipper. Check Dashboard → Plugins on the server.", comment: "Intro Skipper setup error; Intro Skipper is a Jellyfin plugin, Dashboard → Plugins is a page in Jellyfin's web interface")
         }
     }
 
@@ -212,13 +212,13 @@ final class IntroSkipperSetup {
         defer { work = nil }
         do {
             guard let task = try await analysisTask(http), let id = task.Id else {
-                error = "The server doesn't list Intro Skipper's analysis task. Restart it, then try again."
+                error = String(localized: "The server doesn't list Intro Skipper's analysis task. Restart it, then try again.", comment: "Intro Skipper setup error; Intro Skipper is a Jellyfin plugin, Dashboard → Plugins is a page in Jellyfin's web interface")
                 return
             }
             _ = try await http.data("ScheduledTasks/Running/\(id)", method: "POST")
             analysis = Analysis(isRunning: true, progress: nil, lastRun: analysis?.lastRun)
         } catch {
-            self.error = "Couldn't start the analysis: \(error.localizedDescription)"
+            self.error = String(localized: "Couldn't start the analysis: \(error.localizedDescription)", comment: "Intro Skipper setup error; Intro Skipper is a Jellyfin plugin, Dashboard → Plugins is a page in Jellyfin's web interface")
         }
     }
 

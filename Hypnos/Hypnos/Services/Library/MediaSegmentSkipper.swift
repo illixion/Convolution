@@ -197,7 +197,7 @@ final class MediaSegmentSkipper {
     /// few seconds. `name` overrides the segment's own ("Sponsor").
     func noteSkipped(_ segment: LibraryMediaSegment, from time: Double, name: String? = nil) {
         let undo = Undo(segment: segment, returnTo: max(0, min(time, segment.endSeconds)),
-                        title: "Skipped \(name ?? segment.name)",
+                        title: String(localized: "Skipped \(name ?? segment.name)", comment: "Player: a skip that can be undone; the argument is the skipped part, such as Intro or Credits"),
                         deadline: .now.addingTimeInterval(LibrarySegmentSkipPolicy.undoSeconds),
                         segmentID: segmentIDs[segment])
         self.undo = undo

@@ -58,9 +58,9 @@ enum LibrarySource: String, Codable, CaseIterable, Sendable {
 
     var displayName: String {
         switch self {
-        case .photos: return "Photos"
+        case .photos: return String(localized: "Photos", comment: "Library source name")
         case .stash:  return "Stash"
-        case .local:  return "Local Files"
+        case .local:  return String(localized: "Local Files", comment: "Library source name")
         case .nextcloud: return "Nextcloud"
         }
     }

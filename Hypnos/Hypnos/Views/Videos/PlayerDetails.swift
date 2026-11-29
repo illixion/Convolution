@@ -82,7 +82,7 @@ extension PlayerDetails {
             facts.append("\(width) × \(height)")
         }
         if video.isStereoscopic { facts.append("3D") }
-        if let fileName = video.fileName, fileName != title { rows.append(Row(label: "File", value: fileName)) }
+        if let fileName = video.fileName, fileName != title { rows.append(Row(label: String(localized: "File", comment: "Details row: the file name"), value: fileName)) }
         if !video.streamURL.isFileURL, LibraryPlaybackCoordinator.jellyfinItemId(fromVideoIdentity: video.identity) == nil {
             artworkURL = video.thumbnailURL
         }
@@ -94,7 +94,7 @@ extension PlayerDetails {
         if item.kind == .episode {
             context = item.seriesName
             if let season = item.seasonNumber, let episode = item.episodeNumber {
-                subtitle = "Season \(season), Episode \(episode)"
+                subtitle = String(localized: "Season \(season), Episode \(episode)")
             }
         }
         if let year = item.year { facts.append(String(year)) }
@@ -103,11 +103,11 @@ extension PlayerDetails {
         if let score = item.communityRating { facts.append(String(format: "★ %.1f", score)) }
         if item.stereoFormat != nil { facts.append("3D") }
         overview = item.overview?.nilIfEmpty
-        if !item.genres.isEmpty { rows.append(Row(label: "Genres", value: item.genres.joined(separator: ", "))) }
+        if !item.genres.isEmpty { rows.append(Row(label: String(localized: "Genres"), value: item.genres.joined(separator: ", "))) }
     }
 
     init(scene: SceneDetail, video: GalleryVideo) {
-        self.init(title: scene.title?.nilIfEmpty ?? video.title?.nilIfEmpty ?? scene.filePath.map { URL(fileURLWithPath: $0).lastPathComponent } ?? "Video")
+        self.init(title: scene.title?.nilIfEmpty ?? video.title?.nilIfEmpty ?? scene.filePath.map { URL(fileURLWithPath: $0).lastPathComponent } ?? String(localized: "Video", comment: "Title of a video that has no name"))
         context = scene.studio?.name
         subtitle = scene.date?.nilIfEmpty
         if let duration = scene.duration, duration > 0 { facts.append(Self.runtime(duration)) }
@@ -115,14 +115,14 @@ extension PlayerDetails {
         if let rating = scene.rating100 { facts.append(String(format: "★ %.1f", Double(rating) / 20)) }
         overview = scene.details?.nilIfEmpty
         if !scene.performers.isEmpty {
-            rows.append(Row(label: "Performers", value: scene.performers.map(\.name).joined(separator: ", ")))
+            rows.append(Row(label: String(localized: "Performers", comment: "Stash performers"), value: scene.performers.map(\.name).joined(separator: ", ")))
         }
-        if !scene.tags.isEmpty { rows.append(Row(label: "Tags", value: scene.tags.map(\.name).joined(separator: ", "))) }
-        if let director = scene.director?.nilIfEmpty { rows.append(Row(label: "Director", value: director)) }
+        if !scene.tags.isEmpty { rows.append(Row(label: String(localized: "Tags"), value: scene.tags.map(\.name).joined(separator: ", "))) }
+        if let director = scene.director?.nilIfEmpty { rows.append(Row(label: String(localized: "Director"), value: director)) }
         let picture = [scene.videoCodec?.uppercased(), scene.frameRate.map { String(format: "%.3g fps", $0) }]
             .compactMap { $0 }
-        if !picture.isEmpty { rows.append(Row(label: "Picture", value: picture.joined(separator: " · "))) }
-        if let path = scene.filePath { rows.append(Row(label: "File", value: URL(fileURLWithPath: path).lastPathComponent)) }
+        if !picture.isEmpty { rows.append(Row(label: String(localized: "Picture", comment: "Details row: the video's codec and frame rate"), value: picture.joined(separator: " · "))) }
+        if let path = scene.filePath { rows.append(Row(label: String(localized: "File", comment: "Details row: the file name"), value: URL(fileURLWithPath: path).lastPathComponent)) }
         artworkURL = video.thumbnailURL
     }
 
@@ -150,8 +150,10 @@ extension PlayerDetails {
 
     static func runtime(_ seconds: Double) -> String {
         let minutes = Int((seconds / 60).rounded())
-        if minutes < 60 { return "\(max(minutes, 1)) min" }
-        return minutes % 60 == 0 ? "\(minutes / 60) h" : "\(minutes / 60) h \(minutes % 60) min"
+        if minutes < 60 { return String(localized: "\(max(minutes, 1)) min", comment: "Runtime in minutes") }
+        return minutes % 60 == 0
+            ? String(localized: "\(minutes / 60) h", comment: "Runtime in whole hours")
+            : String(localized: "\(minutes / 60) h \(minutes % 60) min", comment: "Runtime in hours and minutes")
     }
 }
 
@@ -231,7 +233,7 @@ struct PlayerTitleButton: View {
             #endif
             .accessibilityIdentifier("player.title")
             .accessibilityHint("Shows the details")
-            .help("Details")
+            .help(Text("Details", comment: "Button that shows a title's details"))
             #if os(tvOS)
             .sheet(isPresented: $showsDetails) {
                 PlayerDetailsView(details: details).frame(width: 1100)

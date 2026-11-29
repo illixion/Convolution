@@ -962,7 +962,7 @@ struct VideoWindowView: View {
                  ? "Couldn't play this video" : "Still waiting for the server")
                 .font(.title3.weight(.semibold))
             Text(windowModel.playbackFailure
-                 ?? "The video hasn't started yet. You can keep waiting, retry, or close the window.")
+                 ?? String(localized: "The video hasn't started yet. You can keep waiting, retry, or close the window."))
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)

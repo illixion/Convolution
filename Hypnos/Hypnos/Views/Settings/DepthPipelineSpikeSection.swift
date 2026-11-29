@@ -25,13 +25,14 @@ struct DepthPipelineSpikeSection: View {
     private static let readableExtensions: Set<String> = ["mp4", "mov", "m4v"]
 
     var body: some View {
-        Section("Depth Pipeline Spike") {
+        // An internal measurement tool: its words stay English, out of the catalog.
+        Section(String("Depth Pipeline Spike")) {
             if videos.isEmpty {
-                Text("Put an MP4/MOV in Documents/Videos (Files app → Convolution → Videos) to have something to measure against.")
+                Text(verbatim: "Put an MP4/MOV in Documents/Videos (Files app → Convolution → Videos) to have something to measure against.")
                     .font(.caption)
                     .foregroundColor(.secondary)
             } else {
-                Picker("Video", selection: $selected) {
+                Picker(String("Video"), selection: $selected) {
                     ForEach(videos, id: \.self) { url in
                         Text(url.lastPathComponent).tag(Optional(url))
                     }
@@ -42,7 +43,7 @@ struct DepthPipelineSpikeSection: View {
             Button {
                 run()
             } label: {
-                Label(isRunning ? "Running…" : "Run Spike", systemImage: "stopwatch")
+                Label(isRunning ? String("Running…") : String("Run Spike"), systemImage: "stopwatch")
             }
             .disabled(isRunning || selected == nil)
 
@@ -57,7 +58,7 @@ struct DepthPipelineSpikeSection: View {
             }
 
             if !lines.isEmpty {
-                platformDisclosureGroup("Results") {
+                platformDisclosureGroup(content: {
                     ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
                         Text(line.isEmpty ? " " : line)
                             .font(.caption.monospaced())
@@ -71,13 +72,13 @@ struct DepthPipelineSpikeSection: View {
                     Button {
                         UIPasteboard.general.string = lines.joined(separator: "\n")
                     } label: {
-                        Label("Copy Results", systemImage: "doc.on.doc")
+                        Label(String("Copy Results"), systemImage: "doc.on.doc")
                     }
                     #endif
-                }
+                }, label: { Text(verbatim: "Results") })
             }
 
-            Text("Measures on this device: depth inference time per installed model, the GPU cost of running the offline edge-aware refinement live, and how many frames ahead of the display AVPlayerItemVideoOutput will serve. Results also go to the Console tab.")
+            Text(verbatim: "Measures on this device: depth inference time per installed model, the GPU cost of running the offline edge-aware refinement live, and how many frames ahead of the display AVPlayerItemVideoOutput will serve. Results also go to the Console tab.")
                 .font(.caption)
                 .foregroundColor(.secondary)
         }

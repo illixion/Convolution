@@ -35,7 +35,7 @@ enum PGSSupFile {
     enum ParseError: LocalizedError {
         case notPGS
 
-        var errorDescription: String? { "The server's subtitle data isn't a PGS (.sup) stream." }
+        var errorDescription: String? { String(localized: "The server's subtitle data isn't a PGS (.sup) stream.", comment: "Subtitle error") }
     }
 
     /// Finds where display sets end in a `.sup` file arriving a byte at a

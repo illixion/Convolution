@@ -196,14 +196,16 @@ enum LibraryFormat {
     /// "1 hr 42 min", "42 min".
     static func runtime(_ seconds: Double) -> String {
         let minutes = max(1, Int((seconds / 60).rounded()))
-        guard minutes >= 60 else { return "\(minutes) min" }
+        guard minutes >= 60 else { return String(localized: "\(minutes) min", comment: "Runtime in minutes") }
         let hours = minutes / 60, rest = minutes % 60
-        return rest == 0 ? "\(hours) hr" : "\(hours) hr \(rest) min"
+        return rest == 0
+            ? String(localized: "\(hours) hr", comment: "Runtime in whole hours")
+            : String(localized: "\(hours) hr \(rest) min", comment: "Runtime in hours and minutes")
     }
 
     /// "42 min left".
     static func remaining(_ seconds: Double) -> String {
-        "\(runtime(seconds)) left"
+        String(localized: "\(runtime(seconds)) left", comment: "Time left to watch; the argument is a runtime such as 42 min")
     }
 
     /// The facts line under a title: kind-appropriate, never empty strings.
@@ -213,7 +215,7 @@ enum LibraryFormat {
         case .episode:
             if let label = item.episodeLabel { facts.append(label) }
         case .series:
-            facts.append("TV Show")
+            facts.append(String(localized: "TV Show"))
         default:
             break
         }

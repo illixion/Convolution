@@ -218,7 +218,7 @@ final class ForearmSleeve {
     private func startHands() {
         guard hostHands == nil, handSession == nil else { return }
         guard HandTrackingProvider.isSupported else {
-            handsStatus = "Hand tracking isn't available here"
+            handsStatus = String(localized: "Hand tracking isn't available here")
             return
         }
         let session = ARKitSession()
@@ -226,13 +226,13 @@ final class ForearmSleeve {
         // The cinema tracks the head itself; the photo HUD's space doesn't.
         let world = spaceHeadPose == nil ? WorldTrackingProvider() : nil
         handSession = session
-        handsStatus = "Waiting for hand tracking"
+        handsStatus = String(localized: "Waiting for hand tracking")
         Task { @MainActor [weak self] in
             let answer = await session.requestAuthorization(for: [.handTracking])
             guard let self, self.handSession === session else { return }
             guard answer[.handTracking] == .allowed else {
                 self.logger.notice("Sleeve: hand tracking not allowed")
-                self.handsStatus = "Hand tracking isn't allowed for Convolution (Settings › Apps)"
+                self.handsStatus = String(localized: "Hand tracking isn't allowed for Convolution (Settings › Apps)")
                 self.handSession = nil
                 return
             }
@@ -240,7 +240,7 @@ final class ForearmSleeve {
                 try await session.run([feed.provider] + (world.map { [$0] } ?? []))
             } catch {
                 self.logger.error("Sleeve: hand tracking failed: \(error.localizedDescription, privacy: .public)")
-                self.handsStatus = "Hand tracking failed to start"
+                self.handsStatus = String(localized: "Hand tracking failed to start")
                 if self.handSession === session { self.handSession = nil }
                 return
             }
@@ -366,7 +366,7 @@ struct ForearmSleeveSettings: View {
             .pickerStyle(.segmented)
         }
         Text(sleeve.handsStatus
-             ?? "In HUD and Big Screen, turn the back of your forearm toward you for play, seek, skip and volume; in a photo's HUD, for the next picture, 3D and adjustments. Press a tile with your other index finger, or look at it and pinch.")
+             ?? String(localized: "In HUD and Big Screen, turn the back of your forearm toward you for play, seek, skip and volume; in a photo's HUD, for the next picture, 3D and adjustments. Press a tile with your other index finger, or look at it and pinch."))
             .font(.caption)
             .foregroundStyle(.secondary)
     }

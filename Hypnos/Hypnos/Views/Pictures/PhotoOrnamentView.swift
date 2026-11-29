@@ -200,7 +200,7 @@ struct PhotoOrnamentView<ExtraMenuItems: View>: View {
                 .frame(minWidth: 60)
                 .help(windowModel.loadFailure ?? "")
         } else {
-            Text("\(windowModel.currentGalleryPosition) / \(windowModel.galleryImageCount)")
+            Text(verbatim: "\(windowModel.currentGalleryPosition) / \(windowModel.galleryImageCount)")
                 .font(.callout)
                 .foregroundColor(.secondary)
                 .frame(minWidth: 60)
@@ -249,7 +249,7 @@ struct PhotoOrnamentView<ExtraMenuItems: View>: View {
                 // Menus spell the pipeline out; "RK" is only the short form
                 // (the button's tooltip). AI 3D stays last.
                 nativeMenuButton(
-                    title: "RealityKit 3D",
+                    title: String(localized: "RealityKit 3D", comment: "3D menu item: Apple's RealityKit conversion in the window."),
                     icon: "spatial.capture.fill",
                     isChecked: windowModel.desiredViewingMode == .spatial3D && !windowModel.isRawSplatMode,
                     isDisabled: windowModel.spatial3DImageState == .generating && windowModel.desiredViewingMode != .spatial3DImmersive
@@ -259,8 +259,8 @@ struct PhotoOrnamentView<ExtraMenuItems: View>: View {
 
                 nativeMenuButton(
                     title: appModel.fullyImmersive3DMode
-                        ? "RealityKit 3D (Immersive Space)"
-                        : "RealityKit 3D (Window)",
+                        ? String(localized: "RealityKit 3D (Immersive Space)")
+                        : String(localized: "RealityKit 3D (Window)"),
                     icon: "inset.filled.pano",
                     isChecked: windowModel.desiredViewingMode == .spatial3DImmersive && !windowModel.isRawSplatMode,
                     isDisabled: windowModel.spatial3DImageState == .generating && windowModel.desiredViewingMode != .spatial3D
@@ -295,7 +295,7 @@ struct PhotoOrnamentView<ExtraMenuItems: View>: View {
                 #endif
 
                 nativeMenuButton(
-                    title: "Diorama",
+                    title: String(localized: "Diorama", comment: "3D menu item: the picture as layered cut-outs."),
                     icon: "spatial.capture.on.hexagon",
                     isChecked: windowModel.isDioramaMode,
                     isDisabled: windowModel.isAnimatedImage || windowModel.isRealityKitDisplay || windowModel.isProcessingDiorama
@@ -308,7 +308,7 @@ struct PhotoOrnamentView<ExtraMenuItems: View>: View {
                 // Depth from the real-time model on one mesh: engages in
                 // about a second, where RealityKit 3D takes several.
                 nativeMenuButton(
-                    title: windowModel.isAIDepthAvailable ? "AI 3D" : "AI 3D (needs a depth model)",
+                    title: windowModel.isAIDepthAvailable ? String(localized: "AI 3D", comment: "3D menu item: 3D from a depth map an AI model estimates.") : String(localized: "AI 3D (needs a depth model)"),
                     icon: "wand.and.sparkles",
                     isChecked: windowModel.isAIDepthMode,
                     isDisabled: !windowModel.isAIDepthAvailable || windowModel.isAnimatedImage
@@ -340,7 +340,7 @@ struct PhotoOrnamentView<ExtraMenuItems: View>: View {
                     Divider()
 
                     nativeMenuButton(
-                        title: "2D",
+                        title: String(localized: "2D", comment: "3D menu item: back to the flat picture."),
                         icon: "rectangle",
                         isChecked: false
                     ) {
@@ -380,14 +380,14 @@ struct PhotoOrnamentView<ExtraMenuItems: View>: View {
     /// The short form of the mode in force: there's no room for
     /// "RealityKit" in a tooltip.
     private var threeDMenuHelp: String {
-        if windowModel.isAIDepthMode { return "3D: AI 3D" }
-        if windowModel.isDioramaMode { return "3D: Diorama" }
+        if windowModel.isAIDepthMode { return String(localized: "3D: AI 3D", comment: "Tooltip of the 3D menu: the mode in force.") }
+        if windowModel.isDioramaMode { return String(localized: "3D: Diorama", comment: "Tooltip of the 3D menu: the mode in force.") }
         if windowModel.isRawSplatMode {
             return windowModel.desiredViewingMode == .spatial3DImmersive ? "3D: Raw Splat (Immersive)" : "3D: Raw Splat"
         }
         switch windowModel.desiredViewingMode {
-        case .spatial3D: return "3D: RK 3D"
-        case .spatial3DImmersive: return "3D: RK 3D (Immersive)"
+        case .spatial3D: return String(localized: "3D: RK 3D", comment: "Tooltip of the 3D menu: the mode in force. RK is short for RealityKit.")
+        case .spatial3DImmersive: return String(localized: "3D: RK 3D (Immersive)", comment: "Tooltip of the 3D menu: the mode in force. RK is short for RealityKit.")
         default: return "3D"
         }
     }
@@ -433,7 +433,7 @@ struct PhotoOrnamentView<ExtraMenuItems: View>: View {
                 Divider()
             }
             if let detected, detected.projection.isImmersive {
-                vrButton(detected, title: "\(Self.vrTitle(detected)) (from its name)")
+                vrButton(detected, title: String(localized: "\(Self.vrTitle(detected)) (from its name)", comment: "VR photo menu item: the format the file's name suggests, such as VR180 Side by Side."))
                 Divider()
             }
             ForEach(Self.vrChoices, id: \.title) { choice in
@@ -454,12 +454,14 @@ struct PhotoOrnamentView<ExtraMenuItems: View>: View {
     }
 
     private static func vrTitle(_ format: VRFormat) -> String {
-        let packing = switch format.layout?.arrangement {
-        case .sideBySide?: "Side by Side"
-        case .overUnder?: "Over-Under"
-        case nil: "Mono"
+        switch format.layout?.arrangement {
+        case .sideBySide?:
+            String(localized: "\(format.projection.label) Side by Side", comment: "VR photo format: a projection such as VR180, with both eyes side by side.")
+        case .overUnder?:
+            String(localized: "\(format.projection.label) Over-Under", comment: "VR photo format: a projection such as VR180, with one eye above the other.")
+        case nil:
+            String(localized: "\(format.projection.label) Mono", comment: "VR photo format: a projection such as VR360, one picture for both eyes.")
         }
-        return "\(format.projection.label) \(packing)"
     }
 
     private static var vrChoices: [(title: String, format: VRFormat)] {
@@ -497,12 +499,12 @@ struct PhotoOrnamentView<ExtraMenuItems: View>: View {
         let is3D = windowModel.is3DMode
         let activeOverride = is3D ? windowModel.spatial3DResolutionOverride : windowModel.resolutionOverride
         let displayResolution = is3D ? windowModel.currentSpatial3DSourceDimension : windowModel.currentDisplayResolution
-        let helpPrefix = is3D ? "3D Source Resolution" : "Image Resolution"
+        let helpPrefix = is3D ? String(localized: "3D Source Resolution") : String(localized: "Image Resolution")
 
         return Menu {
             Group {
                 nativeMenuButton(
-                    title: "Auto",
+                    title: String(localized: "Auto", comment: "Resolution menu: let the app choose the resolution."),
                     isChecked: activeOverride == nil
                 ) {
                     Task {
@@ -534,7 +536,7 @@ struct PhotoOrnamentView<ExtraMenuItems: View>: View {
             .onAppear { updateOrnamentMenuCount(opened: true) }
             .onDisappear { updateOrnamentMenuCount(opened: false) }
         } label: {
-            Text("\(displayResolution)px")
+            Text(verbatim: "\(displayResolution)px")
                 .font(.caption)
                 .monospacedDigit()
                 .foregroundColor(activeOverride != nil ? .accentColor : .secondary)
@@ -542,13 +544,13 @@ struct PhotoOrnamentView<ExtraMenuItems: View>: View {
         .menuStyle(.button)
         .raveChromeButtonStyle()
         .disabled(windowModel.controlsLocked)
-        .help(activeOverride != nil ? "\(helpPrefix) Override: \(resolutionOverrideLabel)" : helpPrefix)
+        .help(activeOverride != nil ? String(localized: "\(helpPrefix) Override: \(resolutionOverrideLabel)", comment: "Tooltip: the resolution setting, then the override chosen, such as 4K.") : helpPrefix)
     }
 
     /// Label for the current resolution override setting
     private var resolutionOverrideLabel: String {
         let override = windowModel.is3DMode ? windowModel.spatial3DResolutionOverride : windowModel.resolutionOverride
-        guard let override else { return "Auto" }
+        guard let override else { return String(localized: "Auto", comment: "Resolution menu: let the app choose the resolution.") }
         return AppModel.maxImageResolutionOptions.first { $0.value == override }?.label ?? "\(override)px"
     }
 

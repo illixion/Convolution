@@ -119,9 +119,9 @@ extension VideoWindowModel {
             return [FormatCandidate(title: "360°", format: with(.vr360)),
                     FormatCandidate(title: "180°", format: with(.vr180))]
         default:
-            return [FormatCandidate(title: "Fisheye 180°", format: with(.fisheye(fieldOfView: 180, ellipse: ellipse))),
-                    FormatCandidate(title: "Fisheye 190°", format: with(.fisheye(fieldOfView: 190, ellipse: ellipse))),
-                    FormatCandidate(title: "Flat 180°", format: with(.vr180))]
+            return [FormatCandidate(title: String(localized: "Fisheye 180°", comment: "VR video format choice"), format: with(.fisheye(fieldOfView: 180, ellipse: ellipse))),
+                    FormatCandidate(title: String(localized: "Fisheye 190°", comment: "VR video format choice"), format: with(.fisheye(fieldOfView: 190, ellipse: ellipse))),
+                    FormatCandidate(title: String(localized: "Flat 180°", comment: "VR video format choice; flat as opposed to fisheye"), format: with(.vr180))]
         }
     }
 
@@ -184,14 +184,14 @@ extension VRFormat {
         switch projection {
         case .flat: parts.append(layout == nil ? "2D" : "3D")
         case .equirectangular(let degrees): parts.append("VR \(Int(degrees.rounded()))°")
-        case .fisheye(let fieldOfView, _): parts.append("VR fisheye \(Int(fieldOfView.rounded()))°")
+        case .fisheye(let fieldOfView, _): parts.append(String(localized: "VR fisheye \(Int(fieldOfView.rounded()))°", comment: "Video format, as in a list such as 'VR 180°, side by side, eyes swapped'"))
         }
         if let layout {
-            parts.append(layout.arrangement == .sideBySide ? "side by side" : "over-under")
-            if layout.isHalfResolution { parts.append("half") }
-            if layout.eyesReversed { parts.append("eyes swapped") }
+            parts.append(layout.arrangement == .sideBySide ? String(localized: "side by side", comment: "Video format, as in a list such as 'VR 180°, side by side, eyes swapped'") : String(localized: "over-under", comment: "Video format, as in a list such as 'VR 180°, side by side, eyes swapped'"))
+            if layout.isHalfResolution { parts.append(String(localized: "half", comment: "Video format: each eye has half the resolution, in a list such as '3D, side by side, half'")) }
+            if layout.eyesReversed { parts.append(String(localized: "eyes swapped", comment: "Video format, as in a list such as 'VR 180°, side by side, eyes swapped'")) }
         } else if projection.isImmersive {
-            parts.append("mono")
+            parts.append(String(localized: "mono", comment: "Video format: one picture for both eyes, in a list such as 'VR 180°, mono'"))
         }
         return parts.joined(separator: ", ")
     }

@@ -36,18 +36,18 @@ enum ObjectAudioQuality: String, CaseIterable, Sendable {
 
     var title: String {
         switch self {
-        case .auto: "Auto"
-        case .lossless: "Lossless"
-        case .high: "High · 96 kbps per channel"
-        case .standard: "Standard · 64 kbps per channel"
-        case .low: "Low · 32 kbps per channel"
+        case .auto: String(localized: "Auto", comment: "Object audio quality option")
+        case .lossless: String(localized: "Lossless", comment: "Object audio quality option")
+        case .high: String(localized: "High · 96 kbps per channel", comment: "Object audio quality option")
+        case .standard: String(localized: "Standard · 64 kbps per channel", comment: "Object audio quality option")
+        case .low: String(localized: "Low · 32 kbps per channel", comment: "Object audio quality option")
         }
     }
 
     var detail: String? {
         switch self {
-        case .auto: "Follows your connection: lossless when it can, smaller on cellular or a slow link"
-        case .lossless: "About 3 Mbps for a typical film"
+        case .auto: String(localized: "Follows your connection: lossless when it can, smaller on cellular or a slow link", comment: "Object audio quality option: what it means")
+        case .lossless: String(localized: "About 3 Mbps for a typical film", comment: "Object audio quality option: what it means")
         default: nil
         }
     }

@@ -88,17 +88,17 @@ struct DeviceSetupReceiveView: View {
 
     private static var localNetworkSetting: String {
         #if os(tvOS)
-        "Settings → Apps → Convolution"
+        String(localized: "Settings → Apps → Convolution", comment: "A path in the system Settings app: use the system's own names for each step.")
         #elseif os(macOS)
-        "System Settings → Privacy & Security → Local Network"
+        String(localized: "System Settings → Privacy & Security → Local Network", comment: "A path in the system Settings app: use the system's own names for each step.")
         #else
-        "Settings → Privacy & Security → Local Network"
+        String(localized: "Settings → Privacy & Security → Local Network", comment: "A path in the system Settings app: use the system's own names for each step.")
         #endif
     }
 
-    private func step(_ number: Int, _ text: String) -> some View {
+    private func step(_ number: Int, _ text: LocalizedStringKey) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 16) {
-            Text("\(number)").font(.headline).foregroundStyle(.secondary)
+            Text(verbatim: "\(number)").font(.headline).foregroundStyle(.secondary)
             Text(text)
         }
     }

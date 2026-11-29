@@ -82,9 +82,10 @@ struct SleepTimerSettingsSections: View {
 
     private func runSummary(_ run: SleepTimer.Run, total: Int) -> String {
         let when = run.date.formatted(date: .omitted, time: .shortened)
-        let players = run.pausedPlayers == 1 ? "paused 1 player" : "paused \(run.pausedPlayers) players"
-        guard total > 0 else { return "\(when) · \(players)" }
-        return "\(when) · \(players) · \(total - run.failures.count) of \(total) accessories set"
+        let players = String(localized: "paused \(run.pausedPlayers) players", comment: "What the last sleep timer did: how many players it paused")
+        guard total > 0 else { return [when, players].joined(separator: " · ") }
+        let accessories = String(localized: "\(total - run.failures.count) of \(total) accessories set", comment: "What the last sleep timer did: how many accessories it set")
+        return [when, players, accessories].joined(separator: " · ")
     }
 
     // MARK: - Accessory actions
@@ -131,7 +132,7 @@ struct SleepTimerSettingsSections: View {
 
     private var homeAssistantSection: some View {
         Section {
-            TextField("Server URL", text: $haURL, prompt: Text("https://home.example.com"))
+            TextField("Server URL", text: $haURL, prompt: Text(verbatim: "https://home.example.com"))
                 #if os(iOS) || os(visionOS)
                 .keyboardType(.URL)
                 .textInputAutocapitalization(.never)
@@ -212,7 +213,7 @@ struct SleepHomeStatusRow: View {
         switch status {
         case .connected:
             Label {
-                Text(["Connected", detail].compactMap { $0 }.joined(separator: " · "))
+                Text([String(localized: "Connected", comment: "Home Assistant or HomeKit connection status"), detail].compactMap { $0 }.joined(separator: " · "))
             } icon: {
                 Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
             }

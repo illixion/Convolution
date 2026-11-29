@@ -169,7 +169,7 @@ struct NextcloudSettingsSection: View {
                     appModel.nextcloudRoot = path
                 } label: {
                     HStack {
-                        Text(path.isEmpty ? "All files" : label(forFolder: path))
+                        path.isEmpty ? Text("All files") : Text(verbatim: label(forFolder: path))
                         Spacer()
                         if path == appModel.nextcloudRoot { Image(systemName: "checkmark") }
                     }
@@ -293,7 +293,7 @@ struct NextcloudSettingsSection: View {
             folders = try await client.folders(in: "")
         } catch {
             folders = []
-            folderError = "Could not list folders: \(error.localizedDescription)"
+            folderError = String(localized: "Could not list folders: \(error.localizedDescription)", comment: "The argument is the server's error message.")
         }
     }
 
@@ -304,8 +304,8 @@ struct NextcloudSettingsSection: View {
             do {
                 let count = try await client.verify()
                 verifyResult = count > 0
-                    ? "Connected — found media in this folder."
-                    : "Connected, but this folder has no photos or videos in it."
+                    ? String(localized: "Connected — found media in this folder.")
+                    : String(localized: "Connected, but this folder has no photos or videos in it.")
             } catch {
                 verifyResult = error.localizedDescription
             }

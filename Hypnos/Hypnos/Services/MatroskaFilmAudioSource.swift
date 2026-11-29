@@ -95,8 +95,8 @@ final class MatroskaFilmAudioSource: FilmAudioSource, @unchecked Sendable {
             let layout = switch track.channels {
             case 8: "7.1"
             case 6: "5.1"
-            case 2: "Stereo"
-            case 1: "Mono"
+            case 2: String(localized: "Stereo", comment: "Audio channel layout")
+            case 1: String(localized: "Mono", comment: "Audio channel layout")
             default: "\(track.channels) ch"
             }
             let codec = Self.codecName(track.codecID)

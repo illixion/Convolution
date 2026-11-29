@@ -10,12 +10,12 @@ enum SleepTimerTVMenu {
         let timer = SleepTimer.shared
         var children: [UIMenuElement] = []
         if let end = timer.endDate {
-            children.append(UIAction(title: "Ends at \(end.formatted(date: .omitted, time: .shortened))",
+            children.append(UIAction(title: String(localized: "Ends at \(end.formatted(date: .omitted, time: .shortened))", comment: "Sleep timer; the argument is a time of day"),
                                      attributes: .disabled) { _ in })
-            children.append(UIAction(title: "Add 15 Minutes", image: UIImage(systemName: "plus.circle")) { _ in
+            children.append(UIAction(title: String(localized: "Add 15 Minutes"), image: UIImage(systemName: "plus.circle")) { _ in
                 Task { @MainActor in SleepTimer.shared.extend(byMinutes: 15) }
             })
-            children.append(UIAction(title: "Cancel Timer", image: UIImage(systemName: "xmark.circle"),
+            children.append(UIAction(title: String(localized: "Cancel Timer"), image: UIImage(systemName: "xmark.circle"),
                                      attributes: .destructive) { _ in
                 Task { @MainActor in SleepTimer.shared.cancel() }
             })
@@ -26,7 +26,7 @@ enum SleepTimerTVMenu {
             }
         }))
         // The transport bar shows only the icon, so the state is the fill.
-        return UIMenu(title: "Sleep Timer",
+        return UIMenu(title: String(localized: "Sleep Timer"),
                       image: UIImage(systemName: timer.isRunning ? "moon.zzz.fill" : "moon.zzz"),
                       children: children)
     }

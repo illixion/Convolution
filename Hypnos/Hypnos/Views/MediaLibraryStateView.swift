@@ -98,9 +98,9 @@ struct StashAuthFailureView: View {
     var body: some View {
         MediaLibraryMessageView(
             icon: "key.slash",
-            title: "Can't Sign In to Stash",
+            title: String(localized: "Can't Sign In to Stash"),
             message: message,
-            actionTitle: "Try Again",
+            actionTitle: String(localized: "Try Again"),
             action: retry
         ) {
             #if os(visionOS) || os(iOS)
@@ -116,7 +116,17 @@ struct PhotoLibraryStateView: View {
         case photos
         case videos
 
-        var noun: String { self == .photos ? "photos" : "videos" }
+        var emptyTitle: String {
+            self == .photos ? String(localized: "No Photos to Show") : String(localized: "No Videos to Show")
+        }
+        func accessPrompt(converts: Bool) -> String {
+            switch (self, converts) {
+            case (.photos, true): String(localized: "Convolution can browse the photos on this device and convert them to 3D. Your library is read on this device only — nothing is uploaded.")
+            case (.photos, false): String(localized: "Convolution can browse the photos on this device. Your library is read on this device only — nothing is uploaded.")
+            case (.videos, true): String(localized: "Convolution can browse the videos on this device and convert them to 3D. Your library is read on this device only — nothing is uploaded.")
+            case (.videos, false): String(localized: "Convolution can browse the videos on this device. Your library is read on this device only — nothing is uploaded.")
+            }
+        }
         var emptyIcon: String { self == .photos ? "photo.on.rectangle.angled" : "video.slash" }
     }
 
@@ -139,7 +149,7 @@ struct PhotoLibraryStateView: View {
         if let indexingMessage, PhotosAuthorization.isReadable(status) {
             MediaLibraryMessageView(
                 icon: "hourglass",
-                title: "Indexing Your Library",
+                title: String(localized: "Indexing Your Library"),
                 message: indexingMessage
             )
         } else {
@@ -153,13 +163,13 @@ struct PhotoLibraryStateView: View {
         case .notDetermined:
             MediaLibraryMessageView(
                 icon: "photo.on.rectangle.angled",
-                title: "Show Your \(kind == .photos ? "Photos" : "Videos")?",
+                title: kind == .photos
+                    ? String(localized: "Show Your Photos?")
+                    : String(localized: "Show Your Videos?"),
                 // Only Vision Pro converts to 3D; on iOS the promise is
                 // browsing, slideshows and enhancements.
-                message: PlatformCapabilities.supportsSpatial3D
-                    ? "Convolution can browse the \(kind.noun) on this device and convert them to 3D. Your library is read on this device only — nothing is uploaded."
-                    : "Convolution can browse the \(kind.noun) on this device. Your library is read on this device only — nothing is uploaded.",
-                actionTitle: "Allow Access to Photos",
+                message: kind.accessPrompt(converts: PlatformCapabilities.supportsSpatial3D),
+                actionTitle: String(localized: "Allow Access to Photos"),
                 action: onRequestAccess
             ) {
                 // This state's own primary button already covers Photos, so
@@ -171,9 +181,11 @@ struct PhotoLibraryStateView: View {
         case .denied, .restricted:
             MediaLibraryMessageView(
                 icon: "lock.fill",
-                title: "Photo Access Denied",
-                message: "Convolution can't see your photo library. Allow access in Settings to browse and convert your \(kind.noun), or connect a media server instead.",
-                actionTitle: "Open Settings",
+                title: String(localized: "Photo Access Denied"),
+                message: kind == .photos
+                    ? String(localized: "Convolution can't see your photo library. Allow access in Settings to browse and convert your photos, or connect a media server instead.")
+                    : String(localized: "Convolution can't see your photo library. Allow access in Settings to browse and convert your videos, or connect a media server instead."),
+                actionTitle: String(localized: "Open Settings"),
                 action: {
                     #if os(macOS)
                     // No per-app Settings deep link on macOS (this button
@@ -196,8 +208,10 @@ struct PhotoLibraryStateView: View {
             // widen the selection without framing it as an error.
             MediaLibraryMessageView(
                 icon: kind.emptyIcon,
-                title: "No \(kind == .photos ? "Photos" : "Videos") to Show",
-                message: "Convolution can only see the items you selected, and none of them are \(kind.noun). Choose more in Settings › Privacy & Security › Photos."
+                title: kind.emptyTitle,
+                message: kind == .photos
+                    ? String(localized: "Convolution can only see the items you selected, and none of them are photos. Choose more in Settings › Privacy & Security › Photos.")
+                    : String(localized: "Convolution can only see the items you selected, and none of them are videos. Choose more in Settings › Privacy & Security › Photos.")
             ) {
                 LibrarySafetyNetView(offersPhotosAccess: false)
             }
@@ -205,16 +219,20 @@ struct PhotoLibraryStateView: View {
             if filterActive {
                 MediaLibraryMessageView(
                     icon: "line.3.horizontal.decrease.circle",
-                    title: "No Matches",
-                    message: "No \(kind.noun) in this library match the current filter.",
-                    actionTitle: onClearFilters == nil ? nil : "Clear Filters",
+                    title: String(localized: "No Matches"),
+                    message: kind == .photos
+                        ? String(localized: "No photos in this library match the current filter.")
+                        : String(localized: "No videos in this library match the current filter."),
+                    actionTitle: onClearFilters == nil ? nil : String(localized: "Clear Filters"),
                     action: onClearFilters
                 )
             } else {
                 MediaLibraryMessageView(
                     icon: kind.emptyIcon,
-                    title: "No \(kind == .photos ? "Photos" : "Videos") to Show",
-                    message: "There are no \(kind.noun) in this library yet."
+                    title: kind.emptyTitle,
+                    message: kind == .photos
+                        ? String(localized: "There are no photos in this library yet.")
+                        : String(localized: "There are no videos in this library yet.")
                 ) {
                     LibrarySafetyNetView(offersPhotosAccess: false)
                 }
@@ -312,7 +330,7 @@ struct LibrarySafetyNetView: View {
     @ViewBuilder
     private var serverForm: some View {
         VStack(spacing: 10) {
-            TextField("http://stash.local:9999", text: $draftServerURL)
+            TextField(String("http://stash.local:9999"), text: $draftServerURL)
                 .textFieldTapTarget()
                 .roundedTextFieldStyle()
                 .textContentType(.URL)
@@ -350,7 +368,7 @@ struct LibrarySafetyNetView: View {
 
                 switch serverState {
                 case .connected(let count):
-                    Label("Connected — \(count) item\(count == 1 ? "" : "s")", systemImage: "checkmark.circle.fill")
+                    Label("Connected — \(count) items", systemImage: "checkmark.circle.fill")
                         .font(.caption)
                         .foregroundStyle(.green)
                 case .failed(let message):

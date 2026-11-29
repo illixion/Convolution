@@ -27,9 +27,9 @@ enum StreamEQAudio {
         init(_ failure: HLSCaptionAudio.Failure) { self.failure = failure }
         var errorDescription: String? {
             switch failure {
-            case .protected: "this stream is protected."
-            case .noSegments: "this stream has no audio to read."
-            case .unsupportedContainer: "this stream's audio format can't be read."
+            case .protected: String(localized: "this stream is protected.", comment: "Why the equalizer can't shape a stream, completing 'The equalizer couldn't shape this sound: …'")
+            case .noSegments: String(localized: "this stream has no audio to read.", comment: "Why the equalizer can't shape a stream, completing 'The equalizer couldn't shape this sound: …'")
+            case .unsupportedContainer: String(localized: "this stream's audio format can't be read.", comment: "Why the equalizer can't shape a stream, completing 'The equalizer couldn't shape this sound: …'")
             }
         }
     }

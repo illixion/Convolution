@@ -34,9 +34,9 @@ enum ImageLoaderError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .httpStatus(let code):
-            return "The server returned HTTP \(code)."
+            return String(localized: "The server returned HTTP \(code).", comment: "Error loading a picture; the argument is an HTTP status code")
         case .decodeFailed:
-            return "This image's data couldn't be decoded. It may be corrupted."
+            return String(localized: "This image's data couldn't be decoded. It may be corrupted.", comment: "Error loading a picture")
         }
     }
 }

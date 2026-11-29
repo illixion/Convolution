@@ -321,7 +321,7 @@ struct LibraryPlayButton: View {
                 } else {
                     Image(systemName: "play.fill")
                 }
-                Text(title ?? (playItem.userData.resumeSeconds != nil ? "Resume" : "Play"))
+                Text(title ?? (playItem.userData.resumeSeconds != nil ? String(localized: "Resume", comment: "Button") : String(localized: "Play", comment: "Button")))
                 if title == nil, let remaining = playItem.remainingSeconds {
                     Text(LibraryFormat.remaining(remaining)).opacity(0.7)
                 }

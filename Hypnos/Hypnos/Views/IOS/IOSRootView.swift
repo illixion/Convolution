@@ -168,10 +168,10 @@ private struct IOSToolSheetView: View {
 
     private var title: String {
         switch tool {
-        case .console: return "Console"
-        case .gpuMemory: return "GPU Memory"
-        case .videoAdjustments: return "Adjustments"
-        case .filmPlayer: return "Film Player"
+        case .console: return String(localized: "Console", comment: "Title of the developer log console.")
+        case .gpuMemory: return String(localized: "GPU Memory", comment: "Title of the developer GPU memory monitor.")
+        case .videoAdjustments: return String(localized: "Adjustments", comment: "Title of the picture adjustments sheet.")
+        case .filmPlayer: return String(localized: "Film Player")
         }
     }
 }

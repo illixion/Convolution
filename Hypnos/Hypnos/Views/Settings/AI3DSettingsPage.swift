@@ -18,7 +18,7 @@ struct AI3DSettingsPage: View {
 
     /// For the row that opens this page.
     @MainActor static var statusLabel: String {
-        DepthModelManager.shared.installedNames.isEmpty ? "No Model" : ""
+        DepthModelManager.shared.installedNames.isEmpty ? String(localized: "No Model", comment: "Settings row value: no depth model is installed.") : ""
     }
 
     var body: some View {
@@ -71,14 +71,14 @@ struct AI3DSettingsPage: View {
     /// model. A preference naming a since-deleted model is shown as missing so
     /// the picker doesn't render an empty selection.
     @ViewBuilder
-    private func depthModelPicker(_ title: String, selection: Binding<String>) -> some View {
+    private func depthModelPicker(_ title: LocalizedStringKey, selection: Binding<String>) -> some View {
         Picker(title, selection: selection) {
             Text("Automatic").tag("")
             ForEach(depthModels.installedNames, id: \.self) { name in
                 Text(DepthModelManager.displayName(for: name)).tag(name)
             }
             if !selection.wrappedValue.isEmpty, !depthModels.installedNames.contains(selection.wrappedValue) {
-                Text("\(DepthModelManager.displayName(for: selection.wrappedValue)) (missing)")
+                Text("\(DepthModelManager.displayName(for: selection.wrappedValue)) (missing)", comment: "A chosen depth model that is no longer installed; the argument is its name.")
                     .tag(selection.wrappedValue)
             }
         }

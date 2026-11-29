@@ -252,12 +252,12 @@ final class FilmSession {
 
     func search(_ term: String) async {
         guard let serverURL, let token = effectiveToken else {
-            error = "Set the Jellyfin server URL, then sign in or set an API key."
+            error = String(localized: "Set the Jellyfin server URL, then sign in or set an API key.", comment: "Film player error")
             return
         }
         do {
             searchResults = try await FilmServerClient.search(baseURL: serverURL, token: token, term: term)
-            error = searchResults.isEmpty ? "No items match “\(term)”." : nil
+            error = searchResults.isEmpty ? String(localized: "No items match “\(term)”.", comment: "Film search; the argument is the search text") : nil
         } catch {
             self.error = error.localizedDescription
         }
@@ -293,8 +293,8 @@ final class FilmSession {
                 case .transportStreamMVC: try await MVCPictureSource.openTransportStream(url: url, headers: headers)
                 }
             } catch {
-                self.error = picture == .disc ? "The disc couldn't be read: \(error.localizedDescription)"
-                    : "The 3D picture couldn't be read: \(error.localizedDescription)"
+                self.error = picture == .disc ? String(localized: "The disc couldn't be read: \(error.localizedDescription)", comment: "Film player error; the argument is the underlying error")
+                    : String(localized: "The 3D picture couldn't be read: \(error.localizedDescription)", comment: "Film player error; the argument is the underlying error")
                 AppLogger.filmPlayer.error("Decoded picture open failed: \(error.localizedDescription)")
                 subtitles.load(nil)
                 return false
@@ -331,10 +331,10 @@ final class FilmSession {
             stereoFormat = disc.isStereo ? .overUnder : nil
             playbackInfo = PlaybackInfo(
                 route: .deviceDecode, severity: .normal, server: "Jellyfin",
-                reasons: ownSoundUsed ? ["the server has no object audio for this film, so its own sound plays, decoded on this device"] : [],
+                reasons: ownSoundUsed ? [String(localized: "the server has no object audio for this film, so its own sound plays, decoded on this device", comment: "Playback info: a reason, listed under Why (its first letter is capitalized)")] : [],
                 picture: "\(disc.isStereo ? "3D" : "2D") · \(String(format: "%.3f", disc.frameRate)) fps",
                 range: nil, rangeFromFrames: false, transcode: nil,
-                source: "\(disc.summary) · \(ownSoundUsed ? "the file's own sound" : "object audio from the plugin")")
+                source: "\(disc.summary) · \(ownSoundUsed ? String(localized: "the file's own sound", comment: "Playback info: where the film's sound comes from, after a technical summary of the source") : String(localized: "object audio from the plugin", comment: "Playback info: where the film's sound comes from, after a technical summary of the source"))")
             AppLogger.filmPlayer.info("Loaded \(item.name): \(disc.summary, privacy: .public); audio \(self.player.audioStatus, privacy: .public)")
             return true
         }
@@ -342,9 +342,9 @@ final class FilmSession {
         playbackInfo = PlaybackInfo(
             route: pictureHeight == nil ? .serverRemux : .serverTranscode,
             severity: pictureHeight == nil ? .normal : .chosen, server: "Jellyfin",
-            reasons: pictureHeight.map { ["picture quality set to \($0)p"] } ?? [],
+            reasons: pictureHeight.map { [String(localized: "picture quality set to \($0)p", comment: "Playback info: a reason, listed under Why (its first letter is capitalized); the argument is a picture height, as in 1080p")] } ?? [],
             picture: player.video.formatSummary.isEmpty ? nil : player.video.formatSummary, range: nil, rangeFromFrames: false, transcode: nil,
-            source: "\(player.hasAudioScene ? "object audio" : "no object audio")")
+            source: player.hasAudioScene ? String(localized: "object audio", comment: "Playback info: the film's sound") : String(localized: "no object audio", comment: "Playback info: the film's sound"))
         stereoFormatTask = Task { [weak self] in
             let format = try? await LibraryService.current()?.item(id: item.id).stereoFormat
             guard !Task.isCancelled, let self, self.loadedItem?.id == item.id else { return }
@@ -379,7 +379,7 @@ final class FilmSession {
             do {
                 disc = try await MVCPictureSource.open(url: media, headers: [:])
             } catch {
-                self.error = "The disc couldn't be read: \(error.localizedDescription)"
+                self.error = String(localized: "The disc couldn't be read: \(error.localizedDescription)", comment: "Film player error; the argument is the underlying error")
                 subtitles.load(nil)
                 return false
             }
@@ -419,7 +419,7 @@ final class FilmSession {
         do {
             disc = try await MVCPictureSource.open(url: url, headers: [:])
         } catch {
-            self.error = "The disc couldn't be read: \(error.localizedDescription)"
+            self.error = String(localized: "The disc couldn't be read: \(error.localizedDescription)", comment: "Film player error; the argument is the underlying error")
             AppLogger.filmPlayer.error("Local disc open failed: \(error.localizedDescription)")
             subtitles.load(nil)
             return false

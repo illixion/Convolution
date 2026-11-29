@@ -57,9 +57,9 @@ struct MediaContainer: Identifiable, Hashable, Sendable {
         /// What to call a collection of these, in the user's words.
         var pluralTitle: String {
             switch self {
-            case .album, .smartAlbum: return "Albums"
-            case .gallery: return "Galleries"
-            case .group: return "Groups"
+            case .album, .smartAlbum: return String(localized: "Albums", comment: "Albums tab: a kind of collection, plural")
+            case .gallery: return String(localized: "Galleries", comment: "Albums tab: a kind of collection, plural")
+            case .group: return String(localized: "Groups", comment: "Albums tab: a kind of collection, plural")
             }
         }
 

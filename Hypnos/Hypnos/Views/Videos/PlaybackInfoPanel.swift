@@ -126,7 +126,7 @@ struct PlaybackInfoPanel: View {
     }
 
     private var accessibilityText: String {
-        [info.route.title, info.server, info.readout, info.audio.flatMap { $0.isSurround ? "\($0.layout) surround audio" : nil }, info.headline]
+        [info.route.title, info.server, info.readout, info.audio.flatMap { $0.isSurround ? String(localized: "\($0.layout) surround audio", comment: "Accessibility; the argument is a channel layout such as 5.1") : nil }, info.headline]
             .compactMap { $0 }.joined(separator: ", ")
     }
 }
@@ -165,9 +165,9 @@ struct PlaybackInfoDetailsView: View {
                         if let picture = info.picture { row("Size", picture) }
                         if let range = info.range {
                             row("Range", range.label)
-                            if let note = range.note { row("", note) }
+                            if let note = range.note { row(nil, note) }
                         }
-                        if info.picture == nil, info.range == nil { row("", "Waiting for the first frame") }
+                        if info.picture == nil, info.range == nil { row(nil, String(localized: "Waiting for the first frame")) }
                     }
                 }
 
@@ -175,7 +175,7 @@ struct PlaybackInfoDetailsView: View {
                     section("Audio") {
                         Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 14, verticalSpacing: 6) {
                             row("Playing", audio.details)
-                            if audio.isSurround { row("", "\(audio.channels) channels decoded") }
+                            if audio.isSurround { row(nil, String(localized: "\(audio.channels) channels decoded")) }
                         }
                     }
                 }
@@ -215,7 +215,7 @@ struct PlaybackInfoDetailsView: View {
     }
 
     @ViewBuilder
-    private func section(_ title: String, @ViewBuilder content: () -> some View) -> some View {
+    private func section(_ title: LocalizedStringKey, @ViewBuilder content: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
                 .font(.caption.weight(.semibold))
@@ -225,9 +225,9 @@ struct PlaybackInfoDetailsView: View {
         }
     }
 
-    private func row(_ label: String, _ value: String) -> some View {
+    private func row(_ label: LocalizedStringKey?, _ value: String) -> some View {
         GridRow {
-            Text(label)
+            (label.map { Text($0) } ?? Text(verbatim: ""))
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .gridColumnAlignment(.trailing)
@@ -239,8 +239,12 @@ struct PlaybackInfoDetailsView: View {
 
     static func videoText(_ info: LibraryTranscodeInfo) -> String {
         let codec = info.videoCodec.map(VideoWindowModel.codecName)
-        if info.isVideoDirect { return ["Copied", codec].compactMap { $0 }.joined(separator: " · ") }
-        var text = "Converted to \(codec ?? "another codec")"
+        if info.isVideoDirect {
+            return codec.map { String(localized: "Copied · \($0)", comment: "The server passed the stream through unchanged; the argument is its codec") }
+                ?? String(localized: "Copied", comment: "The server passed the stream through unchanged")
+        }
+        var text = codec.map { String(localized: "Converted to \($0)", comment: "The server converted the stream; the argument is the new codec") }
+            ?? String(localized: "Converted to another codec")
         if let width = info.width, let height = info.height, width > 0, height > 0 { text += " · \(width)×\(height)" }
         return text
     }
@@ -248,14 +252,18 @@ struct PlaybackInfoDetailsView: View {
     static func audioText(_ info: LibraryTranscodeInfo) -> String {
         let codec = info.audioCodec.map(VideoWindowModel.codecName)
         let layout: String? = switch info.audioChannels {
-        case 1: "Mono"
-        case 2: "Stereo"
+        case 1: String(localized: "Mono", comment: "Audio channel layout")
+        case 2: String(localized: "Stereo", comment: "Audio channel layout: two channels")
         case 6: "5.1"
         case 8: "7.1"
-        case let count?: "\(count) channels"
+        case let count?: String(localized: "\(count) channels", comment: "Audio channel count")
         case nil: nil
         }
-        if info.isAudioDirect { return ["Copied", codec, layout].compactMap { $0 }.joined(separator: " · ") }
-        return ["Converted to \(codec ?? "another codec")", layout].compactMap { $0 }.joined(separator: " · ")
+        let what = info.isAudioDirect
+            ? (codec.map { String(localized: "Copied · \($0)", comment: "The server passed the stream through unchanged; the argument is its codec") }
+                ?? String(localized: "Copied", comment: "The server passed the stream through unchanged"))
+            : (codec.map { String(localized: "Converted to \($0)", comment: "The server converted the stream; the argument is the new codec") }
+                ?? String(localized: "Converted to another codec"))
+        return [what, layout].compactMap { $0 }.joined(separator: " · ")
     }
 }

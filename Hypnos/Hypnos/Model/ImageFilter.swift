@@ -27,17 +27,17 @@ enum CriterionModifier: String, CaseIterable, Identifiable, Codable {
     /// Human-readable display name
     var displayName: String {
         switch self {
-        case .equals: return "is"
-        case .notEquals: return "is not"
+        case .equals: return String(localized: "is", comment: "Stash filter condition, as in 'Rating is 3'")
+        case .notEquals: return String(localized: "is not", comment: "Stash filter condition, as in 'Rating is 3'")
         case .greaterThan: return ">"
         case .lessThan: return "<"
-        case .isNull: return "is null"
-        case .notNull: return "is not null"
-        case .between: return "between"
-        case .notBetween: return "not between"
-        case .includes: return "includes"
-        case .includesAll: return "includes all"
-        case .excludes: return "excludes"
+        case .isNull: return String(localized: "is null", comment: "Stash filter condition, as in 'Rating is 3'")
+        case .notNull: return String(localized: "is not null", comment: "Stash filter condition, as in 'Rating is 3'")
+        case .between: return String(localized: "between", comment: "Stash filter condition, as in 'Rating is 3'")
+        case .notBetween: return String(localized: "not between", comment: "Stash filter condition, as in 'Rating is 3'")
+        case .includes: return String(localized: "includes", comment: "Stash filter condition, as in 'Rating is 3'")
+        case .includesAll: return String(localized: "includes all", comment: "Stash filter condition, as in 'Rating is 3'")
+        case .excludes: return String(localized: "excludes", comment: "Stash filter condition, as in 'Rating is 3'")
         }
     }
 
@@ -82,8 +82,8 @@ enum SortDirection: String, CaseIterable, Identifiable, Codable {
 
     var displayName: String {
         switch self {
-        case .ascending: return "Ascending"
-        case .descending: return "Descending"
+        case .ascending: return String(localized: "Ascending", comment: "Sort direction")
+        case .descending: return String(localized: "Descending", comment: "Sort direction")
         }
     }
 
@@ -112,15 +112,15 @@ enum ImageSortField: String, CaseIterable, Identifiable, Codable {
 
     var displayName: String {
         switch self {
-        case .path: return "Path"
-        case .rating: return "Rating"
-        case .oCount: return "Activity"
-        case .filesize: return "File Size"
-        case .date: return "Date"
-        case .createdAt: return "Created At"
-        case .updatedAt: return "Updated At"
-        case .random: return "Random"
-        case .title: return "Title"
+        case .path: return String(localized: "Path", comment: "Sort field for pictures")
+        case .rating: return String(localized: "Rating", comment: "Sort field for pictures")
+        case .oCount: return String(localized: "Activity", comment: "Sort field for pictures")
+        case .filesize: return String(localized: "File Size", comment: "Sort field for pictures")
+        case .date: return String(localized: "Date", comment: "Sort field for pictures")
+        case .createdAt: return String(localized: "Created At", comment: "Sort field for pictures")
+        case .updatedAt: return String(localized: "Updated At", comment: "Sort field for pictures")
+        case .random: return String(localized: "Random", comment: "Sort field for pictures")
+        case .title: return String(localized: "Title", comment: "Sort field for pictures")
         }
     }
 }
@@ -147,20 +147,20 @@ enum SceneSortField: String, CaseIterable, Identifiable, Codable {
 
     var displayName: String {
         switch self {
-        case .date: return "Date"
-        case .title: return "Title"
-        case .rating: return "Rating"
-        case .oCount: return "Activity"
-        case .createdAt: return "Created At"
-        case .updatedAt: return "Updated At"
-        case .filesize: return "File Size"
-        case .duration: return "Duration"
-        case .framerate: return "Framerate"
-        case .bitrate: return "Bitrate"
-        case .playCount: return "Play Count"
-        case .lastPlayedAt: return "Last Played"
-        case .random: return "Random"
-        case .path: return "Path"
+        case .date: return String(localized: "Date", comment: "Sort field for videos")
+        case .title: return String(localized: "Title", comment: "Sort field for videos")
+        case .rating: return String(localized: "Rating", comment: "Sort field for videos")
+        case .oCount: return String(localized: "Activity", comment: "Sort field for videos")
+        case .createdAt: return String(localized: "Created At", comment: "Sort field for videos")
+        case .updatedAt: return String(localized: "Updated At", comment: "Sort field for videos")
+        case .filesize: return String(localized: "File Size", comment: "Sort field for videos")
+        case .duration: return String(localized: "Duration", comment: "Sort field for videos")
+        case .framerate: return String(localized: "Framerate", comment: "Sort field for videos")
+        case .bitrate: return String(localized: "Bitrate", comment: "Sort field for videos")
+        case .playCount: return String(localized: "Play Count", comment: "Sort field for videos")
+        case .lastPlayedAt: return String(localized: "Last Played", comment: "Sort field for videos")
+        case .random: return String(localized: "Random", comment: "Sort field for videos")
+        case .path: return String(localized: "Path", comment: "Sort field for videos")
         }
     }
 }

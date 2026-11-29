@@ -30,15 +30,15 @@ enum ImageSourceError: Error, LocalizedError {
     var errorDescription: String? {
         switch self {
         case .invalidURL(let urlString):
-            return "Invalid URL: \(urlString)"
+            return String(localized: "This address isn't valid: \(urlString)", comment: "Library error; the argument is a web address")
         case .networkError(let underlying):
-            return "Network error: \(underlying.localizedDescription)"
+            return String(localized: "Network error: \(underlying.localizedDescription)", comment: "Library error; the argument is the underlying error")
         case .noImagesAvailable:
-            return "No images available from the source"
+            return String(localized: "The library has no pictures to show.", comment: "Library error")
         case .decodingError(let message):
-            return "Decoding error: \(message)"
+            return String(localized: "The server's response couldn't be read: \(message)", comment: "Library error; the argument is a technical detail")
         case .mediaAuthenticationFailed:
-            return "Server accepted the key for browsing, but a real image failed to load. Stash checks the key's signature separately for images/videos — a stale key can fail that even though metadata keeps working. Try regenerating the API key in Stash (Settings → Security) and entering the new one here."
+            return String(localized: "Stash accepted the API key for browsing, but a picture failed to load. Stash checks the key separately for pictures and videos, so an old key can fail there even though browsing works. Make a new API key in Stash (Settings → Security) and enter it here.", comment: "Library error; Settings → Security is a page in Stash's web interface")
         }
     }
 }

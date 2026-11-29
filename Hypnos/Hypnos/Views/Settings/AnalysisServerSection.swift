@@ -99,7 +99,7 @@ struct AnalysisServerSection: View {
     private func serverRow(_ server: AnalysisServer, index: Int) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text("#\(index + 1)")
+                Text(verbatim: "#\(index + 1)")
                     .font(.caption.monospacedDigit().bold())
                     .foregroundStyle(.secondary)
                 Text(server.name.isEmpty ? "Vergence" : server.name)
@@ -181,10 +181,10 @@ struct AnalysisServerSection: View {
 
     private func badgeText(for server: AnalysisServer) -> String {
         var parts: [String] = []
-        if !server.isEnabled { parts.append("Disabled") }
+        if !server.isEnabled { parts.append(String(localized: "Disabled", comment: "Analysis server badge: turned off.")) }
         switch server.kind {
-        case .paired: parts.append("Paired")
-        case .http: parts.append("Token")
+        case .paired: parts.append(String(localized: "Paired", comment: "Analysis server badge: connected by pairing."))
+        case .http: parts.append(String(localized: "Token", comment: "Analysis server badge: connected with an access token."))
         }
         if let platform = server.platform {
             switch platform {
@@ -202,8 +202,8 @@ struct AnalysisServerSection: View {
         if let lan = server.lanAddresses.first { parts.append("LAN: \(lan)") }
         if let ts = server.tailscaleAddresses.first { parts.append("Tailscale: \(ts)") }
         if let mac = server.macAddresses.first { parts.append("WoL: \(mac)") }
-        else if server.wakeEnabled, server.platform == "macos" { parts.append("Mac wake") }
-        if !server.wakeEnabled { parts.append("Wake off") }
+        else if server.wakeEnabled, server.platform == "macos" { parts.append(String(localized: "Mac wake", comment: "Analysis server route: this device can wake the Mac over the network.")) }
+        if !server.wakeEnabled { parts.append(String(localized: "Wake off", comment: "Analysis server route: waking it over the network is turned off.")) }
         return parts.joined(separator: " · ")
     }
 
@@ -311,7 +311,7 @@ struct AnalysisServerSection: View {
                     pairing = nil
                     pairAddress = ""
                     reload()
-                    message = "Paired with \(saved.name)."
+                    message = String(localized: "Paired with \(saved.name).", comment: "The argument is a computer's name.")
                     // Immediately probe /v1/health to learn Tailscale IP, MAC, and platform.
                     check(saved)
                 case .failed(let reason):
@@ -336,7 +336,7 @@ struct AnalysisServerSection: View {
         let trimmedToken = manualToken.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let url = URL(string: trimmedURL), url.scheme == "http" || url.scheme == "https",
               let host = url.host(), !host.isEmpty else {
-            message = "Enter a valid http:// or https:// address."
+            message = String(localized: "Enter a valid http:// or https:// address.")
             return
         }
         var server = AnalysisServer(id: "http-\(UUID().uuidString.prefix(8))", name: host, kind: .http(baseURL: trimmedURL))
@@ -351,7 +351,7 @@ struct AnalysisServerSection: View {
 
     private func check(_ server: AnalysisServer) {
         checkingID = server.id
-        serverMessages[server.id] = "Checking (and waking if asleep on LAN)…"
+        serverMessages[server.id] = String(localized: "Checking (and waking it if it is asleep on the local network)…")
         Task {
             let outcome = await AnalysisCoordinator.checkServer(server)
             checkingID = nil

@@ -32,9 +32,9 @@ struct HypnosCommands: Commands {
 
     private var repeatTitle: String {
         switch music.repeatMode {
-        case .off: "Repeat All"
-        case .all: "Repeat One"
-        case .one: "Turn Repeat Off"
+        case .off: String(localized: "Repeat All")
+        case .all: String(localized: "Repeat One")
+        case .one: String(localized: "Turn Repeat Off")
         }
     }
 
@@ -48,7 +48,7 @@ struct HypnosCommands: Commands {
 
         CommandMenu("Library") {
             ForEach(MainTabCatalog.visibleTabs(appModel: appModel)) { tab in
-                Button(tab.rawValue) {
+                Button(String(localized: tab.localizedTitle)) {
                     NotificationCenter.default.post(name: .hypnosSelectTab, object: tab)
                 }
             }

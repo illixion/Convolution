@@ -78,9 +78,9 @@ struct SettingsTabView: View {
                 Section("Libraries & Servers") {
                     row(.jellyfin, "Jellyfin", systemImage: "film.stack", value: jellyfinStatus)
                     row(.stash, "Stash", systemImage: LibrarySource.stash.symbolName,
-                        value: appModel.hasStashServer ? host(appModel.stashServerURL) : "Not Set")
+                        value: appModel.hasStashServer ? host(appModel.stashServerURL) : String(localized: "Not Set", comment: "Settings row value: no server configured."))
                     row(.nextcloud, "Nextcloud", systemImage: LibrarySource.nextcloud.symbolName,
-                        value: appModel.hasNextcloudServer ? host(appModel.nextcloudServerURL) : "Not Set")
+                        value: appModel.hasNextcloudServer ? host(appModel.nextcloudServerURL) : String(localized: "Not Set", comment: "Settings row value: no server configured."))
                     row(.photoLibrary, "Photo Library", systemImage: LibrarySource.photos.symbolName,
                         value: PhotoLibrarySection.statusLabel)
                     row(.localFiles, "Local Files", systemImage: LibrarySource.local.symbolName)
@@ -174,10 +174,10 @@ struct SettingsTabView: View {
 
     private var sleepTimerStatus: String {
         guard let end = SleepTimer.shared.endDate else { return "" }
-        return "Ends \(end.formatted(date: .omitted, time: .shortened))"
+        return String(localized: "Ends \(end.formatted(date: .omitted, time: .shortened))", comment: "Sleep timer status; the argument is a time of day.")
     }
 
-    private func row(_ page: Page, _ title: String, systemImage: String, value: String = "") -> some View {
+    private func row(_ page: Page, _ title: LocalizedStringKey, systemImage: String, value: String = "") -> some View {
         NavigationLink(value: page) {
             LabeledContent {
                 Text(value)
@@ -254,7 +254,7 @@ struct SettingsTabView: View {
 
     private var jellyfinStatus: String {
         if let user = jellyfin.session { return user.userName }
-        return film.server.isEmpty ? "Not Set" : host(film.server)
+        return film.server.isEmpty ? String(localized: "Not Set", comment: "Settings row value: no server configured.") : host(film.server)
     }
 
     private func host(_ url: String) -> String {

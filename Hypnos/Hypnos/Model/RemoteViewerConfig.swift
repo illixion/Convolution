@@ -32,9 +32,9 @@ enum Slideshow3DMode: String, Codable, CaseIterable, Identifiable {
     var label: String {
         switch self {
         case .off: return "2D"
-        case .spatial3D: return "RealityKit 3D"
-        case .immersive3D: return "RealityKit 3D (Immersive)"
-        case .aiDepth: return "AI 3D"
+        case .spatial3D: return String(localized: "RealityKit 3D", comment: "Slideshow 3D mode")
+        case .immersive3D: return String(localized: "RealityKit 3D (Immersive)", comment: "Slideshow 3D mode")
+        case .aiDepth: return String(localized: "AI 3D", comment: "Slideshow 3D mode")
         case .rawSplat3D: return "Raw Splat 3D"
         case .rawSplat3DImmersive: return "Raw Splat 3D (Immersive)"
         }
@@ -43,9 +43,9 @@ enum Slideshow3DMode: String, Codable, CaseIterable, Identifiable {
     var shortLabel: String {
         switch self {
         case .off: return "2D"
-        case .spatial3D: return "RK 3D"
-        case .immersive3D: return "RK 3D (Immersive)"
-        case .aiDepth: return "AI 3D"
+        case .spatial3D: return String(localized: "RK 3D", comment: "Slideshow 3D mode, short form; RK is RealityKit")
+        case .immersive3D: return String(localized: "RK 3D (Immersive)", comment: "Slideshow 3D mode, short form; RK is RealityKit")
+        case .aiDepth: return String(localized: "AI 3D", comment: "Slideshow 3D mode, short form; RK is RealityKit")
         case .rawSplat3D: return "Raw Splat"
         case .rawSplat3DImmersive: return "Raw Splat (Immersive)"
         }

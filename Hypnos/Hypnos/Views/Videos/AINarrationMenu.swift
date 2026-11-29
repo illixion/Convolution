@@ -31,7 +31,7 @@ struct AINarrationSection: View {
             if reader.isBuffering {
                 ProgressView(value: reader.lookaheadProgress)
                     .accessibilityLabel("Picture read ahead")
-                Text(String(format: "%.1f seconds read ahead", reader.readAheadSeconds))
+                Text("\(reader.readAheadSeconds, format: .number.precision(.fractionLength(1))) seconds read ahead", comment: "How far ahead of playback the on-screen text has been read")
                     .font(.caption2).foregroundStyle(.secondary)
             }
             if controller.isMutedForNarration {
@@ -43,7 +43,7 @@ struct AINarrationSection: View {
                     area = choice.rawValue
                     reader.region = OnScreenTextSettings.region
                 } label: {
-                    PlayerChoiceRow("Read: \(choice.title)", isChecked: area == choice.rawValue)
+                    PlayerChoiceRow(String(localized: "Read: \(choice.title)", comment: "AI Narration: which area of the picture is read; the argument is an area such as Bottom"), isChecked: area == choice.rawValue)
                 }
             }
         }

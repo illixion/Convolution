@@ -54,9 +54,9 @@ struct FilterOption: Identifiable, Hashable {
 }
 
 struct MediaMultiSelectSection: View {
-    let title: String
-    var footer: String?
-    var emptyMessage: String = "Nothing to choose from."
+    let title: LocalizedStringKey
+    var footer: LocalizedStringKey?
+    var emptyMessage: LocalizedStringKey = "Nothing to choose from."
     let options: [FilterOption]
     var isLoading: Bool = false
     @Binding var selection: [AutocompleteItem]
@@ -107,7 +107,7 @@ struct MediaMultiSelectSection: View {
             if isLoading {
                 HStack(spacing: 12) {
                     ProgressView()
-                    Text("Loading...")
+                    Text("Loading…")
                         .foregroundStyle(.secondary)
                 }
             } else if options.isEmpty {
@@ -115,7 +115,7 @@ struct MediaMultiSelectSection: View {
                     .foregroundStyle(.secondary)
             } else {
                 if options.count > Self.searchThreshold {
-                    TextField("Filter this list...", text: $query)
+                    TextField("Filter this list…", text: $query)
                         .textFieldTapTarget()
                         .textFieldStyle(.plain)
                         .autocorrectionDisabled()
@@ -171,9 +171,9 @@ struct MediaMultiSelectSection: View {
     /// vocabulary — "includes all" is accurate and unreadable.
     private func matchLabel(for modifier: CriterionModifier) -> String {
         switch modifier {
-        case .includesAll: return "All of"
-        case .includes: return "Any of"
-        case .excludes: return "None of"
+        case .includesAll: return String(localized: "All of", comment: "Filter match mode: items must have every chosen value.")
+        case .includes: return String(localized: "Any of", comment: "Filter match mode: items must have at least one chosen value.")
+        case .excludes: return String(localized: "None of", comment: "Filter match mode: items must have none of the chosen values.")
         default: return modifier.displayName
         }
     }

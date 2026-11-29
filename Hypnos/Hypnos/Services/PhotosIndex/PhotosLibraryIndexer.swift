@@ -59,9 +59,9 @@ final class PhotosLibraryIndexer {
     var progressDescription: String? {
         switch phase {
         case .scanning(let done, let total):
-            return total > 0 ? "Indexing your library… \(done) of \(total)" : "Indexing your library…"
+            return total > 0 ? String(localized: "Indexing your library… \(done) of \(total)", comment: "Photos library indexing progress; the arguments are counts of photos and videos") : String(localized: "Indexing your library…", comment: "Photos library indexing progress")
         case .naming(let done, let total):
-            return "Reading file names… \(done) of \(total)"
+            return String(localized: "Reading file names… \(done) of \(total)", comment: "Photos library indexing progress; the arguments are counts of photos and videos")
         case .failed(let message):
             return message
         case .idle, .ready:
@@ -78,10 +78,10 @@ final class PhotosLibraryIndexer {
         switch phase {
         case .scanning(let done, let total):
             return total > 0
-                ? "Reading your photo library — \(done) of \(total)."
-                : "Reading your photo library."
+                ? String(localized: "Reading your photo library — \(done) of \(total).", comment: "Photos library indexing progress; the arguments are counts of photos and videos")
+                : String(localized: "Reading your photo library.", comment: "Photos library indexing progress")
         case .failed(let message):
-            return "\(message) Try Rebuild Library Index in the Filters tab."
+            return String(localized: "\(message) Try Rebuild Library Index in the Filters tab.", comment: "Photos library index error; the argument is the error, such as 'Couldn\'t index your photo library.'; Rebuild Library Index is a button")
         case .idle, .naming, .ready:
             return nil
         }
@@ -223,7 +223,7 @@ final class PhotosLibraryIndexer {
             // A rebuild superseded this run; the new one owns the phase.
         } catch {
             AppLogger.photosIndex.error("Index failed: \(String(describing: error), privacy: .public)")
-            phase = .failed("Couldn't index your photo library.")
+            phase = .failed(String(localized: "Couldn't index your photo library.", comment: "Photos library index error"))
         }
     }
 

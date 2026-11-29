@@ -55,7 +55,7 @@ struct OnScreenTextSettingsPage: View {
                 } maximumValueLabel: {
                     Image(systemName: "hare")
                 }
-                Text(String(format: "%.2f× normal speed", rate)).font(.caption).foregroundStyle(.secondary)
+                Text("\(rate.formatted(.number.precision(.fractionLength(2))))× normal speed", comment: "Narration speed; the argument is a multiplier such as 0.75.").font(.caption).foregroundStyle(.secondary)
                 #endif
             }
 
@@ -105,9 +105,9 @@ struct OnScreenTextSettingsPage: View {
                 #if !os(tvOS)
                 if area == OnScreenTextSettings.Area.custom.rawValue {
                     VStack(alignment: .leading) {
-                        Text(String(format: "From %.0f%% down", customTop * 100)).font(.caption)
+                        Text("From \(customTop.formatted(.percent.precision(.fractionLength(0)))) down", comment: "Top edge of the screen area read for text, as a percentage of the picture's height from the top.").font(.caption)
                         Slider(value: $customTop, in: 0...0.95, step: 0.05)
-                        Text(String(format: "To %.0f%% down", customBottom * 100)).font(.caption)
+                        Text("To \(customBottom.formatted(.percent.precision(.fractionLength(0)))) down", comment: "Bottom edge of the screen area read for text, as a percentage of the picture's height from the top.").font(.caption)
                         Slider(value: $customBottom, in: 0.05...1, step: 0.05)
                     }
                     .onChange(of: customTop) { _, top in if customBottom < top + 0.05 { customBottom = min(1, top + 0.05) } }
@@ -163,7 +163,7 @@ struct OnScreenTextSettingsPage: View {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(voice.name).foregroundStyle(.primary)
-                    Text("\(voice.detail) · Kokoro").font(.caption).foregroundStyle(.secondary)
+                    Text(verbatim: "\(voice.detail) · Kokoro").font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
                 if voiceID == voice.identifier { Image(systemName: "checkmark") }
@@ -183,7 +183,7 @@ struct OnScreenTextSettingsPage: View {
                 kokoroDownloaded = true
                 kokoroSize = OnScreenTextKokoro.diskSize()
             } catch {
-                kokoroError = "Couldn't download Kokoro: \(error.localizedDescription)"
+                kokoroError = String(localized: "Couldn't download Kokoro: \(error.localizedDescription)", comment: "Kokoro is the name of a voice model; the argument is the error message.")
             }
             kokoroBusy = false
         }
@@ -217,9 +217,9 @@ struct OnScreenTextSettingsPage: View {
         } label: {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(voice?.name ?? "System Default").foregroundStyle(.primary)
+                    (voice.map { Text(verbatim: $0.name) } ?? Text("System Default")).foregroundStyle(.primary)
                     if let voice {
-                        Text("\(Locale.current.localizedString(forIdentifier: voice.language) ?? voice.language) · \(OnScreenTextSettings.qualityLabel(voice))")
+                        Text(verbatim: "\(Locale.current.localizedString(forIdentifier: voice.language) ?? voice.language) · \(OnScreenTextSettings.qualityLabel(voice))")
                             .font(.caption).foregroundStyle(.secondary)
                     }
                 }

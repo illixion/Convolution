@@ -76,7 +76,7 @@ struct RemoteViewerWindowView: View {
 
                 if showRestorationPlaceholder {
                     WindowRestorationPlaceholder(
-                        title: "Restoring Slideshow",
+                        title: String(localized: "Restoring Slideshow"),
                         windowID: windowValue.id,
                         status: remoteRestorationStatus
                     )
@@ -734,7 +734,7 @@ struct RemoteViewerWindowView: View {
 
     private var dateString: String {
         let formatter = DateFormatter()
-        formatter.dateFormat = "EEE, MMM d"
+        formatter.setLocalizedDateFormatFromTemplate("EEEMMMd")
         return formatter.string(from: currentTime)
     }
 

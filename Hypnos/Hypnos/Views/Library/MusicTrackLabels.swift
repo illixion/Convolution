@@ -244,7 +244,7 @@ private struct MusicTrackText: View {
         var parts: [String] = []
         if let quality = item.quality { parts.append(quality.isLossless ? "\(quality.badge) · \(quality.detail)" : quality.detail) }
         if music.soundCheck, let gain = item.NormalizationGain ?? item.AlbumNormalizationGain {
-            parts.append("Sound Check \(String(format: "%+.1f", gain)) dB")
+            parts.append(String(localized: "Sound Check \(String(format: "%+.1f", gain)) dB", comment: "The loudness adjustment applied to a song"))
         }
         return parts.isEmpty ? nil : parts.joined(separator: "   ")
     }

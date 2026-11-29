@@ -22,7 +22,7 @@ struct FilmPlayerSection: View {
     @DismissWindowProxy private var dismissWindow
 
     var body: some View {
-        Section("Film Player Tuning") {
+        Section {
             if let item = session.loadedItem {
                 HStack {
                     Text(item.name)
@@ -30,8 +30,11 @@ struct FilmPlayerSection: View {
                     Button {
                         session.isPlayerOpen ? closePlayer() : openPlayer()
                     } label: {
-                        Label(session.isPlayerOpen ? "Close Player" : "Open Player",
-                              systemImage: session.isPlayerOpen ? "xmark.circle" : "play.rectangle")
+                        Label {
+                            Text(verbatim: session.isPlayerOpen ? "Close Player" : "Open Player")
+                        } icon: {
+                            Image(systemName: session.isPlayerOpen ? "xmark.circle" : "play.rectangle")
+                        }
                     }
                 }
 
@@ -42,7 +45,7 @@ struct FilmPlayerSection: View {
                 }
                 #endif
             } else {
-                Text("Play a film from the Library tab to tune it here.")
+                Text(verbatim: "Play a film from the Library tab to tune it here.")
                     .font(.caption)
                     .foregroundColor(.secondary)
             }
@@ -51,9 +54,11 @@ struct FilmPlayerSection: View {
                 Text(error).font(.caption).foregroundColor(.red)
             }
 
-            Text("Plays the film's picture (HDR through the system decoder) with its sound objects as spatial sources in a virtual room around you, the screen as its front wall, on one clock. Needs the Convolution Object Audio plugin on the Jellyfin server; films without object audio play through the Library's own generic player instead.")
+            Text(verbatim: "Plays the film's picture (HDR through the system decoder) with its sound objects as spatial sources in a virtual room around you, the screen as its front wall, on one clock. Needs the Convolution Object Audio plugin on the Jellyfin server; films without object audio play through the Library's own generic player instead.")
                 .font(.caption)
                 .foregroundColor(.secondary)
+        } header: {
+            Text(verbatim: "Film Player Tuning")
         }
     }
 

@@ -10,6 +10,7 @@ import Metal
 import RAVEDiagnostics
 import SwiftUI
 
+// A developer monitor: its words stay English, out of the String Catalog.
 struct GPUMemoryMonitorView: View {
     @Environment(AppModel.self) private var appModel
     @OpenWindowProxy private var openWindow
@@ -37,7 +38,7 @@ struct GPUMemoryMonitorView: View {
 
     var body: some View {
         VStack(spacing: 24) {
-            Text("GPU Memory")
+            Text(verbatim: "GPU Memory")
                 .font(.title2)
                 .fontWeight(.semibold)
 
@@ -54,7 +55,7 @@ struct GPUMemoryMonitorView: View {
                 ProgressView(value: Double(currentAllocation), total: Double(gaugeMax))
                     .tint(allocationColor)
                 HStack {
-                    Text("0")
+                    Text(verbatim: "0")
                     Spacer()
                     Text(formatBytes(gaugeMax))
                 }
@@ -63,14 +64,14 @@ struct GPUMemoryMonitorView: View {
             }
             #else
             Gauge(value: Double(currentAllocation), in: 0...Double(gaugeMax)) {
-                Text("Allocated")
+                Text(verbatim: "Allocated")
             } currentValueLabel: {
                 Text(formatBytes(currentAllocation))
                     .font(.system(.title, design: .monospaced))
                     .fontWeight(.bold)
                     .foregroundStyle(allocationColor)
             } minimumValueLabel: {
-                Text("0")
+                Text(verbatim: "0")
                     .font(.caption2)
             } maximumValueLabel: {
                 Text(formatBytes(gaugeMax))
@@ -107,7 +108,7 @@ struct GPUMemoryMonitorView: View {
                 )
             }
 
-            Button("Reset Peak") {
+            Button(String("Reset Peak")) {
                 peakAllocation = currentAllocation
             }
             .buttonStyle(.bordered)

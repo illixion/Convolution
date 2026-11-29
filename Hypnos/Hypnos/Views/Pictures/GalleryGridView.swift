@@ -116,8 +116,8 @@ struct GalleryGridView: View {
             } else if appModel.galleryImages.isEmpty {
                 MediaLibraryMessageView(
                     icon: "photo.on.rectangle.angled",
-                    title: "No Images Available",
-                    message: "This library has nothing to show right now."
+                    title: String(localized: "No Images Available"),
+                    message: String(localized: "This library has nothing to show right now.")
                 ) {
                     LibrarySafetyNetView()
                 }
@@ -189,7 +189,7 @@ struct GalleryGridView: View {
                         appModel.isSelectingImages = true
                     }
                 } label: {
-                    Text(appModel.isSelectingImages ? "Cancel" : "Select")
+                    appModel.isSelectingImages ? Text("Cancel") : Text("Select", comment: "Button that starts choosing several pictures.")
                 }
             }
         }
@@ -207,7 +207,7 @@ struct GalleryGridView: View {
         }
         .mediaQuickActions(quickActions)
         .confirmationDialog(
-            "Delete \(appModel.selectedImageIds.count) Image\(appModel.selectedImageIds.count == 1 ? "" : "s")",
+            "Delete \(appModel.selectedImageIds.count) Images",
             isPresented: $showBulkDeleteConfirmation,
             titleVisibility: .visible
         ) {
@@ -497,7 +497,7 @@ struct GalleryGridView: View {
                 }
             } label: {
                 let allIds = Set(appModel.galleryImages.compactMap(\.stashId))
-                Text(appModel.selectedImageIds == allIds ? "Deselect All" : "Select All")
+                appModel.selectedImageIds == allIds ? Text("Deselect All") : Text("Select All")
             }
 
             Spacer()

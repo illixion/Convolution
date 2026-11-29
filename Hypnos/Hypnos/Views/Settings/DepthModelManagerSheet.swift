@@ -69,7 +69,7 @@ struct DepthModelManagerSheet: View {
 
                 Section {
                 } footer: {
-                    Text("Depth model downloads come from Apple's Hugging Face repo. Custom depth models (e.g. a Base conversion from scripts/convert-depth-model.py) can be added by copying the .mlpackage into this app's Documents folder with the Files app — it's imported automatically. Which model each 3D mode uses is chosen in Display settings.")
+                    Text("Depth model downloads come from Apple's Hugging Face repo. To add your own Core ML depth model, copy its .mlpackage into this app's Documents folder with the Files app — it's imported automatically. Which model each 3D mode uses is chosen in Settings → AI Features → AI 3D.")
                 }
             }
             .navigationTitle("AI Models")
@@ -155,7 +155,7 @@ struct DepthModelManagerSheet: View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(variant.displayName)
-                Text("\(variant.subtitle) · \(ByteCountFormatter.string(fromByteCount: variant.approxBytes, countStyle: .file))")
+                Text(verbatim: "\(variant.subtitle) · \(ByteCountFormatter.string(fromByteCount: variant.approxBytes, countStyle: .file))")
                     .font(.caption)
                     .foregroundColor(.secondary)
             }
@@ -185,10 +185,10 @@ struct DepthModelManagerSheet: View {
     private func roleBadges(for name: String) -> [String] {
         var badges: [String] = []
         if effectiveModel(preference: appModel.realtimeDepthModelName) == name {
-            badges.append("Real-Time")
+            badges.append(String(localized: "Real-Time", comment: "Badge: this depth model is used for real-time AI 3D."))
         }
         if effectiveModel(preference: appModel.preprocessDepthModelName) == name {
-            badges.append("Pre-Process")
+            badges.append(String(localized: "Pre-Process", comment: "Badge: this depth model is used for pre-processed AI 3D."))
         }
         return badges
     }

@@ -87,10 +87,10 @@ enum CinemaMode: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .window: "Window"
-        case .roomSound: "Room Sound"
-        case .bigScreen: "Big Screen"
-        case .hud: "HUD"
+        case .window: String(localized: "Window", comment: "Cinema mode: the video stays in its window")
+        case .roomSound: String(localized: "Room Sound", comment: "Cinema mode: the window's sound placed in the room")
+        case .bigScreen: String(localized: "Big Screen", comment: "Cinema mode: a large virtual screen")
+        case .hud: String(localized: "HUD", comment: "Cinema mode: a head-locked picture")
         case .vr: "VR"
         }
     }
@@ -99,17 +99,17 @@ enum CinemaMode: String, CaseIterable, Identifiable {
 extension RAVEHeadLockedSound {
     var title: String {
         switch self {
-        case .off: "Off"
-        case .always: "Always"
-        case .byLayout: "By Audio Layout"
+        case .off: String(localized: "Off", comment: "Head-locked sound setting")
+        case .always: String(localized: "Always", comment: "Head-locked sound setting")
+        case .byLayout: String(localized: "By Audio Layout", comment: "Head-locked sound setting: depends on stereo or surround")
         }
     }
 
     var help: String {
         switch self {
-        case .off: "The sound stays where the video is"
-        case .always: "The sound turns with your head instead of staying in the room"
-        case .byLayout: "Stereo and mono turn with your head and keep full quality; surround stays in the room, with its spatial features"
+        case .off: String(localized: "The sound stays where the video is")
+        case .always: String(localized: "The sound turns with your head instead of staying in the room")
+        case .byLayout: String(localized: "Stereo and mono turn with your head and keep full quality; surround stays in the room, with its spatial features")
         }
     }
 }
@@ -1607,7 +1607,7 @@ struct CinemaMenuSections: View {
         let mode = cinema.mode(for: owner)
         // VR is the View Mode's badge already.
         if mode != .window, mode != .vr { return mode.title }
-        return cinema.headLocked ? "Head" : nil
+        return cinema.headLocked ? String(localized: "Head", comment: "Short badge: the sound is head-locked") : nil
     }
 
     var body: some View {
@@ -1856,7 +1856,7 @@ struct CinemaVideoWindowHook: ViewModifier {
                 await cinema.fail("This video can't play on the immersive screen: the server has no transcode this device can decode.",
                                   for: owner, dismiss: dismissImmersiveSpace)
             }
-            windowModel.showQualityNotice("This video can't play on the immersive screen.")
+            windowModel.showQualityNotice(String(localized: "This video can't play on the immersive screen."))
             return
         }
         lendPlayer()
@@ -1908,15 +1908,15 @@ struct CinemaSettings: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(String(format: "Screen distance: %.0f m", cinema.screenDistance)).font(.caption)
+            Text(String(format: String(localized: "Screen distance: %.0f m"), cinema.screenDistance)).font(.caption)
             Slider(value: $cinema.screenDistance, in: Cinema.screenDistanceRange, step: 1)
         }
         VStack(alignment: .leading, spacing: 2) {
-            Text(String(format: "Screen height: %.0f° above eye level", cinema.screenElevationDegrees)).font(.caption)
+            Text(String(format: String(localized: "Screen height: %.0f° above eye level"), cinema.screenElevationDegrees)).font(.caption)
             Slider(value: $cinema.screenElevationDegrees, in: Cinema.screenElevationRange, step: 1)
         }
         VStack(alignment: .leading, spacing: 2) {
-            Text(String(format: "Screen size: %.0f° (%.1f m wide)", cinema.screenWidthDegrees, cinema.screenWidth))
+            Text(String(format: String(localized: "Screen size: %.0f° (%.1f m wide)"), cinema.screenWidthDegrees, cinema.screenWidth))
                 .font(.caption)
             Slider(value: $cinema.screenWidthDegrees, in: 30 ... 100, step: 1)
         }
@@ -1930,7 +1930,7 @@ struct CinemaSettings: View {
             RAVEPassthroughTintSliders(tint: $cinema.passthroughTint)
         }
         ForearmSleeveSettings()
-        Text("Cinema: \(cinema.status)").font(.caption).foregroundStyle(.secondary)
+        Text(verbatim: "Cinema: \(cinema.status)").font(.caption).foregroundStyle(.secondary)
     }
 }
 #endif

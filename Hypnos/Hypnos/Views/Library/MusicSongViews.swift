@@ -103,7 +103,7 @@ struct MusicSongRow: View {
     @ViewBuilder
     private var qualityBadge: some View {
         if song.quality?.isLossless == true {
-            Text(song.quality?.isHiRes == true ? "Hi-Res" : "Lossless")
+            Text(song.quality?.isHiRes == true ? "Hi-Res" : "Lossless", comment: "Audio quality badge")
                 .font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
                 .padding(.horizontal, 6).padding(.vertical, 2)
                 .overlay(Capsule().stroke(.secondary.opacity(0.5)))
@@ -161,11 +161,11 @@ struct MusicSongColumnHeader: View {
         HStack(spacing: 12) {
             HStack(spacing: 14) {
                 Color.clear.frame(width: MusicColumns.artwork, height: 1)
-                column("Name", .title).frame(maxWidth: .infinity, alignment: .leading)
+                column(LocalizedStringResource("Name", comment: "Song list column"), .title).frame(maxWidth: .infinity, alignment: .leading)
                 column("Artist", .artist).frame(maxWidth: .infinity, alignment: .leading)
                 column("Album", .album).frame(maxWidth: .infinity, alignment: .leading)
-                column("Plays", .plays).frame(width: MusicColumns.plays, alignment: .trailing)
-                column("Time", .time).frame(width: MusicColumns.time, alignment: .trailing)
+                column(LocalizedStringResource("Plays", comment: "Song list column: play count"), .plays).frame(width: MusicColumns.plays, alignment: .trailing)
+                column(LocalizedStringResource("Time", comment: "Song list column: song length"), .time).frame(width: MusicColumns.time, alignment: .trailing)
             }
             Color.clear.frame(width: MusicColumns.heart, height: 1)
             Color.clear.frame(width: MusicColumns.menu, height: 1)
@@ -178,7 +178,7 @@ struct MusicSongColumnHeader: View {
     }
 
     @ViewBuilder
-    private func column(_ title: String, _ key: MusicSort) -> some View {
+    private func column(_ title: LocalizedStringResource, _ key: MusicSort) -> some View {
         let active = sort == key
         let label = HStack(spacing: 3) {
             Text(title)
@@ -188,8 +188,8 @@ struct MusicSongColumnHeader: View {
         if let onSort {
             Button { onSort(key) } label: { label.contentShape(Rectangle()) }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Sort by \(title)")
-                .accessibilityValue(active ? (descending ? "Descending" : "Ascending") : "")
+                .accessibilityLabel(String(localized: "Sort by \(String(localized: title))", comment: "Accessibility; the argument is a column such as Artist"))
+                .accessibilityValue(active ? (descending ? String(localized: "Descending") : String(localized: "Ascending")) : "")
         } else {
             label
         }

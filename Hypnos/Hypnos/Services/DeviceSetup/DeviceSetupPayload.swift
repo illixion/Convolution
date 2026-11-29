@@ -58,10 +58,17 @@ struct DeviceSetupPayload: Codable, Sendable {
     var summary: [String] {
         var lines: [String] = []
         if let stash { lines.append("Stash — \(Self.host(stash.url))") }
-        if let nextcloud { lines.append("Nextcloud — \(nextcloud.username) on \(Self.host(nextcloud.url))") }
+        if let nextcloud {
+            let user = nextcloud.username, host = Self.host(nextcloud.url)
+            lines.append(String(localized: "Nextcloud — \(user) on \(host)", comment: "Device Setup: a server being sent; the arguments are a user name and a server's host name"))
+        }
         if let jellyfin {
-            let who = jellyfin.session.map { "\($0.userName) on " } ?? ""
-            lines.append("Jellyfin — \(who)\(Self.host(jellyfin.server))")
+            let host = Self.host(jellyfin.server)
+            if let user = jellyfin.session?.userName {
+                lines.append(String(localized: "Jellyfin — \(user) on \(host)", comment: "Device Setup: a server being sent; the arguments are a user name and a server's host name"))
+            } else {
+                lines.append("Jellyfin — \(host)")
+            }
         }
         return lines
     }

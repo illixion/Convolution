@@ -130,7 +130,7 @@ final class LibraryDownloads {
         _ = store.isEmpty  // load and prune the index now, off the first screen
         for draft in PendingDownload.all() {
             jobs[draft.record.id] = LibraryDownloadJob(id: draft.record.id, item: draft.record.item, phase: .downloading,
-                                                       detail: "Downloading")
+                                                       detail: String(localized: "Downloading", comment: "Library download status"))
             expectedBytes[draft.record.id] = draft.expectedBytes
         }
         session.getAllTasks { tasks in
@@ -151,7 +151,7 @@ final class LibraryDownloads {
     private func reconcile(liveTasks: Set<String>) {
         for draft in PendingDownload.all() where !liveTasks.contains(draft.record.id) {
             if case .downloading = jobs[draft.record.id]?.phase, running[draft.record.id] == nil {
-                jobs[draft.record.id]?.phase = .failed("The download stopped. Try again.")
+                jobs[draft.record.id]?.phase = .failed(String(localized: "The download stopped. Try again.", comment: "Library download status"))
             }
         }
     }
@@ -184,7 +184,7 @@ final class LibraryDownloads {
             if item.canDownload == false {
                 return .denied(accountAllowsDownloads == false
                     ? Self.accountDeniedMessage
-                    : "The server doesn't allow downloading this title.")
+                    : String(localized: "The server doesn't allow downloading this title.", comment: "Library download status"))
             }
         case .series, .season:
             break
@@ -195,7 +195,7 @@ final class LibraryDownloads {
         return .available
     }
 
-    static let accountDeniedMessage = "Downloads are turned off for your account on the Jellyfin server."
+    static var accountDeniedMessage: String { String(localized: "Downloads are turned off for your account on the Jellyfin server.", comment: "Library download status") }
 
     /// Asks the server whether this account may download. Library screens
     /// call it when they load; the answer greys out Download buttons.
@@ -373,10 +373,10 @@ final class LibraryDownloads {
     }
 
     private static func message(for error: Error) -> String {
-        if case JellyfinLibraryError.http(_, 403) = error { return "The Jellyfin server doesn't allow downloading this." }
-        if case FilmServerError.http(_, 403) = error { return "The Jellyfin server doesn't allow downloading this." }
-        if JellyfinLibrary.isUnreachable(error) { return "Couldn't reach the server. Try again when you're online." }
-        if (error as? CocoaError)?.code == .fileWriteOutOfSpace { return "There isn't enough storage on this device." }
+        if case JellyfinLibraryError.http(_, 403) = error { return String(localized: "The Jellyfin server doesn't allow downloading this.", comment: "Library download status") }
+        if case FilmServerError.http(_, 403) = error { return String(localized: "The Jellyfin server doesn't allow downloading this.", comment: "Library download status") }
+        if JellyfinLibrary.isUnreachable(error) { return String(localized: "Couldn't reach the server. Try again when you're online.", comment: "Library download status") }
+        if (error as? CocoaError)?.code == .fileWriteOutOfSpace { return String(localized: "There isn't enough storage on this device.", comment: "Library download status") }
         return error.localizedDescription
     }
 
@@ -402,7 +402,7 @@ final class LibraryDownloads {
         try fm.createDirectory(at: LibraryOfflineStore.documents(record.mediaPath).deletingLastPathComponent(),
                                withIntermediateDirectories: true)
 
-        jobs[itemId]?.detail = "Artwork and subtitles"
+        jobs[itemId]?.detail = String(localized: "Downloading artwork and subtitles", comment: "Library download status: what is downloading now")
         record.artwork = await fetchArtwork(for: item, series: series, library: library)
         record.segments = (try? await library.mediaSegments(itemId: itemId)) ?? []
         record.subtitlePaths = await fetchSubtitles(plan.subtitleTracks, item: item,
@@ -428,7 +428,7 @@ final class LibraryDownloads {
 
         guard let request = plan.mediaRequest else { throw JellyfinLibraryError.http(path: "Download", status: 404) }
         jobs[itemId]?.phase = .downloading
-        jobs[itemId]?.detail = plan.isRemux ? "Downloading (converted to MP4 on the server)" : "Downloading"
+        jobs[itemId]?.detail = plan.isRemux ? String(localized: "Downloading (converted to MP4 on the server)", comment: "Library download status") : String(localized: "Downloading", comment: "Library download status")
         jobs[itemId]?.fraction = 0
         expectedBytes[itemId] = plan.expectedBytes
         PendingDownload(record: record, expectedBytes: plan.expectedBytes, keepsServerName: !plan.isRemux).save()
@@ -571,7 +571,7 @@ final class LibraryDownloads {
             query = [.init(name: "audioStream", value: String(chosen.index))]
         }
 
-        jobs[itemId]?.detail = "Preparing object audio on the server"
+        jobs[itemId]?.detail = String(localized: "Preparing object audio on the server", comment: "Library download status")
         await library.prepareObjectAudio(itemId: itemId)
         while true {
             try Task.checkCancellation()
@@ -589,7 +589,7 @@ final class LibraryDownloads {
         try sceneData.write(to: package.sceneURL)
 
         jobs[itemId]?.phase = .downloading
-        jobs[itemId]?.detail = "Downloading object audio"
+        jobs[itemId]?.detail = String(localized: "Downloading object audio", comment: "Library download status")
         let segmentCount = scene.segmentCount
         let groupCount = scene.groups.count
         let audioQuery = query
@@ -668,7 +668,7 @@ final class LibraryDownloads {
 
         let total = index.segmentStarts.count + 1  // with the init segment
         jobs[itemId]?.phase = .downloading
-        jobs[itemId]?.detail = "Downloading"
+        jobs[itemId]?.detail = String(localized: "Downloading", comment: "Library download status")
         func path(_ piece: Int) -> String { piece == 0 ? "\(root)/Video/Init" : "\(root)/Video/Segments/\(piece - 1)" }
 
         // A few requests in flight, written strictly in order.

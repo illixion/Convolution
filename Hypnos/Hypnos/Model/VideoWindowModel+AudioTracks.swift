@@ -285,6 +285,6 @@ extension VideoWindowModel {
         // stands alone.
         if let language, let name, !language.isEmpty, name.hasPrefix(language) { return name }
         let named = [language, name == language ? nil : name].compactMap { $0 }.filter { !$0.isEmpty }
-        return named.isEmpty ? "Track \(number)" : named.joined(separator: ", ")
+        return named.isEmpty ? String(localized: "Track \(number)", comment: "An audio track with no name or language") : named.joined(separator: ", ")
     }
 }

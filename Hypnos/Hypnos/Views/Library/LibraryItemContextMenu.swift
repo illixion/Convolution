@@ -50,7 +50,7 @@ struct LibraryItemContextMenu: View {
                     Button("Go to Details", systemImage: "info.circle") { openDetail(item) }
                 }
                 if showsSeries, item.kind == .episode, let seriesId = item.seriesId {
-                    Button("Go to \(item.seriesName ?? "Show")", systemImage: "tv") {
+                    Button(item.seriesName.map { String(localized: "Go to \($0)", comment: "Menu item; the argument is a show's title") } ?? String(localized: "Go to Show"), systemImage: "tv") {
                         Task { await openSeries(seriesId) }
                     }
                 }

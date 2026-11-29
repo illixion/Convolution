@@ -33,19 +33,19 @@ struct SubtitleMenu: View {
     var onOpenChanged: (Bool) -> Void = { _ in }
 
     var body: some View {
-        PlayerChoiceMenu(title: "Subtitles",
+        PlayerChoiceMenu(title: String(localized: "Subtitles"),
                          systemImage: controller.selected == nil ? "captions.bubble" : "captions.bubble.fill",
                          help: statusText, onOpenChanged: onOpenChanged) { close in
-            Button { close(); controller.select(nil) } label: { item("Off", isSelected: controller.selected == nil) }
+            Button { close(); controller.select(nil) } label: { item(String(localized: "Off", comment: "Subtitles off"), isSelected: controller.selected == nil) }
             if controller.canGenerate {
                 Button { close(); controller.selectGenerated() } label: {
-                    item("AI Captions", isSelected: controller.generated.enabled)
+                    item(String(localized: "AI Captions"), isSelected: controller.generated.enabled)
                 }
                 if controller.generated.enabled {
                     if controller.generated.status != "AI captions" {
                         HStack(spacing: 8) {
                             if !controller.generated.isBuffering { ProgressView().controlSize(.small) }
-                            Text(controller.generated.status.isEmpty ? "Preparing AI captions…" : controller.generated.status)
+                            Text(controller.generated.status.isEmpty ? String(localized: "Preparing AI captions…") : controller.generated.status)
                                 .font(.caption)
                         }
                         .foregroundStyle(.secondary)
@@ -54,7 +54,7 @@ struct SubtitleMenu: View {
                     if controller.generated.isBuffering {
                         ProgressView(value: controller.generated.lookaheadProgress)
                             .accessibilityLabel("AI caption audio analyzed ahead")
-                        Text(String(format: "%.1f seconds analyzed ahead", controller.generated.analysisBufferedSeconds))
+                        Text("\(controller.generated.analysisBufferedSeconds, format: .number.precision(.fractionLength(1))) seconds analyzed ahead", comment: "How far ahead of playback the audio has been analyzed for AI captions")
                             .font(.caption2).foregroundStyle(.secondary)
                     }
                 }
@@ -62,7 +62,7 @@ struct SubtitleMenu: View {
             #if os(iOS) || os(macOS)
             if controller.canTranslate {
                 Button { close(); showsTranslate = true } label: {
-                    item("Translate…", isSelected: controller.translator.isActive)
+                    item(String(localized: "Translate…"), isSelected: controller.translator.isActive)
                 }
                 if case .failed(let message) = controller.translator.phase {
                     Text("Translation failed: \(message)").font(.caption).foregroundStyle(.red)
@@ -77,7 +77,7 @@ struct SubtitleMenu: View {
                 Button("Cancel Download") { speakerModel.cancel() }
             } else if !speakerModel.isInstalled {
                 Button { speakerModel.download() } label: {
-                    item("Download Speaker Labels (97 MB)", isSelected: false)
+                    item(String(localized: "Download Speaker Labels (97 MB)"), isSelected: false)
                 }
             }
             if let error = speakerModel.error {
@@ -165,10 +165,10 @@ struct SubtitleMenu: View {
     #endif
 
     private var statusText: String {
-        if let error = controller.generated.error { return "AI captions failed: \(error)" }
-        if let error = controller.error { return "Subtitles failed: \(error)" }
-        if controller.isFetching { return "Loading subtitles…" }
-        return controller.selected.map { "Subtitles: \($0.title)" } ?? "Subtitles"
+        if let error = controller.generated.error { return String(localized: "AI captions failed: \(error)", comment: "The argument is an error message") }
+        if let error = controller.error { return String(localized: "Subtitles failed: \(error)", comment: "The argument is an error message") }
+        if controller.isFetching { return String(localized: "Loading subtitles…") }
+        return controller.selected.map { String(localized: "Subtitles: \($0.title)", comment: "Help text; the argument is a subtitle track") } ?? String(localized: "Subtitles")
     }
 
     private func item(_ title: String, isSelected: Bool) -> some View {
@@ -181,10 +181,10 @@ extension SubtitleController {
     /// still on its way (an embedded track's first extraction on the server
     /// can take minutes) or failed.
     func menuTitle(of track: LibrarySubtitleTrack) -> String {
-        guard track.isPlayable else { return "\(track.title) (Image, unsupported)" }
+        guard track.isPlayable else { return String(localized: "\(track.title) (Image, unsupported)", comment: "A subtitle track made of pictures, which can't be shown") }
         guard selected == track else { return track.title }
-        if error != nil { return "\(track.title) (Failed)" }
-        if isFetching { return "\(track.title) (Loading…)" }
+        if error != nil { return String(localized: "\(track.title) (Failed)", comment: "A subtitle track that failed to load") }
+        if isFetching { return String(localized: "\(track.title) (Loading…)", comment: "A subtitle track that is loading") }
         return track.title
     }
 }
@@ -264,8 +264,8 @@ enum StereoSubtitleStyle: String, CaseIterable, Identifiable {
     var id: Self { self }
     var title: String {
         switch self {
-        case .inPicture: "In Picture"
-        case .belowPicture: "Below Picture"
+        case .inPicture: String(localized: "In Picture", comment: "Subtitles in 3D: drawn into the picture")
+        case .belowPicture: String(localized: "Below Picture", comment: "Subtitles in 3D: on a band under the picture")
         }
     }
 }
@@ -372,7 +372,7 @@ struct StereoSubtitleSettings: View {
             }
             if style == .inPicture {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("\(isDisc ? "Disc subtitle depth" : "Subtitle depth"): \(depthLabel)").font(.caption)
+                    Text(isDisc ? "Disc subtitle depth: \(depthLabel)" : "Subtitle depth: \(depthLabel)").font(.caption)
                     HStack {
                         Text("Nearer").font(.caption2).foregroundStyle(.secondary)
                         Slider(value: depthBinding, in: -1 ... 1, step: 0.05)
@@ -405,7 +405,11 @@ struct StereoSubtitleSettings: View {
     }
 
     private var depthLabel: String {
-        depth == 0 ? "Automatic" : "\(Int((abs(depth) * 100).rounded()))% \(depth > 0 ? "farther" : "nearer")"
+        let percent = Int((abs(depth) * 100).rounded())
+        if depth == 0 { return String(localized: "Automatic", comment: "Subtitle depth") }
+        return depth > 0
+            ? String(localized: "\(percent)% farther", comment: "Subtitle depth")
+            : String(localized: "\(percent)% nearer", comment: "Subtitle depth")
     }
 }
 

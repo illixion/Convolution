@@ -28,6 +28,12 @@ struct MusicNowPlayingView: View {
     private enum Pane: String, CaseIterable, Identifiable {
         case upNext = "Up Next", lyrics = "Lyrics"
         var id: Self { self }
+        var title: String {
+            switch self {
+            case .upNext: String(localized: "Up Next", comment: "The music queue")
+            case .lyrics: String(localized: "Lyrics")
+            }
+        }
     }
 
     var body: some View {
@@ -63,7 +69,7 @@ struct MusicNowPlayingView: View {
                     #endif
                     HStack {
                         Text(JellyfinMusicItem.clock(music.currentTime)); Spacer()
-                        Text("-\(JellyfinMusicItem.clock(max(0, music.duration - music.currentTime)))")
+                        Text(verbatim: "-\(JellyfinMusicItem.clock(max(0, music.duration - music.currentTime)))")
                     }.font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                 }
                 HStack(spacing: 34) {
@@ -81,8 +87,8 @@ struct MusicNowPlayingView: View {
                     Button { music.stop(); dismiss() } label: { Image(systemName: "stop.fill") }
                         .accessibilityLabel("Stop Playback")
                 }.font(.title2).buttonStyle(.plain)
-                Picker("", selection: $pane) {
-                    ForEach(Pane.allCases) { Text($0.rawValue).tag($0) }
+                Picker(String(), selection: $pane) {
+                    ForEach(Pane.allCases) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented).labelsHidden().frame(maxWidth: 320)
                 Group {
@@ -353,7 +359,7 @@ struct MusicAudioOptionsMenu: View {
         } label: {
             Image(systemName: music.audioMode.symbol)
         }
-        .accessibilityLabel("Audio options: \(music.audioMode.title)")
+        .accessibilityLabel(Text("Audio options: \(music.audioMode.title)", comment: "Accessibility; the argument is an audio mode"))
         .help("Speaker Mode mixes with other audio. Music Mode takes audio focus and enables system playback controls.")
         .onAppear { eq.reloadPresets() }
         #if !os(tvOS)
@@ -391,19 +397,21 @@ struct MusicCrossfadeMenu: View {
             }
             if let next = upcoming { Text(next) }
         } label: {
-            Label(music.crossfadeSeconds > 0 ? "Crossfade: \(Int(music.crossfadeSeconds)) s" : "Crossfade: Off",
+            Label(music.crossfadeSeconds > 0 ? String(localized: "Crossfade: \(Int(music.crossfadeSeconds)) s") : String(localized: "Crossfade: Off"),
                   systemImage: "arrow.trianglehead.merge")
         }
     }
 
-    private static func name(_ seconds: Double) -> String { seconds == 0 ? "Off" : "\(Int(seconds)) Seconds" }
+    private static func name(_ seconds: Double) -> String {
+        seconds == 0 ? String(localized: "Off", comment: "Crossfade length") : String(localized: "\(Int(seconds)) Seconds", comment: "Crossfade length")
+    }
 
     /// How the playing song will join the next.
     private var upcoming: String? {
         guard music.crossfadeSeconds > 0, let transition = music.upcomingTransition else { return nil }
         switch transition {
-        case .gapless: return "Next song: gapless"
-        case .crossfade(let seconds): return "Next song: \(Int(seconds)) s crossfade"
+        case .gapless: return String(localized: "Next song: gapless")
+        case .crossfade(let seconds): return String(localized: "Next song: \(Int(seconds)) s crossfade")
         }
     }
 }
@@ -416,7 +424,7 @@ struct MusicMiniPlayerView: View {
     var width: CGFloat?
 
     var body: some View {
-        RAVEMiniPlayerBar(accessibilityTitle: "Now Playing, \(current.Name), \(current.artist)", open: onShowNowPlaying) {
+        RAVEMiniPlayerBar(accessibilityTitle: String(localized: "Now Playing, \(current.Name), \(current.artist)", comment: "Accessibility; the arguments are a song and its artist"), open: onShowNowPlaying) {
             MusicArtwork(item: current, music: music)
         } labels: {
             MusicTrackLabels(music: music, style: .bar)
@@ -516,13 +524,15 @@ struct MusicSoundCheckControl: View {
     let music: JellyfinMusicSession
 
     private var caption: String {
-        guard music.soundCheck else { return "Even out song volume with Jellyfin's loudness scan." }
-        guard music.current != nil else { return "Applies to the next song." }
+        guard music.soundCheck else { return String(localized: "Even out song volume with Jellyfin's loudness scan.") }
+        guard music.current != nil else { return String(localized: "Applies to the next song.") }
         guard let gain = music.currentGainDB else {
-            return "No loudness data for this song. Turn on the library's loudness scan and run Audio Normalization in Jellyfin."
+            return String(localized: "No loudness data for this song. Turn on the library's loudness scan and run Audio Normalization in Jellyfin.")
         }
-        let text = "This song: \(String(format: "%+.1f", gain)) dB"
-        return gain > 0 ? text + ". A quiet song stays as it is." : text
+        let decibels = String(format: "%+.1f", gain)
+        return gain > 0
+            ? String(localized: "This song: \(decibels) dB. A quiet song stays as it is.", comment: "Sound Check; the argument is a gain such as +2.5")
+            : String(localized: "This song: \(decibels) dB", comment: "Sound Check; the argument is a gain such as -3.1")
     }
 
     var body: some View {

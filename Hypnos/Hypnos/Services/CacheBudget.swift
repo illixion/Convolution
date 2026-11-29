@@ -24,9 +24,9 @@ enum CacheSizePreset: String, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .standard: return "Standard"
-        case .large: return "Large"
-        case .maximum: return "Maximum"
+        case .standard: return String(localized: "Standard", comment: "Cache size option")
+        case .large: return String(localized: "Large", comment: "Cache size option")
+        case .maximum: return String(localized: "Maximum", comment: "Cache size option")
         }
     }
 
@@ -86,16 +86,16 @@ enum CacheBudget {
 
         var label: String {
             switch self {
-            case .images: return "Images"
-            case .depth: return "Converted 3D Videos"
-            case .autoEnhance: return "Auto-Enhance"
-            case .backgroundRemoval: return "Background Removal"
+            case .images: return String(localized: "Images", comment: "Settings → Cache: the name of a cache")
+            case .depth: return String(localized: "Converted 3D Videos", comment: "Settings → Cache: the name of a cache")
+            case .autoEnhance: return String(localized: "Auto-Enhance", comment: "Settings → Cache: the name of a cache")
+            case .backgroundRemoval: return String(localized: "Background Removal", comment: "Settings → Cache: the name of a cache")
             // Holds HEVC conversions of every animated still (GIF and JPEG XL).
             case .gifHEVC: return "Animated GIF / JPEG XL"
-            case .thumbnails: return "Thumbnails"
-            case .thumbnailDioramas: return "Thumbnail Dioramas"
+            case .thumbnails: return String(localized: "Thumbnails", comment: "Settings → Cache: the name of a cache")
+            case .thumbnailDioramas: return String(localized: "Thumbnail Dioramas", comment: "Settings → Cache: the name of a cache")
             #if HYPNOS_GEN3D
-            case .gen3d: return "Generated 3D Models"
+            case .gen3d: return String(localized: "Generated 3D Models", comment: "Settings → Cache: the name of a cache")
             #endif
             }
         }

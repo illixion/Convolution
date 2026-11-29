@@ -59,7 +59,7 @@ struct WindowGroupsSettingsPage: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Enter a name for this arrangement of \(openWindowCount) open \(openWindowCount == 1 ? "window" : "windows"). Each window's position is remembered by visionOS; the group remembers what it showed and how big it was.")
+            Text("Enter a name for this arrangement of \(openWindowCount) open windows. Each window's position is remembered by visionOS; the group remembers what it showed and how big it was.")
         }
         .alert("Rename Window Group", isPresented: $showRenameGroupAlert) {
             TextField("Group Name", text: $renameGroupName)
@@ -101,7 +101,7 @@ struct WindowGroupsSettingsPage: View {
                 appModel.restoreWindowGroup(group)
             }
             .buttonStyle(.borderless)
-            Button("Restore...") {
+            Button("Restore…") {
                 restoreSheetGroup = group
             }
             .buttonStyle(.borderedProminent)

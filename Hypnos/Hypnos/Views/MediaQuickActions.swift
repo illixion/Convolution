@@ -97,7 +97,7 @@ enum MediaQuickActionTarget: Identifiable {
         case .video(let video):
             candidates = [video.title, video.fileName, video.streamURL.deletingPathExtension().lastPathComponent]
         }
-        return candidates.compactMap { $0 }.first { !$0.isEmpty } ?? "Untitled"
+        return candidates.compactMap { $0 }.first { !$0.isEmpty } ?? String(localized: "Untitled", comment: "Name shown for a picture or video that has no title.")
     }
 
     var deletion: MediaDeletion? {
@@ -291,7 +291,7 @@ private struct MediaQuickActionsPresenter: ViewModifier {
 
     private var deleteTitle: String {
         guard let target = actions.deleteTarget else { return "" }
-        return "Delete “\(target.displayName)”?"
+        return String(localized: "Delete “\(target.displayName)”?", comment: "Confirmation title; the argument is the item's name.")
     }
 
     private func delete(_ target: MediaQuickActionTarget, deleteFile: Bool) {

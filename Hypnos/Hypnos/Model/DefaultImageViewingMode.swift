@@ -60,10 +60,10 @@ enum DefaultImageViewingMode: String, CaseIterable, Identifiable {
     var label: String {
         switch self {
         case .mono: return "2D"
-        case .spatial3D: return "RealityKit 3D"
-        case .spatial3DImmersive: return "RealityKit 3D (Immersive)"
-        case .diorama: return "Diorama"
-        case .aiDepth: return "AI 3D"
+        case .spatial3D: return String(localized: "RealityKit 3D", comment: "Picture viewing mode")
+        case .spatial3DImmersive: return String(localized: "RealityKit 3D (Immersive)", comment: "Picture viewing mode")
+        case .diorama: return String(localized: "Diorama", comment: "Picture viewing mode")
+        case .aiDepth: return String(localized: "AI 3D", comment: "Picture viewing mode")
         case .rawSplat3D: return "Raw Splat 3D"
         case .rawSplat3DImmersive: return "Raw Splat 3D (Immersive)"
         }

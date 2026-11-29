@@ -24,7 +24,7 @@ struct AudioEQSettingsSections: View {
         Section {
             Toggle("Equalizer", isOn: Binding(get: { eq.settings.enabled }, set: { eq.setEnabled($0) }))
             Picker("Preset", selection: presetSelection) {
-                if presetSelection.wrappedValue == nil { Text("Custom").tag(UUID?.none) }
+                if presetSelection.wrappedValue == nil { Text("Custom", comment: "Equalizer preset: a curve that matches no preset").tag(UUID?.none) }
                 ForEach(presets) { Text($0.name).tag(Optional($0.id)) }
             }
             .disabled(!eq.settings.enabled)

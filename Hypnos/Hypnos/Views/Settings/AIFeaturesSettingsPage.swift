@@ -77,7 +77,7 @@ struct AIFeaturesSettingsPage: View {
                     }
                 }
             } footer: {
-                Text("Rules for turning \(Self.smartFeatures) on or off for each video, by its frame rate, size and the device's power. For example, boost 24–30 fps videos to 60 but leave 50–60 fps ones alone.\(Self.smartSoundNote)")
+                Self.smartActivationFooter
             }
 
             Section {
@@ -111,25 +111,18 @@ struct AIFeaturesSettingsPage: View {
         }
     }
 
-    /// Head-locked sound is chosen by the audio's layout, on the same page.
-    private static var smartSoundNote: String {
+    /// Head-locked sound is chosen by the audio's layout, on the same page, so
+    /// visionOS adds a sentence about it.
+    private static var smartActivationFooter: Text {
         #if os(visionOS)
-        " It also lets stereo and mono sound turn with your head while surround stays in the room."
+        Text("Rules for turning Smooth Motion and AI Upscaling on or off for each video, by its frame rate, size and the device's power. For example, boost 24–30 fps videos to 60 but leave 50–60 fps ones alone. It also lets stereo and mono sound turn with your head while surround stays in the room.")
         #else
-        ""
-        #endif
-    }
-
-    private static var smartFeatures: String {
-        #if os(visionOS)
-        "Smooth Motion and AI Upscaling"
-        #else
-        "AI Upscaling"
+        Text("Rules for turning AI Upscaling on or off for each video, by its frame rate, size and the device's power. For example, boost 24–30 fps videos to 60 but leave 50–60 fps ones alone.")
         #endif
     }
 
     /// A toggle with what it does under it.
-    private func featureToggle(_ title: String, isOn: Binding<Bool>, detail: String) -> some View {
+    private func featureToggle(_ title: LocalizedStringKey, isOn: Binding<Bool>, detail: LocalizedStringKey) -> some View {
         Toggle(isOn: isOn) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
@@ -149,7 +142,7 @@ struct ComputeAssistanceSettingsPage: View {
     /// For the row that opens this page.
     @MainActor static var statusLabel: String {
         let enabled = AnalysisServerStore.enabledServers()
-        guard let first = enabled.first else { return "Not Set" }
+        guard let first = enabled.first else { return String(localized: "Not Set", comment: "Settings row value: no server configured.") }
         let name = first.name.isEmpty ? "Vergence" : first.name
         return enabled.count > 1 ? "\(name) +\(enabled.count - 1)" : name
     }

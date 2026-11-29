@@ -73,13 +73,13 @@ struct LibraryAudioTrack: Sendable, Hashable, Identifiable {
         let titled = title.flatMap { $0.isEmpty || $0 == language ? nil : $0 }
         let named = [language, titled].compactMap { $0 }.joined(separator: ", ")
         let name = !named.isEmpty ? named
-            : displayTitle?.split(separator: " - ").first.map(String.init) ?? "Track \(index)"
+            : displayTitle?.split(separator: " - ").first.map(String.init) ?? String(localized: "Track \(index)", comment: "An audio track with no name or language; the argument is its number")
         let layout: String? = switch channels {
-        case 1: "Mono"
-        case 2: "Stereo"
+        case 1: String(localized: "Mono", comment: "Audio channel layout")
+        case 2: String(localized: "Stereo", comment: "Audio channel layout")
         case 6: "5.1"
         case 8: "7.1"
-        case let count?: "\(count) channels"
+        case let count?: String(localized: "\(count) channels", comment: "Audio channel layout")
         case nil: nil
         }
         return [name, layout].compactMap { $0 }.joined(separator: " · ")

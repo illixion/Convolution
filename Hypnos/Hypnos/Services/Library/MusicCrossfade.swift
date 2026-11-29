@@ -27,9 +27,9 @@ enum MusicAlbumCrossfade: String, CaseIterable, Identifiable, Sendable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .unlessSeamless: "Unless the Album Is Seamless"
-        case .never: "Never Within an Album"
-        case .always: "Always"
+        case .unlessSeamless: String(localized: "Unless the Album Is Seamless", comment: "Setting: when songs of an album crossfade")
+        case .never: String(localized: "Never Within an Album", comment: "Setting: when songs of an album crossfade")
+        case .always: String(localized: "Always", comment: "Setting: when songs of an album crossfade")
         }
     }
 }

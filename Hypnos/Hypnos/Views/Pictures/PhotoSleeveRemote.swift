@@ -67,37 +67,37 @@ final class PhotoSleeveRemote: SleeveRemote {
     }
 
     private static let sliders = [
-        Slider(tile: Tile.brightness, label: "Brightness", range: -0.5...0.5, defaultValue: 0, linear: false, keyPath: \.brightness),
-        Slider(tile: Tile.contrast, label: "Contrast", range: 0.2...5.0, defaultValue: 1, linear: false, keyPath: \.contrast),
-        Slider(tile: Tile.saturation, label: "Saturation", range: 0.0...5.0, defaultValue: 1, linear: false, keyPath: \.saturation),
-        Slider(tile: Tile.opacity, label: "Opacity", range: 0.01...1.0, defaultValue: 1, linear: true, keyPath: \.opacity),
-        Slider(tile: Tile.distance, label: "Distance", range: 0.25...4.0, defaultValue: 1, linear: false, keyPath: \.immersiveScale),
+        Slider(tile: Tile.brightness, label: String(localized: "Brightness", comment: "A photo adjustment slider on the forearm remote."), range: -0.5...0.5, defaultValue: 0, linear: false, keyPath: \.brightness),
+        Slider(tile: Tile.contrast, label: String(localized: "Contrast", comment: "A photo adjustment slider on the forearm remote."), range: 0.2...5.0, defaultValue: 1, linear: false, keyPath: \.contrast),
+        Slider(tile: Tile.saturation, label: String(localized: "Saturation", comment: "A photo adjustment slider on the forearm remote."), range: 0.0...5.0, defaultValue: 1, linear: false, keyPath: \.saturation),
+        Slider(tile: Tile.opacity, label: String(localized: "Opacity", comment: "A photo adjustment slider on the forearm remote."), range: 0.01...1.0, defaultValue: 1, linear: true, keyPath: \.opacity),
+        Slider(tile: Tile.distance, label: String(localized: "Distance", comment: "A photo adjustment slider on the forearm remote."), range: 0.25...4.0, defaultValue: 1, linear: false, keyPath: \.immersiveScale),
     ]
 
     static let layout = RAVESleeveLayout(outer: [
-        RAVESleevePage("photo", title: "Photo", rows: [
+        RAVESleevePage("photo", title: String(localized: "Photo", comment: "A page title on the forearm remote."), rows: [
             [RAVESleeveTile(Tile.title, .label, span: 4)],
             [
-                RAVESleeveTile(Tile.previous, .button(RAVESleeveAction(Action.previous)), label: "Previous", icon: "chevron.backward"),
-                RAVESleeveTile(Tile.chrome, .toggle(RAVESleeveAction(Action.chrome)), label: "Controls", icon: "slider.horizontal.below.rectangle"),
-                RAVESleeveTile(Tile.window, .button(RAVESleeveAction(Action.window)), label: "Window", icon: "rectangle.on.rectangle"),
-                RAVESleeveTile(Tile.next, .button(RAVESleeveAction(Action.next)), label: "Next", icon: "chevron.forward", role: .primary),
+                RAVESleeveTile(Tile.previous, .button(RAVESleeveAction(Action.previous)), label: String(localized: "Previous", comment: "A button on the forearm remote."), icon: "chevron.backward"),
+                RAVESleeveTile(Tile.chrome, .toggle(RAVESleeveAction(Action.chrome)), label: String(localized: "Controls", comment: "A button on the forearm remote."), icon: "slider.horizontal.below.rectangle"),
+                RAVESleeveTile(Tile.window, .button(RAVESleeveAction(Action.window)), label: String(localized: "Window", comment: "A button on the forearm remote."), icon: "rectangle.on.rectangle"),
+                RAVESleeveTile(Tile.next, .button(RAVESleeveAction(Action.next)), label: String(localized: "Next", comment: "A button on the forearm remote."), icon: "chevron.forward", role: .primary),
             ],
             [
-                RAVESleeveTile(Tile.flat, .button(RAVESleeveAction(Action.flat)), label: "2D", icon: "rectangle"),
-                RAVESleeveTile(Tile.realityKit, .button(RAVESleeveAction(Action.realityKit)), label: "RK 3D", icon: "spatial.capture.fill"),
-                RAVESleeveTile(Tile.immersive, .button(RAVESleeveAction(Action.immersive)), label: "Immersive", icon: "inset.filled.pano"),
-                RAVESleeveTile(Tile.aiDepth, .button(RAVESleeveAction(Action.aiDepth)), label: "AI 3D", icon: "wand.and.sparkles"),
+                RAVESleeveTile(Tile.flat, .button(RAVESleeveAction(Action.flat)), label: String(localized: "2D", comment: "A button on the forearm remote."), icon: "rectangle"),
+                RAVESleeveTile(Tile.realityKit, .button(RAVESleeveAction(Action.realityKit)), label: String(localized: "RK 3D", comment: "A button on the forearm remote."), icon: "spatial.capture.fill"),
+                RAVESleeveTile(Tile.immersive, .button(RAVESleeveAction(Action.immersive)), label: String(localized: "Immersive", comment: "A button on the forearm remote."), icon: "inset.filled.pano"),
+                RAVESleeveTile(Tile.aiDepth, .button(RAVESleeveAction(Action.aiDepth)), label: String(localized: "AI 3D", comment: "A button on the forearm remote."), icon: "wand.and.sparkles"),
             ],
-            [RAVESleeveTile(Tile.recenter, .button(RAVESleeveAction(Action.recenter)), label: "Recenter", icon: "scope", span: 4)],
-            [RAVESleeveTile(Tile.adjust, .page("photo.adjust"), label: "Adjust", icon: "slider.horizontal.3", span: 4)],
+            [RAVESleeveTile(Tile.recenter, .button(RAVESleeveAction(Action.recenter)), label: String(localized: "Recenter", comment: "A button on the forearm remote."), icon: "scope", span: 4)],
+            [RAVESleeveTile(Tile.adjust, .page("photo.adjust"), label: String(localized: "Adjust", comment: "A button on the forearm remote."), icon: "slider.horizontal.3", span: 4)],
         ]),
-        RAVESleevePage("photo.adjust", title: "Adjust", rows: sliders.map { slider in
+        RAVESleevePage("photo.adjust", title: String(localized: "Adjust", comment: "A page title on the forearm remote."), rows: sliders.map { slider in
             [RAVESleeveTile(slider.tile, .slider(RAVESleeveAction(Action.adjustment, argument: slider.tile)),
                             label: slider.label, span: 4)]
         } + [[
-            RAVESleeveTile(Tile.reset, .button(RAVESleeveAction(Action.reset)), label: "Reset", icon: "arrow.counterclockwise", span: 2),
-            RAVESleeveTile(Tile.back, .page("photo"), label: "Back", icon: "chevron.backward", span: 2),
+            RAVESleeveTile(Tile.reset, .button(RAVESleeveAction(Action.reset)), label: String(localized: "Reset", comment: "A button on the forearm remote."), icon: "arrow.counterclockwise", span: 2),
+            RAVESleeveTile(Tile.back, .page("photo"), label: String(localized: "Back", comment: "A button on the forearm remote."), icon: "chevron.backward", span: 2),
         ]]),
     ])
 
@@ -130,9 +130,14 @@ final class PhotoSleeveRemote: SleeveRemote {
         guard let model else { return }
         let locked = model.controlsLocked
         let count = model.galleryImages.count
-        let name = model.image.title ?? model.image.fileName ?? "Photo"
-        let place = count > 1 ? "\(model.currentGalleryIndex + 1) of \(count) · " : ""
-        set(wearer, Tile.title, RAVESleeveTileState(text: (immersiveSession ? "Immersive Space · " : "") + place + name))
+        let name = model.image.title ?? model.image.fileName ?? String(localized: "Photo", comment: "Fallback title for a picture with no name.")
+        var title = count > 1
+            ? String(localized: "\(model.currentGalleryIndex + 1) of \(count) · \(name)", comment: "Forearm remote title: the picture's place in the gallery, then its name.")
+            : name
+        if immersiveSession {
+            title = String(localized: "Immersive Space · \(title)", comment: "Forearm remote title while the picture is shown in an immersive space.")
+        }
+        set(wearer, Tile.title, RAVESleeveTileState(text: title))
         set(wearer, Tile.previous, RAVESleeveTileState(disabled: locked || !model.hasPreviousGalleryImage))
         set(wearer, Tile.next, RAVESleeveTileState(disabled: locked || !model.hasNextGalleryImage))
         set(wearer, Tile.chrome, RAVESleeveTileState(isOn: !model.isUIHidden))

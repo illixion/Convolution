@@ -39,7 +39,7 @@ extension JellyfinMusicItem {
         if !album.isEmpty { return album }
         let own = refs(ArtistItems)
         if !own.isEmpty { return own }
-        return [MusicNameRef(name: AlbumArtist ?? Artists?.first ?? "Unknown Artist", id: nil)]
+        return [MusicNameRef(name: AlbumArtist ?? Artists?.first ?? String(localized: "Unknown Artist"), id: nil)]
     }
 
     /// The album a song sits on, as something to open; nil when the server didn't say which.
@@ -47,7 +47,7 @@ extension JellyfinMusicItem {
         guard isSong || self.Type == "MusicAlbum" else { return nil }
         let id = isSong ? AlbumId : Id
         guard let id else { return nil }
-        return .reference(id: id, name: Album ?? (isSong ? "Album" : Name), type: "MusicAlbum", artist: AlbumArtist)
+        return .reference(id: id, name: Album ?? (isSong ? String(localized: "Album", comment: "Name of an album the server gave no name") : Name), type: "MusicAlbum", artist: AlbumArtist)
     }
 
     /// An artist from a name on this item, as something to open.
@@ -147,7 +147,7 @@ struct MusicLinkText: View {
             .hoverEffect(.highlight)
             #endif
             .accessibilityAddTraits(.isLink)
-            .accessibilityHint("Opens \(text)")
+            .accessibilityHint(Text("Opens \(text)", comment: "Accessibility hint on a link; the argument is an artist or album name"))
             .animation(.easeOut(duration: 0.12), value: hovering)
         } else {
             Text(text).lineLimit(1)

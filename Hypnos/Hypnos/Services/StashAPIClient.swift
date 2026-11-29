@@ -1390,19 +1390,19 @@ enum StashAPIError: Error, LocalizedError {
     var errorDescription: String? {
         switch self {
         case .invalidResponse:
-            return "Invalid response from server"
+            return String(localized: "The server's response couldn't be read.", comment: "Stash error")
         case .httpError(let statusCode):
-            return "HTTP error: \(statusCode)"
+            return String(localized: "The server returned HTTP \(statusCode).", comment: "Stash error; the argument is an HTTP status code")
         case .unauthorized(let statusCode, let hadAPIKey):
             return hadAPIKey
-                ? "Stash rejected the API key (HTTP \(statusCode)). Check the key in Settings."
-                : "Stash requires an API key (HTTP \(statusCode)). Add one in Settings."
+                ? String(localized: "Stash rejected the API key (HTTP \(statusCode)). Check the key in Settings.", comment: "Stash error")
+                : String(localized: "Stash requires an API key (HTTP \(statusCode)). Add one in Settings.", comment: "Stash error")
         case .graphQLErrors(let errors):
-            return "GraphQL errors: \(errors.map { $0.message }.joined(separator: ", "))"
+            return String(localized: "Stash reported errors: \(errors.map { $0.message }.joined(separator: ", "))", comment: "Stash error; the argument is Stash's own error messages")
         case .noData:
-            return "No data in response"
+            return String(localized: "The server sent no data.", comment: "Stash error")
         case .invalidURL(let url):
-            return "Invalid URL: \(url)"
+            return String(localized: "This address isn't valid: \(url)", comment: "Stash error; the argument is a web address")
         }
     }
 }

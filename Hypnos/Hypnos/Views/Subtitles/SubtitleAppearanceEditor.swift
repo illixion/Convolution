@@ -37,7 +37,10 @@ enum SubtitleAppearance {
         var large = RAVESubtitleStyle()
         large.sizeScale = 1.6
         large.backgroundOpacity = 0.75
-        return [("Default", .standard), ("Classic", classic), ("High Contrast", contrast), ("Large", large)]
+        return [(String(localized: "Default", comment: "Subtitle style preset"), .standard),
+                (String(localized: "Classic", comment: "Subtitle style preset"), classic),
+                (String(localized: "High Contrast", comment: "Subtitle style preset"), contrast),
+                (String(localized: "Large", comment: "Subtitle style preset"), large)]
     }()
 }
 
@@ -55,6 +58,15 @@ extension View {
 }
 
 struct SubtitleAppearanceEditor: View {
+    private static func weightName(_ weight: RAVESubtitleStyle.Weight) -> String {
+        switch weight {
+        case .regular: String(localized: "Regular", comment: "Subtitle font weight")
+        case .medium: String(localized: "Medium", comment: "Subtitle font weight")
+        case .semibold: String(localized: "Semibold", comment: "Subtitle font weight")
+        case .bold: String(localized: "Bold", comment: "Subtitle font weight")
+        }
+    }
+
     @AppStorage(SubtitleAppearance.key, store: HypnosDefaults.store) private var json = ""
     #if os(visionOS)
     @AppStorage(SubtitleHDRBrightness.key, store: HypnosDefaults.store) private var nits = SubtitleHDRBrightness.defaultNits
@@ -70,20 +82,21 @@ struct SubtitleAppearanceEditor: View {
             SubtitlePreview(style: style.wrappedValue)
                 .listRowInsets(EdgeInsets())
             SubtitleChoice("Preset", selection: presetBinding,
-                           options: [("Custom", "")] + SubtitleAppearance.presets.map { ($0.name, $0.name) })
+                           options: [(String(localized: "Custom", comment: "Subtitle style preset: none of the presets"), "")] + SubtitleAppearance.presets.map { ($0.name, $0.name) })
         }
         Section("Text") {
             SubtitleStyleSlider(title: "Size", value: style.sizeScale, range: RAVESubtitleStyle.sizeRange, step: 0.1,
                                 format: { "\(Int(($0 * 100).rounded()))%" })
             SubtitleChoice("Weight", selection: style.weight,
-                           options: RAVESubtitleStyle.Weight.allCases.map { ($0.rawValue.capitalized, $0) })
+                           options: RAVESubtitleStyle.Weight.allCases.map { (Self.weightName($0), $0) })
             SubtitleChoice("Font", selection: style.design,
-                           options: [("Standard", .standard), ("Serif", .serif), ("Rounded", .rounded), ("Monospaced", .monospaced)])
+                           options: [(String(localized: "Standard", comment: "Subtitle font design"), .standard), (String(localized: "Serif", comment: "Subtitle font design"), .serif),
+                                     (String(localized: "Rounded", comment: "Subtitle font design"), .rounded), (String(localized: "Monospaced", comment: "Subtitle font design"), .monospaced)])
             SubtitleColorRow(title: "Color", color: style.textColor)
             SubtitleStyleSlider(title: "Opacity", value: style.textOpacity, range: 0.1 ... 1, step: 0.05,
                                 format: { "\(Int(($0 * 100).rounded()))%" })
             SubtitleChoice("Edge", selection: style.edge,
-                           options: [("None", .none), ("Drop Shadow", .dropShadow), ("Outline", .outline)])
+                           options: [(String(localized: "None", comment: "Subtitle edge"), .none), (String(localized: "Drop Shadow", comment: "Subtitle edge"), .dropShadow), (String(localized: "Outline", comment: "Subtitle edge"), .outline)])
             if style.wrappedValue.edge != .none {
                 SubtitleColorRow(title: "Edge Color", color: style.edgeColor)
             }
@@ -91,14 +104,14 @@ struct SubtitleAppearanceEditor: View {
         Section("Background") {
             SubtitleColorRow(title: "Color", color: style.backgroundColor)
             SubtitleStyleSlider(title: "Opacity", value: style.backgroundOpacity, range: 0 ... 1, step: 0.05,
-                                format: { $0 == 0 ? "None" : "\(Int(($0 * 100).rounded()))%" })
+                                format: { $0 == 0 ? String(localized: "None", comment: "Subtitle background opacity: no background") : "\(Int(($0 * 100).rounded()))%" })
         }
         Section {
             SubtitleStyleSlider(title: "Distance from Edge", value: style.marginScale, range: RAVESubtitleStyle.marginRange,
                                 step: 0.1, format: { "\(Int(($0 * 100).rounded()))%" })
             #if os(visionOS)
             SubtitleStyleSlider(title: "HDR Brightness (3D)", value: $nits, range: SubtitleHDRBrightness.range, step: 10,
-                                format: { "\(Int($0)) nits" })
+                                format: { String(localized: "\(Int($0)) nits", comment: "Brightness in nits") })
             #endif
         } header: {
             Text("Position")
@@ -161,12 +174,12 @@ private struct SubtitlePreview: View {
 /// A choice among named options: a menu picker, or on tvOS (where a Picker
 /// stalls focus in Settings) a title and full-width checkmarked rows.
 private struct SubtitleChoice<Value: Hashable>: View {
-    let title: String
+    let title: LocalizedStringKey
     @Binding var selection: Value
     let options: [(name: String, value: Value)]
     var isSelected: ((Value) -> Bool)?
 
-    init(_ title: String, selection: Binding<Value>, options: [(String, Value)], isSelected: ((Value) -> Bool)? = nil) {
+    init(_ title: LocalizedStringKey, selection: Binding<Value>, options: [(String, Value)], isSelected: ((Value) -> Bool)? = nil) {
         self.title = title
         _selection = selection
         self.options = options.map { (name: $0.0, value: $0.1) }
@@ -194,7 +207,7 @@ private struct SubtitleChoice<Value: Hashable>: View {
 }
 
 private struct SubtitleStyleSlider: View {
-    let title: String
+    let title: LocalizedStringKey
     @Binding var value: Double
     let range: ClosedRange<Double>
     let step: Double
@@ -221,7 +234,7 @@ private struct SubtitleStyleSlider: View {
 
 /// Swatches, and on platforms that have one the system color picker.
 private struct SubtitleColorRow: View {
-    let title: String
+    let title: LocalizedStringKey
     @Binding var color: RAVESubtitleStyle.RGB
     @Environment(\.self) private var environment
 
@@ -267,15 +280,15 @@ private struct SubtitleColorRow: View {
 
     private static func name(of rgb: RAVESubtitleStyle.RGB) -> String {
         switch rgb {
-        case .white: "White"
-        case .yellow: "Yellow"
-        case .cyan: "Cyan"
-        case .green: "Green"
-        case .pink: "Pink"
-        case .orange: "Orange"
-        case .gray: "Gray"
-        case .black: "Black"
-        default: "Custom"
+        case .white: String(localized: "White", comment: "Subtitle color")
+        case .yellow: String(localized: "Yellow", comment: "Subtitle color")
+        case .cyan: String(localized: "Cyan", comment: "Subtitle color")
+        case .green: String(localized: "Green", comment: "Subtitle color")
+        case .pink: String(localized: "Pink", comment: "Subtitle color")
+        case .orange: String(localized: "Orange", comment: "Subtitle color")
+        case .gray: String(localized: "Gray", comment: "Subtitle color")
+        case .black: String(localized: "Black", comment: "Subtitle color")
+        default: String(localized: "Custom", comment: "Subtitle color that matches no swatch")
         }
     }
 }

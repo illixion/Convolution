@@ -154,7 +154,7 @@ struct LibraryMusicView: View {
         }
     }
 
-    private func sidebarGroup(_ title: String, _ sections: [MusicSection]) -> some View {
+    private func sidebarGroup(_ title: LocalizedStringKey, _ sections: [MusicSection]) -> some View {
         // One container, so a modifier on the group (the gap above Collections) lands on the group once.
         VStack(alignment: .leading, spacing: 4) {
             Text(title).font(.caption.weight(.semibold)).foregroundStyle(.secondary).padding(.horizontal, 12).padding(.bottom, 8)
@@ -228,7 +228,7 @@ private struct MusicCollectionView: View {
         }
         let discs = Dictionary(grouping: rows) { $0.song.ParentIndexNumber ?? 1 }.sorted { $0.key < $1.key }
         return (request.isDescending ? Array(discs.reversed()) : discs)
-            .map { MusicSongGroup(id: "disc-\($0.key)", title: "Disc \($0.key)", rows: $0.value) }
+            .map { MusicSongGroup(id: "disc-\($0.key)", title: String(localized: "Disc \($0.key)", comment: "Heading over an album's songs from one disc"), rows: $0.value) }
     }
 
     private var loadKey: String {
@@ -287,7 +287,9 @@ private struct MusicCollectionView: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(preparingQueue)
-                .accessibilityLabel("Shuffle \(request.search.isEmpty ? request.section.title : "search results")")
+                .accessibilityLabel(request.search.isEmpty
+                    ? String(localized: "Shuffle \(request.section.title)", comment: "Accessibility; the argument is a music section such as Songs")
+                    : String(localized: "Shuffle search results"))
             }
             if !request.search.isEmpty, case .building(let progress) = MusicSearchStore.shared.state {
                 Label("Indexing your music for typo-tolerant search… \(Int(progress * 100))%", systemImage: "magnifyingglass")
@@ -357,22 +359,22 @@ private struct MusicCollectionView: View {
     }
 
     private var emptyTitle: String {
-        if !request.search.isEmpty { return "No Results" }
+        if !request.search.isEmpty { return String(localized: "No Results") }
         switch request.section {
-        case .favorites: return "No Favorite Songs"
-        case .recentlyPlayed, .mostPlayed: return "Nothing Played Yet"
-        case .playlists: return "No Playlists"
-        default: return "No Music Yet"
+        case .favorites: return String(localized: "No Favorite Songs")
+        case .recentlyPlayed, .mostPlayed: return String(localized: "Nothing Played Yet")
+        case .playlists: return String(localized: "No Playlists")
+        default: return String(localized: "No Music Yet")
         }
     }
 
     private var emptyDescription: String {
-        if !request.search.isEmpty { return "Try another artist, album or song." }
+        if !request.search.isEmpty { return String(localized: "Try another artist, album or song.") }
         switch request.section {
-        case .favorites: return "Choose Favorite from a song's menu and it appears here."
-        case .recentlyPlayed, .mostPlayed: return "Songs you listen to through half their length appear here."
-        case .playlists: return "Use Add to Playlist on a song or album to make one."
-        default: return "Music from your Jellyfin library appears here."
+        case .favorites: return String(localized: "Choose Favorite from a song's menu and it appears here.")
+        case .recentlyPlayed, .mostPlayed: return String(localized: "Songs you listen to through half their length appear here.")
+        case .playlists: return String(localized: "Use Add to Playlist on a song or album to make one.")
+        default: return String(localized: "Music from your Jellyfin library appears here.")
         }
     }
 
@@ -434,11 +436,11 @@ private struct MusicAlbumTile: View {
     private var subtitle: some View {
         switch item.Type {
         case "MusicArtist", "MusicGenre": EmptyView()
-        case "Playlist": if let count = item.ChildCount { Text("\(count) songs").lineLimit(1) }
+        case "Playlist": if let count = item.ChildCount { Text("\(count) songs", comment: "Number of songs in a playlist").lineLimit(1) }
         default:
             HStack(spacing: 0) {
                 MusicArtistLine(item: item)
-                if let year = item.ProductionYear { Text(" · \(String(year))").lineLimit(1) }
+                if let year = item.ProductionYear { Text(verbatim: " · \(String(year))").lineLimit(1) }
             }
         }
     }
@@ -605,7 +607,7 @@ private struct MusicCollectionHeader: View {
         do {
             try await library.renameMusicPlaylist(id: item.id, name: name)
             actions?.libraryChanged()
-            actions?.post("Renamed to “\(name)”")
+            actions?.post(String(localized: "Renamed to “\(name)”", comment: "Notice; the argument is a playlist name"))
         } catch { actions?.post(error.localizedDescription) }
     }
 
@@ -614,7 +616,7 @@ private struct MusicCollectionHeader: View {
         do {
             try await library.deleteMusicPlaylist(id: item.id)
             actions?.libraryChanged()
-            actions?.post("Deleted “\(item.Name)”")
+            actions?.post(String(localized: "Deleted “\(item.Name)”", comment: "Notice; the argument is a playlist name"))
             dismiss()
         } catch { actions?.post(error.localizedDescription) }
     }
@@ -651,6 +653,14 @@ struct MusicSortControl: View {
         Binding(get: { request.effectiveSort }, set: { if let value = $0 { pick(value) } })
     }
 
+    private static func sortAccessibilityLabel(_ name: String?, hasDirection: Bool, descending: Bool) -> String {
+        guard let name else { return String(localized: "Sort by default", comment: "Accessibility: the list has its default order") }
+        guard hasDirection else { return String(localized: "Sort by \(name)", comment: "Accessibility; the argument is a sort order such as Artist") }
+        return descending
+            ? String(localized: "Sort by \(name), descending", comment: "Accessibility; the argument is a sort order such as Artist")
+            : String(localized: "Sort by \(name), ascending", comment: "Accessibility; the argument is a sort order such as Artist")
+    }
+
     var body: some View {
         let effective = request.effectiveSort
         HStack(spacing: 10) {
@@ -675,13 +685,14 @@ struct MusicSortControl: View {
                     Button("Shuffle Again", systemImage: "dice", action: dealAgain)
                 }
             } label: {
-                Label(effective?.label(in: request) ?? "Sort",
+                Label(effective?.label(in: request) ?? String(localized: "Sort", comment: "Menu that sorts a list"),
                       systemImage: effective == .random ? "dice" : request.isDescending ? "arrow.down" : "arrow.up")
                     .labelStyle(.titleAndIcon)
                     .lineLimit(1)
                     .fixedSize()
             }
-            .accessibilityLabel("Sort by \(effective?.label(in: request) ?? "default")\(effective?.hasDirection == true ? (request.isDescending ? ", descending" : ", ascending") : "")")
+            .accessibilityLabel(Self.sortAccessibilityLabel(effective?.label(in: request), hasDirection: effective?.hasDirection == true,
+                                                            descending: request.isDescending))
         }
         .opacity(request.sorts.isEmpty ? 0 : 1)
         .disabled(request.sorts.isEmpty)

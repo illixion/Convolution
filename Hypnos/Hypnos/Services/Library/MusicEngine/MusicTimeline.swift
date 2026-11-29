@@ -314,7 +314,7 @@ extension MusicTimeline {
                         return nil
                     }
                     guard let file = MusicFileDecoder(url: song.file.fileURL, startSeconds: startSeconds) else {
-                        failure = "This song's file can't be read on the device."
+                        failure = String(localized: "This song's file can't be read on the device.", comment: "Music playback error")
                         return failure
                     }
                     decoder = file

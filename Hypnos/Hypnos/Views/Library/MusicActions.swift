@@ -114,21 +114,21 @@ final class MusicActions {
 
     func playNext(_ item: JellyfinMusicItem) async {
         let songs = await songs(of: item)
-        guard !songs.isEmpty else { return post("Nothing to play.") }
+        guard !songs.isEmpty else { return post(String(localized: "Nothing to play.")) }
         JellyfinMusicSession.shared.playNext(songs)
-        post(songs.count == 1 ? "Playing next: \(songs[0].Name)" : "\(songs.count) songs play next")
+        post(songs.count == 1 ? String(localized: "Playing next: \(songs[0].Name)", comment: "Notice; the argument is a song name") : String(localized: "\(songs.count) songs play next", comment: "Notice"))
     }
 
     func addToQueue(_ item: JellyfinMusicItem) async {
         let songs = await songs(of: item)
-        guard !songs.isEmpty else { return post("Nothing to add.") }
+        guard !songs.isEmpty else { return post(String(localized: "Nothing to add.")) }
         JellyfinMusicSession.shared.addToQueue(songs)
-        post(songs.count == 1 ? "Added to Up Next: \(songs[0].Name)" : "\(songs.count) songs added to Up Next")
+        post(songs.count == 1 ? String(localized: "Added to Up Next: \(songs[0].Name)", comment: "Notice; the argument is a song name") : String(localized: "\(songs.count) songs added to Up Next", comment: "Notice"))
     }
 
     func addToPlaylist(_ item: JellyfinMusicItem) async {
         let songs = await songs(of: item)
-        guard !songs.isEmpty else { return post("Nothing to add.") }
+        guard !songs.isEmpty else { return post(String(localized: "Nothing to add.")) }
         playlistRequest = PlaylistRequest(title: item.Name, items: songs)
     }
 
@@ -136,22 +136,22 @@ final class MusicActions {
 
     /// Play songs like `item`, starting with `item` itself when it is a song.
     func startStation(_ item: JellyfinMusicItem) async {
-        guard let library = LibraryService.current() else { return post("Configure Jellyfin in Settings first.") }
-        post("Starting a station from “\(item.Name)”…")
+        guard let library = LibraryService.current() else { return post(String(localized: "Configure Jellyfin in Settings first.")) }
+        post(String(localized: "Starting a station from “\(item.Name)”…", comment: "Notice; the argument is a song, album or artist name"))
         do {
             var mix = try await library.musicInstantMix(id: item.id)
             if item.isSong { mix.removeAll { $0.id == item.id }; mix.insert(item, at: 0) }
-            guard let first = mix.first else { return post("Jellyfin found no similar songs.") }
+            guard let first = mix.first else { return post(String(localized: "Jellyfin found no similar songs.")) }
             JellyfinMusicSession.shared.play(first, from: mix)
-            post("Station from “\(item.Name)”")
+            post(String(localized: "Station from “\(item.Name)”", comment: "Notice; the argument is a song, album or artist name"))
         } catch { post(error.localizedDescription) }
     }
 
     /// The queue as it stands, offered to the playlist picker.
     func saveQueueAsPlaylist() {
         let songs = JellyfinMusicSession.shared.queue
-        guard !songs.isEmpty else { return post("The queue is empty.") }
-        playlistRequest = PlaylistRequest(title: "Up Next", items: songs)
+        guard !songs.isEmpty else { return post(String(localized: "The queue is empty.")) }
+        playlistRequest = PlaylistRequest(title: String(localized: "Up Next", comment: "The music queue"), items: songs)
     }
 }
 
@@ -200,7 +200,7 @@ struct MusicQuality {
     let isHiRes: Bool
     let detail: String
 
-    var badge: String { isHiRes ? "Hi-Res Lossless" : "Lossless" }
+    var badge: String { isHiRes ? String(localized: "Hi-Res Lossless", comment: "Audio quality badge") : String(localized: "Lossless", comment: "Badge: lossless audio") }
 }
 
 extension JellyfinMusicItem {

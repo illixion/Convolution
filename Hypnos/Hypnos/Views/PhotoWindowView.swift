@@ -78,7 +78,7 @@ struct PhotoWindowView: View {
         ZStack {
             if showRestorationPlaceholder, let popOutWindowID {
                 WindowRestorationPlaceholder(
-                    title: "Restoring Photo",
+                    title: String(localized: "Restoring Photo"),
                     windowID: popOutWindowID,
                     status: photoRestorationStatus,
                     cornerRadius: windowModel.isViewingSpatial3DImmersive ? 0 : appModel.photoCornerRadius

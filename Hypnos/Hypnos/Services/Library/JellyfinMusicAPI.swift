@@ -38,9 +38,9 @@ enum MusicServerError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .signInRequired:
-            "Sign in to Jellyfin with your account in Settings. An API key can't change playlists or ratings."
+            String(localized: "Sign in to Jellyfin with your account in Settings. An API key can't change playlists or ratings.", comment: "Jellyfin error")
         case .notAdministrator:
-            "Only a Jellyfin administrator can edit music details."
+            String(localized: "Only a Jellyfin administrator can edit music details.", comment: "Jellyfin error")
         }
     }
 }

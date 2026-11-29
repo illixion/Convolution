@@ -340,7 +340,7 @@ struct VideoQuickLookView: View {
     private var sideMenu: some View {
         VStack(spacing: 0) {
             menuButton(
-                title: pseudo3DEnabled ? "Viewing in AI 3D" : "AI 3D",
+                title: pseudo3DEnabled ? String(localized: "Viewing in AI 3D") : String(localized: "AI 3D"),
                 systemImage: "wand.and.sparkles",
                 tinted: pseudo3DEnabled,
                 disabled: !pseudo3DEnabled && !canConvertTo3D
@@ -351,7 +351,7 @@ struct VideoQuickLookView: View {
             Divider().opacity(0.3)
 
             menuButton(
-                title: isMuted ? "Unmute" : "Mute",
+                title: isMuted ? String(localized: "Unmute") : String(localized: "Mute"),
                 systemImage: isMuted ? "speaker.slash" : "speaker.wave.2",
                 tinted: !isMuted,
                 disabled: playbackModel == nil
@@ -362,7 +362,7 @@ struct VideoQuickLookView: View {
             Divider().opacity(0.3)
 
             menuButton(
-                title: "Open Player",
+                title: String(localized: "Open Player"),
                 systemImage: "rectangle.on.rectangle",
                 tinted: false,
                 disabled: false
@@ -378,7 +378,7 @@ struct VideoQuickLookView: View {
             }
 
             menuButton(
-                title: "Close",
+                title: String(localized: "Close", comment: "Button that closes the preview"),
                 systemImage: "xmark",
                 tinted: false,
                 disabled: false

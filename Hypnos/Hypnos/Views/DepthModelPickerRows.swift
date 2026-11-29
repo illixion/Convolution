@@ -17,8 +17,8 @@ private extension DepthModelRole {
     /// The rows' section header.
     var menuTitle: String {
         switch self {
-        case .realtime: "Depth Model (Real-Time)"
-        case .preprocess: "Depth Model (Pre-Process)"
+        case .realtime: String(localized: "Depth Model (Real-Time)")
+        case .preprocess: String(localized: "Depth Model (Pre-Process)")
         }
     }
 }
@@ -71,7 +71,7 @@ struct DepthModelDownloadRows: View {
         let missing = DepthModelManager.variants.filter { !depthModels.isInstalled($0) }
         if !missing.isEmpty {
             Divider()
-            PlayerPopoverSectionHeader("More Depth Models")
+            PlayerPopoverSectionHeader(String(localized: "More Depth Models"))
         }
         ForEach(missing) { variant in
             Button {

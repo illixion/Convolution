@@ -12,10 +12,10 @@ import SwiftUI
 
 /// A Settings page: a grouped form with a title, the shape every page shares.
 struct SettingsPage<Content: View>: View {
-    let title: String
+    let title: LocalizedStringKey
     @ViewBuilder let content: Content
 
-    init(_ title: String, @ViewBuilder content: () -> Content) {
+    init(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) {
         self.title = title
         self.content = content()
     }
@@ -279,10 +279,9 @@ struct SlideshowSettingsPage: View {
     }
 
     private static func formatDelay(_ seconds: TimeInterval) -> String {
+        // "45 seconds", "2 min, 30 sec": in the reader's language.
         let intSeconds = Int(seconds)
-        guard intSeconds >= 60 else { return "\(intSeconds) seconds" }
-        let minutes = intSeconds / 60
-        let remainingSeconds = intSeconds % 60
-        return remainingSeconds == 0 ? "\(minutes) min" : "\(minutes) min \(remainingSeconds) sec"
+        return Duration.seconds(intSeconds).formatted(
+            .units(allowed: [.minutes, .seconds], width: intSeconds < 60 ? .wide : .abbreviated))
     }
 }

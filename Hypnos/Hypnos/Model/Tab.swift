@@ -43,6 +43,23 @@ enum Tab: String, CaseIterable {
         case .console: return "apple.terminal"
         }
     }
+
+    /// The tab's display name. `rawValue` stays the stable English name.
+    var localizedTitle: LocalizedStringResource {
+        switch self {
+        case .pictures: return LocalizedStringResource("Pictures", comment: "Tab title: the picture grid")
+        case .videos: return LocalizedStringResource("Videos", comment: "Tab title: the video grid")
+        case .albums: return LocalizedStringResource("Albums", comment: "Tab title: albums, galleries and folders")
+        case .library: return LocalizedStringResource("Library", comment: "Tab title: the Jellyfin film, show and music library")
+        #if HYPNOS_YOUTUBE
+        case .youtube: return "YouTube"
+        #endif
+        case .filters: return LocalizedStringResource("Filters", comment: "Tab title: filters for the grids and media on this device")
+        case .windows: return LocalizedStringResource("Windows", comment: "Tab title: the list of the app's open windows")
+        case .settings: return LocalizedStringResource("Settings", comment: "Tab title")
+        case .console: return LocalizedStringResource("Console", comment: "Tab title: the developer log console")
+        }
+    }
 }
 
 // `RAVETabItem` (RAVEUI's ornament tab bar protocol) is visionOS-only.
@@ -57,6 +74,6 @@ extension Tab: Identifiable {
 }
 
 extension Tab {
-    var title: String { rawValue }
+    var title: String { String(localized: localizedTitle) }
 }
 #endif

@@ -91,7 +91,7 @@ struct SubtitleTranslateSheet: View {
     }
 
     private var autoLanguageName: String {
-        controller.autoCaptionLanguage.map { Locale.current.localizedString(forIdentifier: $0) ?? $0 } ?? "Unknown"
+        controller.autoCaptionLanguage.map { Locale.current.localizedString(forIdentifier: $0) ?? $0 } ?? String(localized: "Unknown", comment: "Caption language that couldn't be identified")
     }
 
     private var sourceLanguage: Locale.Language? {

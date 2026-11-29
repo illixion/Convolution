@@ -13,7 +13,7 @@ enum AudioEQTVMenu {
         if let note = AudioEQ.explanation(for: coverage) {
             children.append(UIAction(title: note, attributes: .disabled) { _ in })
         }
-        children.append(UIAction(title: "Equalizer", image: UIImage(systemName: "slider.vertical.3"),
+        children.append(UIAction(title: String(localized: "Equalizer"), image: UIImage(systemName: "slider.vertical.3"),
                                  state: eq.settings.enabled ? .on : .off) { _ in
             Task { @MainActor in AudioEQ.shared.setEnabled(!AudioEQ.shared.settings.enabled) }
         })
@@ -22,7 +22,7 @@ enum AudioEQTVMenu {
                 Task { @MainActor in AudioEQ.shared.apply(preset) }
             }
         }))
-        return UIMenu(title: "Equalizer", image: UIImage(systemName: "slider.vertical.3"), children: children)
+        return UIMenu(title: String(localized: "Equalizer"), image: UIImage(systemName: "slider.vertical.3"), children: children)
     }
 }
 #endif

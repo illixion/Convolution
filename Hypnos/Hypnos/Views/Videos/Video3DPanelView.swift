@@ -61,7 +61,7 @@ private struct Video3DPanelContent: View {
             switch self {
             case .vr180: "180°"
             case .vr360: "360°"
-            case .fisheye: "Fisheye"
+            case .fisheye: String(localized: "Fisheye", comment: "VR video projection")
             }
         }
     }
@@ -71,9 +71,9 @@ private struct Video3DPanelContent: View {
         var id: String { rawValue }
         var title: String {
             switch self {
-            case .sideBySide: "Side by Side"
-            case .overUnder: "Over-Under"
-            case .mono: "One Picture"
+            case .sideBySide: String(localized: "Side by Side", comment: "Stereo video packing: left and right eye pictures next to each other")
+            case .overUnder: String(localized: "Over-Under", comment: "Stereo video packing: left and right eye pictures stacked")
+            case .mono: String(localized: "One Picture", comment: "Video packing: a single picture seen by both eyes")
             }
         }
     }
@@ -226,23 +226,23 @@ private struct Video3DPanelContent: View {
     private var detectionSource: String {
         guard let analysis = windowModel.formatAnalysis else {
             return windowModel.nativePlayerGeneration == 0
-                ? "From the file's name and tags (the picture is looked at once it plays here)"
-                : "From the file's name and tags; looking at the picture…"
+                ? String(localized: "From the file's name and tags (the picture is looked at once it plays here)", comment: "How the video's 3D format was detected")
+                : String(localized: "From the file's name and tags; looking at the picture…", comment: "How the video's 3D format was detected")
         }
         let sure = Int((analysis.confidence * 100).rounded())
         if analysis.confidence < VideoWindowModel.formatConfidence {
-            return "The picture wasn't clear enough (\(sure)% sure): going by the file's name and tags"
+            return String(localized: "The picture wasn't clear enough (\(sure)% sure): going by the file's name and tags", comment: "How the video's 3D format was detected; the number is a confidence percentage")
         }
-        return "From the picture and the file, \(sure)% sure"
+        return String(localized: "From the picture and the file, \(sure)% sure", comment: "How the video's 3D format was detected; the number is a confidence percentage")
     }
 
     private var previewCaption: String {
-        if windowModel.formatPreview == nil { return "A frame of the video shows here once it plays." }
+        if windowModel.formatPreview == nil { return String(localized: "A frame of the video shows here once it plays.") }
         switch kind {
-        case .flat: return "Shown as it is, one picture."
+        case .flat: return String(localized: "Shown as it is, one picture.")
         case .stereo, .vr:
-            if format.layout == nil { return "One picture, seen by both eyes." }
-            return "L is what your left eye sees, R your right. If near things look far, swap the eyes."
+            if format.layout == nil { return String(localized: "One picture, seen by both eyes.") }
+            return String(localized: "L is what your left eye sees, R your right. If near things look far, swap the eyes.", comment: "L and R are the eye marks drawn on the preview")
         }
     }
 
@@ -354,7 +354,7 @@ struct Video3DPreview: View {
             Rectangle()
                 .strokeBorder(colour, lineWidth: 2)
                 .frame(width: rect.width, height: rect.height)
-            Text(eye == .left ? "L" : "R")
+            Text(eye == .left ? "L" : "R", comment: "Mark on the left or right eye's picture in the 3D preview")
                 .font(.headline.bold())
                 .foregroundStyle(.black)
                 .padding(.horizontal, 7)

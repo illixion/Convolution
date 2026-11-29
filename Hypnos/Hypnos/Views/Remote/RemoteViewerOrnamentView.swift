@@ -158,7 +158,7 @@ struct RemoteViewerOrnamentView: View {
         }
         .menuStyle(.button)
         .raveChromeButtonStyle()
-        .help("Slideshow 3D: \(model.config.slideshow3DMode.shortLabel)")
+        .help(Text("Slideshow 3D: \(model.config.slideshow3DMode.shortLabel)", comment: "Help text; the argument is a 3D mode"))
     }
 
     private func applySlideshow3DMode(_ mode: Slideshow3DMode) {
@@ -175,7 +175,7 @@ struct RemoteViewerOrnamentView: View {
         let currentValue: Int = is3D
             ? (model.config.maxImageResolution3D ?? appModel.slideshowMaxImageResolution3D)
             : (model.config.maxImageResolution2D ?? appModel.slideshowMaxImageResolution2D)
-        let currentLabel = AppModel.maxImageResolutionOptions.first(where: { $0.value == currentValue })?.label ?? "Off"
+        let currentLabel = AppModel.maxImageResolutionOptions.first(where: { $0.value == currentValue })?.label ?? String(localized: "Off", comment: "Maximum image resolution: no limit")
 
         return Menu {
             Group {

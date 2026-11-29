@@ -222,8 +222,8 @@ class AppModel {
     var stashAuthProblem: String? {
         guard stashAuthRejectedStatus != nil, effectiveLibrarySource == .stash else { return nil }
         return stashAPIKey.isEmpty
-            ? "The Stash server requires an API key. Add one in Settings."
-            : "The Stash server rejected the API key. Check or regenerate it in Settings (Stash → Security → API Key)."
+            ? String(localized: "The Stash server requires an API key. Add one in Settings.", comment: "Shown instead of the grid when Stash refuses the request")
+            : String(localized: "The Stash server rejected the API key. Check it, or make a new one in Stash under Settings → Security → API Key.", comment: "Shown instead of the grid when Stash refuses the request; Settings → Security → API Key is a path in Stash's own web interface")
     }
 
     /// Backstop for the client's own event: a failure caught by a loader marks
@@ -1176,7 +1176,7 @@ class AppModel {
     /// *content* rides along as a transient override, because "whatever I'm
     /// looking at" is not something a saved profile can describe.
     func startGallerySlideshow(imageSource: any ImageSource, filter: ImageFilterCriteria?) {
-        let config = gallerySlideshowConfig ?? makeSlideshowConfig(name: "Gallery Slideshow")
+        let config = gallerySlideshowConfig ?? makeSlideshowConfig(name: String(localized: "Gallery Slideshow", comment: "Default name of a slideshow of the picture grid"))
         gallerySlideshowConfig = config
         pendingGallerySlideshowSource = GallerySlideshowSourceOverride(
             imageSource: imageSource,
@@ -1192,7 +1192,7 @@ class AppModel {
         if let existing = videoSlideshowConfig {
             config = existing
         } else {
-            var fresh = makeSlideshowConfig(name: "Video Slideshow")
+            var fresh = makeSlideshowConfig(name: String(localized: "Video Slideshow", comment: "Default name of a slideshow of the video grid"))
             // Spatial 3D is image-only — never engage it for a video slideshow.
             fresh.slideshow3DMode = .off
             config = fresh

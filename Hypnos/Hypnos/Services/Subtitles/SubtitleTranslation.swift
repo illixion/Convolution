@@ -84,7 +84,7 @@ final class SubtitleTranslator {
         self.controller = controller
         self.session = session
         let title = Locale.current.localizedString(forIdentifier: request.target.minimalIdentifier) ?? request.target.minimalIdentifier
-        let track = LibrarySubtitleTrack(id: -20000, sourceId: "translated", language: nil, name: "Translated to \(title)")
+        let track = LibrarySubtitleTrack(id: -20000, sourceId: "translated", language: nil, name: String(localized: "Translated to \(title)", comment: "Subtitle track; the argument is a language name, such as German"))
         self.track = track
         phase = .running
         translatedCount = 0

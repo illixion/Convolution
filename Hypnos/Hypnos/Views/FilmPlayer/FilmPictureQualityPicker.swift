@@ -33,11 +33,15 @@ struct FilmPictureQualityPicker: View {
 
     private var caption: String {
         let now = FilmPictureQuality.name(of: player.pictureHeight)
-        let changing = player.isChangingPictureTier ? " (changing…)" : ""
+        let changing = player.isChangingPictureTier
         if selected == .auto {
-            return "Auto plays the original and lowers it for this film if 3D can't keep up. Now \(now)\(changing)."
+            return changing
+                ? String(localized: "Auto plays the original and lowers it for this film if 3D can't keep up. Now \(now) (changing…).")
+                : String(localized: "Auto plays the original and lowers it for this film if 3D can't keep up. Now \(now).")
         }
-        return "Lower tiers are made by the server as they play and use less of the connection. Now \(now)\(changing)."
+        return changing
+            ? String(localized: "Lower tiers are made by the server as they play and use less of the connection. Now \(now) (changing…).")
+            : String(localized: "Lower tiers are made by the server as they play and use less of the connection. Now \(now).")
     }
 }
 
@@ -53,9 +57,9 @@ struct FilmPictureQualityMenu: View {
     }
 
     var body: some View {
-        PlayerChoiceMenu(title: "Picture Quality", systemImage: "gauge.with.dots.needle.67percent",
+        PlayerChoiceMenu(title: String(localized: "Picture Quality"), systemImage: "gauge.with.dots.needle.67percent",
                          badge: player.isChangingPictureTier ? "…" : badge,
-                         help: "Picture: \(FilmPictureQuality.name(of: player.pictureHeight))",
+                         help: String(localized: "Picture: \(FilmPictureQuality.name(of: player.pictureHeight))", comment: "Help text; the argument is a picture tier such as 1080p"),
                          onOpenChanged: onOpenChanged) { close in
             ForEach(FilmPictureQuality.choices(offering: player.offeredPictureHeights), id: \.self) { quality in
                 Button {
@@ -68,7 +72,7 @@ struct FilmPictureQualityMenu: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(quality.title)
                             if quality == .auto, selected == .auto {
-                                Text("Now \(FilmPictureQuality.name(of: player.pictureHeight))")
+                                Text("Now \(FilmPictureQuality.name(of: player.pictureHeight))", comment: "The quality Auto is playing now, e.g. Now 1080p")
                                     .font(.caption).foregroundStyle(.secondary)
                             }
                         }
@@ -85,6 +89,6 @@ struct FilmPictureQualityMenu: View {
     /// film offering 1440p is taller than that, i.e. a 4K film.
     private var badge: String {
         if let height = player.pictureHeight { return "\(height)p" }
-        return player.offeredPictureHeights.contains(1440) ? "4K" : "Original"
+        return player.offeredPictureHeights.contains(1440) ? "4K" : String(localized: "Original", comment: "Badge: the film plays at its original picture quality")
     }
 }

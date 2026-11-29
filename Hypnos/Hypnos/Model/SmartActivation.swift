@@ -113,26 +113,38 @@ struct SmartRule: Codable, Identifiable, Equatable {
     func summary(boosts: Bool) -> String {
         var parts: [String] = []
         switch (minFrameRate, maxFrameRate) {
-        case let (low?, high?): parts.append(Self.rateRange(low, high) + " fps")
-        case let (low?, nil): parts.append("\(Self.rate(low)) fps or more")
-        case let (nil, high?): parts.append("\(Self.rate(high)) fps or less")
+        case let (low?, high?):
+            let range = Self.rateRange(low, high)
+            parts.append(String(localized: "\(range) fps", comment: "Smart activation rule condition, joined with others by ' · '; the argument is a frame rate or range such as 24–30"))
+        case let (low?, nil):
+            let rate = Self.rate(low)
+            parts.append(String(localized: "\(rate) fps or more", comment: "Smart activation rule condition, joined with others by ' · '"))
+        case let (nil, high?):
+            let rate = Self.rate(high)
+            parts.append(String(localized: "\(rate) fps or less", comment: "Smart activation rule condition, joined with others by ' · '"))
         default: break
         }
-        if boosts, let maxBoostedFrameRate { parts.append("boosted to \(Self.rate(maxBoostedFrameRate)) fps or less") }
-        if let maxResolution { parts.append("up to \(maxResolution.label)") }
-        if sdrOnly { parts.append("SDR only") }
+        if boosts, let maxBoostedFrameRate {
+            let rate = Self.rate(maxBoostedFrameRate)
+            parts.append(String(localized: "boosted to \(rate) fps or less", comment: "Smart activation rule condition, joined with others by ' · '"))
+        }
+        if let maxResolution {
+            let resolution = maxResolution.label
+            parts.append(String(localized: "up to \(resolution)", comment: "Smart activation rule condition, joined with others by ' · '; the argument is a resolution such as 1080p"))
+        }
+        if sdrOnly { parts.append(String(localized: "SDR only", comment: "Smart activation rule condition, joined with others by ' · '")) }
         switch whenStrained {
-        case true?: parts.append("in Low Power Mode or when hot")
-        case false?: parts.append("with power to spare")
+        case true?: parts.append(String(localized: "in Low Power Mode or when hot", comment: "Smart activation rule condition, joined with others by ' · '"))
+        case false?: parts.append(String(localized: "with power to spare", comment: "Smart activation rule condition, joined with others by ' · '"))
         case nil: break
         }
         switch whenOnBattery {
-        case true?: parts.append("on battery")
-        case false?: parts.append("plugged in")
+        case true?: parts.append(String(localized: "on battery", comment: "Smart activation rule condition, joined with others by ' · '"))
+        case false?: parts.append(String(localized: "plugged in", comment: "Smart activation rule condition, joined with others by ' · '"))
         case nil: break
         }
-        if let maxBatteryPercentage { parts.append("battery at most \(maxBatteryPercentage)%") }
-        return parts.isEmpty ? "every video" : parts.joined(separator: " · ")
+        if let maxBatteryPercentage { parts.append(String(localized: "battery at most \(maxBatteryPercentage)%", comment: "Smart activation rule condition, joined with others by ' · '")) }
+        return parts.isEmpty ? String(localized: "every video", comment: "Smart activation rule with no conditions") : parts.joined(separator: " · ")
     }
 
     private static func rate(_ value: Double) -> String { String(Int(value.rounded())) }

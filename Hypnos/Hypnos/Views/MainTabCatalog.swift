@@ -62,7 +62,7 @@ enum MainTabCatalog {
         case .pictures:
             // Nothing loaded yet — a slideshow would open on an empty source.
             guard !appModel.galleryImages.isEmpty else { return nil }
-            return ("Slideshow of these pictures", {
+            return (String(localized: "Slideshow of these pictures"), {
                 appModel.startGallerySlideshow(
                     imageSource: appModel.imageSource,
                     filter: appModel.currentFilter
@@ -70,7 +70,7 @@ enum MainTabCatalog {
             })
         case .videos:
             guard !appModel.galleryVideos.isEmpty else { return nil }
-            return ("Slideshow of these videos", {
+            return (String(localized: "Slideshow of these videos"), {
                 appModel.startVideoSlideshow(
                     videoSource: appModel.videoSource,
                     filter: appModel.currentVideoFilter

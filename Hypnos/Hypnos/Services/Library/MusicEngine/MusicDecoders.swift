@@ -170,7 +170,7 @@ nonisolated final class MusicFileDecoder: MusicDecoding {
         guard let runFormat else { return .end }
         if resampler == nil {
             guard let made = MusicResampler(source: file.processingFormat, output: runFormat) else {
-                return .failed("This song's audio format can't be converted.")
+                return .failed(String(localized: "This song's audio format can't be converted.", comment: "Music playback error"))
             }
             resampler = made
             output = runFormat
@@ -178,13 +178,13 @@ nonisolated final class MusicFileDecoder: MusicDecoding {
         guard let resampler else { return .end }
         let frames = AVAudioFrameCount(max(256, Double(maxFrames) * sourceRate / runFormat.sampleRate))
         guard let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: frames) else {
-            return .failed("Out of memory decoding this song.")
+            return .failed(String(localized: "There isn't enough memory to decode this song.", comment: "Music playback error"))
         }
         if file.framePosition < file.length {
             do {
                 try file.read(into: buffer, frameCount: frames)
             } catch {
-                return .failed("This song's file couldn't be read (\((error as NSError).code)).")
+                return .failed(String(localized: "This song's file couldn't be read (\((error as NSError).code)).", comment: "Music playback error; the argument is an error code"))
             }
         }
         var samples = resampler.convert(buffer)
@@ -264,7 +264,7 @@ nonisolated final class MusicStreamDecoder: MusicDecoding {
                 needsWholeFile = true
                 return .waiting
             }
-            if status != noErr { return .failed("This song's file couldn't be parsed (\(Self.code(status))).") }
+            if status != noErr { return .failed(String(localized: "This song's file couldn't be parsed (\(Self.code(status))).", comment: "Music playback error; the argument is an error code")) }
         }
         let progress = file.progress
         if let failure = progress.failure { return .failed(failure) }
@@ -274,7 +274,7 @@ nonisolated final class MusicStreamDecoder: MusicDecoding {
             flushedParser = true
             AudioFileStreamParseBytes(parser, 0, nil, [])
         }
-        guard ready else { return atEnd ? .failed("This song's file has no audio the device can read.") : .waiting }
+        guard ready else { return atEnd ? .failed(String(localized: "This song's file has no audio the device can read.", comment: "Music playback error")) : .waiting }
         if output == nil {
             if runFormat == nil { runFormat = MusicOutputFormat(sampleRate: streamFormat.mSampleRate) }
             output = runFormat
@@ -296,7 +296,7 @@ nonisolated final class MusicStreamDecoder: MusicDecoding {
                     needsWholeFile = true
                     return .waiting
                 }
-                return .failed("This song's audio couldn't be decoded (\(error)).")
+                return .failed(String(localized: "This song's audio couldn't be decoded (\(error)).", comment: "Music playback error; the argument is an error code"))
             }
             decoded = result.buffer
         }

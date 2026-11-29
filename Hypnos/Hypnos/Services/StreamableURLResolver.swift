@@ -109,6 +109,6 @@ enum StreamableURLResolver {
     static func displayTitle(for url: URL) -> String {
         let last = url.lastPathComponent
         if !last.isEmpty, last != "/" { return last }
-        return url.host ?? "Web Video"
+        return url.host ?? String(localized: "Web Video", comment: "Window title for a video from the web with no name")
     }
 }

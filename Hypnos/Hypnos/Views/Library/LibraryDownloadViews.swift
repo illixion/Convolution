@@ -75,7 +75,7 @@ struct LibraryDownloadButton: View {
             } label: {
                 LibraryDownloadProgressLabel(job: job)
             }
-            .help(job.detail ?? "Downloading")
+            .help(job.detail ?? String(localized: "Downloading"))
         } else {
             Button {
                 downloads.download(item)
@@ -93,10 +93,10 @@ struct LibraryDownloadButton: View {
                 downloads.download(item)
             }
             if let season, item.kind == .series {
-                Button("Download \(season.title)", systemImage: "arrow.down.circle") { downloads.download(season) }
+                Button(String(localized: "Download \(season.title)", comment: "Menu item; the argument is a season such as Season 2"), systemImage: "arrow.down.circle") { downloads.download(season) }
             }
             if downloaded > 0 {
-                Button("Remove \(downloaded) Downloaded Episode\(downloaded == 1 ? "" : "s")", systemImage: "trash",
+                Button(String(localized: "Remove \(downloaded) Downloaded Episodes", comment: "Menu item; the number of downloaded episodes"), systemImage: "trash",
                        role: .destructive) {
                     downloads.removeEpisodes(of: item)
                 }
@@ -242,7 +242,7 @@ struct LibraryDownloadsView: View {
             if !downloads.records.isEmpty {
                 Section {
                 } footer: {
-                    Text("\(ByteCountFormatter.string(fromByteCount: downloads.records.reduce(0) { $0 + $1.bytes }, countStyle: .file)) on this device. The files are also in the Files app, under Convolution › Videos › Jellyfin.")
+                    Text("\(ByteCountFormatter.string(fromByteCount: downloads.records.reduce(0) { $0 + $1.bytes }, countStyle: .file)) on this device. The files are also in the Files app, under Convolution › Videos › Jellyfin.", comment: "The argument is a size such as 4.2 GB; Convolution, Videos and Jellyfin are folder names")
                 }
             }
         }
@@ -260,7 +260,7 @@ struct LibraryDownloadsView: View {
         var seen: [LibraryItem] = []
         for record in downloads.records where record.item.kind == .episode {
             let show = record.series ?? LibraryItem(id: record.item.seriesId ?? "", kind: .series,
-                                                    title: record.item.seriesName ?? "Show")
+                                                    title: record.item.seriesName ?? String(localized: "Show", comment: "Title of a TV show that has no name"))
             if !seen.contains(where: { $0.id == show.id }) { seen.append(show) }
         }
         return seen.sorted { $0.title < $1.title }

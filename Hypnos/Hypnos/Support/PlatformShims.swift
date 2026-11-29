@@ -422,7 +422,7 @@ struct ImagePresentationComponent: Component {
 
     struct Spatial3DUnavailable: LocalizedError {
         var errorDescription: String? {
-            "Spatial 3D conversion needs Apple Vision Pro."
+            String(localized: "Spatial 3D conversion needs Apple Vision Pro.", comment: "Error")
         }
     }
 

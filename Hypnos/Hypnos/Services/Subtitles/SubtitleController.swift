@@ -108,7 +108,7 @@ struct SubtitleSource: Sendable {
             let key = track.language ?? ""
             seen[key, default: 0] += 1
             return LibrarySubtitleTrack(id: Int(track.pid), sourceId: "disc", language: track.language,
-                                        name: seen[key]! > 1 ? "Track \(seen[key]!)" : nil,
+                                        name: seen[key]! > 1 ? String(localized: "Track \(seen[key]!)", comment: "A subtitle track with no name; the argument is its number among tracks of the same language") : nil,
                                         isText: false, isBitmap: true)
         }
         return SubtitleSource(
@@ -258,7 +258,7 @@ final class SubtitleController {
         }
         return attributed
     }
-    private static let generatedTrack = LibrarySubtitleTrack(id: -10000, sourceId: "generated", language: nil, name: "AI Captions")
+    private static let generatedTrack = LibrarySubtitleTrack(id: -10000, sourceId: "generated", language: nil, name: String(localized: "AI Captions", comment: "Subtitle track made on the device by speech recognition"))
 
     // MARK: On-screen text
 

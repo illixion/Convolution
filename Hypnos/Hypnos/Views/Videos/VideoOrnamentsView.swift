@@ -158,7 +158,7 @@ struct VideoOrnamentsView: View {
     /// in the Adjustments window.
     @ViewBuilder
     private func menuSections(room: Int) -> some View {
-        PlayerPopoverSectionHeader("Playback")
+        PlayerPopoverSectionHeader(String(localized: "Playback", comment: "Section header in the player's More menu"))
         qualityMenu
         if room < 2 {
             if room < 1 {
@@ -192,17 +192,17 @@ struct VideoOrnamentsView: View {
         }
 #endif
 
-        PlayerPopoverSectionHeader("Picture")
+        PlayerPopoverSectionHeader(String(localized: "Picture", comment: "Section header in the player's More menu"))
         flipButton
         if windowModel.shouldUsePseudo3D {
             let convergence = windowModel.effectivePseudo3DSettings.convergence
-            PlayerStepRow(title: "Convergence", value: String(format: "%.2f", convergence),
+            PlayerStepRow(title: String(localized: "Convergence", comment: "Stereo 3D setting: where the two eyes' pictures meet"), value: String(format: "%.2f", convergence),
                           decrease: { nudgeConvergence(-0.05) }, increase: { nudgeConvergence(0.05) })
         }
         adjustmentsButton(close: {})
 
         Divider()
-        PlayerPopoverSectionHeader("Window")
+        PlayerPopoverSectionHeader(String(localized: "Window", comment: "Section header in the player's More menu"))
         if room < 3 {
             galleryButton
         }
@@ -325,8 +325,10 @@ struct VideoOrnamentsView: View {
 #endif
 
     private var galleryButton: some View {
-        PlayerHomeButton(title: windowModel.isStacked ? "Videos" : "Gallery",
-                         help: windowModel.isStacked ? "Videos" : "Show Gallery", action: onGalleryButtonTap)
+        PlayerHomeButton(title: windowModel.isStacked ? String(localized: "Videos", comment: "Button that shows the app's home screen")
+                                                      : String(localized: "Gallery", comment: "Button that shows the gallery"),
+                         help: windowModel.isStacked ? String(localized: "Videos", comment: "Button that shows the app's home screen")
+                                                     : String(localized: "Show Gallery"), action: onGalleryButtonTap)
     }
 
     @ViewBuilder
@@ -449,11 +451,11 @@ struct VideoOrnamentsView: View {
         Button {
             windowModel.showMediaInfo.toggle()
         } label: {
-            OrnamentGlyph(title: "Info", systemImage: video.rating100 != nil ? "info.circle.fill" : "info.circle")
+            OrnamentGlyph(title: String(localized: "Info", comment: "Button that shows a video's details"), systemImage: video.rating100 != nil ? "info.circle.fill" : "info.circle")
                 .foregroundColor(video.rating100 != nil ? .yellow : nil)
         }
         .modifier(OrnamentButtonStyle())
-        .help("Info")
+        .help(Text("Info", comment: "Button that shows a video's details"))
         .sheet(isPresented: $windowModel.showMediaInfo) {
             MediaDetailSheet(
                 // Only reachable when `stashId` is non-nil — the Info button is
@@ -496,7 +498,7 @@ struct VideoOrnamentsView: View {
                         .controlSize(.small)
                         .frame(width: videoOrnamentGlyphSize, height: videoOrnamentGlyphSize)
                 } else {
-                    OrnamentGlyph(title: "Share", systemImage: "square.and.arrow.up")
+                    OrnamentGlyph(title: String(localized: "Share", comment: "Button"), systemImage: "square.and.arrow.up")
                 }
             }
         }
@@ -614,12 +616,12 @@ struct VideoOrnamentsView: View {
     /// `PlayerChoiceMenu`), where a Menu's content did not, which held the
     /// chrome open and left a stereo picture dimmed.
     private var viewModeMenu: some View {
-        PlayerChoiceMenu(title: "View Mode", systemImage: currentViewMode.systemImage,
+        PlayerChoiceMenu(title: String(localized: "View Mode"), systemImage: currentViewMode.systemImage,
                          // A badge naming the mode in force ("2D", "AI 3D"),
                          // filled while a 3D mode is on.
                          badge: currentViewMode.badge,
                          badgeIsActive: windowModel.shouldUse3DMode || windowModel.shouldUsePseudo3D || windowModel.wantsVR,
-                         help: "View Mode",
+                         help: String(localized: "View Mode"),
                          onOpenChanged: { chromeMenu("View Mode", opened: $0) }) { close in
             // The three modes behave like a radio group: exactly one carries
             // the checkmark, selecting another switches directly (each engage
@@ -635,7 +637,7 @@ struct VideoOrnamentsView: View {
 
                 if windowModel.isVRVideo {
                     // A VR video's 3D is around the viewer, on the sphere.
-                    modeButton(ViewMode.vr.title, subtitle: "Around you", mode: .vr, close: close) {
+                    modeButton(ViewMode.vr.title, subtitle: String(localized: "Around you", comment: "VR view mode: the video surrounds the viewer"), mode: .vr, close: close) {
                         windowModel.wantsVR = true
                     }
                 } else {
@@ -669,14 +671,14 @@ struct VideoOrnamentsView: View {
                 // chosen while Real-Time is already playing: the conversion
                 // runs and the window switches over at the safe point.
                 modeButton(ViewMode.ai3DRealtime.title, subtitle: windowModel.pseudo3DAvailable
-                           ? "Starts instantly" : "Not available for this video",
+                           ? String(localized: "Starts instantly") : String(localized: "Not available for this video"),
                            mode: .ai3DRealtime, close: close) {
                     windowModel.requestRealtimePseudo3D()
                 }
                 .disabled(!windowModel.pseudo3DAvailable)
 
                 modeButton(ViewMode.ai3DPreprocessed.title, subtitle: windowModel.pseudo3DAvailable
-                           ? "Analyzes the video first, then plays smoother" : nil,
+                           ? String(localized: "Analyzes the video first, then plays smoother") : nil,
                            mode: .ai3DPreprocessed, close: close) {
                     windowModel.requestPreprocessedPseudo3D()
                 }
@@ -771,8 +773,8 @@ struct VideoOrnamentsView: View {
             case .flat: "2D"
             case .stereoscopic: "3D"
             case .vr: "VR"
-            case .ai3DRealtime: "AI 3D (Real-Time)"
-            case .ai3DPreprocessed: "AI 3D (Pre-Processed)"
+            case .ai3DRealtime: String(localized: "AI 3D (Real-Time)", comment: "View mode: 3D estimated while the video plays")
+            case .ai3DPreprocessed: String(localized: "AI 3D (Pre-Processed)", comment: "View mode: 3D estimated before the video plays")
             }
         }
 
@@ -780,7 +782,7 @@ struct VideoOrnamentsView: View {
         var badge: String {
             switch self {
             case .flat, .stereoscopic, .vr: title
-            case .ai3DRealtime, .ai3DPreprocessed: "AI 3D"
+            case .ai3DRealtime, .ai3DPreprocessed: String(localized: "AI 3D")
             }
         }
 
@@ -871,13 +873,13 @@ private struct ConversionMenuStatus: View {
     private var statusLabel: String? {
         if let phase = conversions.phase(for: videoIdentity) {
             switch phase {
-            case .downloading: return "Downloading…"
-            case .converting: return "Preparing AI 3D…"
-            case .refining: return "Refining AI 3D…"
+            case .downloading: return String(localized: "Downloading…")
+            case .converting: return String(localized: "Preparing AI 3D…")
+            case .refining: return String(localized: "Refining AI 3D…")
             }
         }
         if conversions.isProcessing(videoIdentity: videoIdentity) {
-            return "Conversion queued"
+            return String(localized: "Conversion queued")
         }
         return nil
     }

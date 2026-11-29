@@ -54,29 +54,29 @@ final class VideoLoopController {
         switch state {
         case .idle:
             guard let t = await queryCurrentTime?() else {
-                showToast("Couldn't read playback time", isError: true)
+                showToast(String(localized: "Couldn't read the playback time."), isError: true)
                 return
             }
             pointA = t
             state = .aSet
-            showToast("Loop start (A) set at \(formatTime(t))")
+            showToast(String(localized: "Loop start (A) set at \(formatTime(t))", comment: "A-B loop toast; the argument is a playback time such as 1:23"))
 
         case .aSet:
             guard let t = await queryCurrentTime?() else {
-                showToast("Couldn't read playback time", isError: true)
+                showToast(String(localized: "Couldn't read the playback time."), isError: true)
                 return
             }
             let a = pointA ?? 0
             // Require at least one frame between A and B
             guard t > a + 1.0 / 30.0 else {
-                showToast("End point must be after start point", isError: true)
+                showToast(String(localized: "The loop end must be after its start.", comment: "A-B loop toast"), isError: true)
                 return
             }
             // Capture B and engage the loop immediately (no confirmation step).
             pointB = t
             state = .active
             setLoopBounds?(a, t)
-            showToast("A-B Loop enabled (\(formatTime(a))–\(formatTime(t)))")
+            showToast(String(localized: "A-B Loop on (\(formatTime(a))–\(formatTime(t)))", comment: "A-B loop toast; the arguments are the loop's start and end times"))
 
         case .active:
             clearLoop(showToast: true)
@@ -110,9 +110,9 @@ final class VideoLoopController {
 
     var helpText: String {
         switch state {
-        case .idle:   return "Set Loop Start (A)"
-        case .aSet:   return "Set Loop End (B) & Loop"
-        case .active: return "Disable A-B Loop"
+        case .idle:   return String(localized: "Set Loop Start (A)", comment: "A-B loop button help")
+        case .aSet:   return String(localized: "Set Loop End (B) & Loop", comment: "A-B loop button help")
+        case .active: return String(localized: "Disable A-B Loop", comment: "A-B loop button help")
         }
     }
 
@@ -125,7 +125,7 @@ final class VideoLoopController {
         pointB = nil
         setLoopBounds?(nil, nil)
         if showToast && wasLive {
-            self.showToast("A-B Loop disabled")
+            self.showToast(String(localized: "A-B Loop off", comment: "A-B loop toast"))
         }
     }
 

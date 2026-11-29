@@ -64,7 +64,7 @@ nonisolated final class MusicSongFile: NSObject, URLSessionDataDelegate, @unchec
     func start() {
         FileManager.default.createFile(atPath: fileURL.path, contents: nil)
         writer = try? FileHandle(forWritingTo: fileURL)
-        guard writer != nil else { fail("The song couldn't be stored on the device."); return }
+        guard writer != nil else { fail(String(localized: "The song couldn't be stored on the device.", comment: "Music playback error")); return }
         let queue = OperationQueue()
         queue.maxConcurrentOperationCount = 1
         let configuration = URLSessionConfiguration.default
@@ -137,7 +137,7 @@ nonisolated final class MusicSongFile: NSObject, URLSessionDataDelegate, @unchec
             completionHandler(.cancel)
             scheduleRetry(from: source == .original ? received : 0, after: 0.4 * Double(attempts), on: session.delegateQueue)
         default:
-            fail(http.statusCode == 401 || http.statusCode == 403 ? "The server refused this song." : "The server couldn't send this song (HTTP \(http.statusCode)).")
+            fail(http.statusCode == 401 || http.statusCode == 403 ? String(localized: "The server refused this song.", comment: "Music playback error") : String(localized: "The server couldn't send this song (HTTP \(http.statusCode)).", comment: "Music playback error; the argument is an HTTP status code"))
             completionHandler(.cancel)
         }
     }
@@ -159,7 +159,7 @@ nonisolated final class MusicSongFile: NSObject, URLSessionDataDelegate, @unchec
             try writer.write(contentsOf: data)
             state.withLock { $0.received += Int64(data.count) }
         } catch {
-            fail("The song couldn't be stored on the device.")
+            fail(String(localized: "The song couldn't be stored on the device.", comment: "Music playback error"))
             dataTask.cancel()
         }
     }
@@ -172,7 +172,7 @@ nonisolated final class MusicSongFile: NSObject, URLSessionDataDelegate, @unchec
             // A dropped connection: carry on from what arrived (the original), or start the transcode over.
             attempts += 1
             guard attempts <= 3, (error as? URLError)?.code != .cancelled else {
-                fail("The song stopped downloading: \((error as? URLError)?.code.rawValue ?? -1).")
+                fail(String(localized: "The song stopped downloading (error \((error as? URLError)?.code.rawValue ?? -1)).", comment: "Music playback error; the argument is an error code"))
                 return
             }
             let resumeAt = source == .original ? state.withLock { $0.received } : 0

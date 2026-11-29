@@ -327,8 +327,8 @@ private struct Pseudo3DPreparationCard: View {
 
     private var title: String {
         switch preparation {
-        case .loadingModel: "Loading AI 3D model"
-        case .preparingPicture: "Preparing 3D picture"
+        case .loadingModel: String(localized: "Loading AI 3D model")
+        case .preparingPicture: String(localized: "Preparing 3D picture")
         }
     }
 

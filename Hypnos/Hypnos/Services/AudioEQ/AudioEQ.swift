@@ -42,8 +42,8 @@ enum AudioEQ {
     /// "Off", a preset's name, or "Custom": what a settings row or a badge says.
     static var statusLabel: String {
         let eq = shared
-        guard eq.isActive else { return "Off" }
-        return eq.matchingPresetName ?? "Custom"
+        guard eq.isActive else { return String(localized: "Off", comment: "Equalizer status") }
+        return eq.matchingPresetName ?? String(localized: "Custom", comment: "Equalizer status: a curve that matches no preset")
     }
 
     /// Why the equalizer isn't shaping this audio, when it isn't; nil when it is (or when nothing
@@ -53,9 +53,9 @@ enum AudioEQ {
         case .none, .some(.attached), .some(.streamed):
             nil
         case .some(.noAudioTrack):
-            "The equalizer can't reach this sound."
+            String(localized: "The equalizer can't reach this sound.", comment: "Equalizer status")
         case .some(.failed(let reason)):
-            "The equalizer couldn't shape this sound: \(reason)"
+            String(localized: "The equalizer couldn't shape this sound: \(reason)", comment: "Equalizer status; the argument says why, such as 'this stream is protected.'")
         }
     }
 }

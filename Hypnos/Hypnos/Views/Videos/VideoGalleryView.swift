@@ -102,8 +102,8 @@ struct VideoGalleryView: View {
             } else if appModel.galleryVideos.isEmpty {
                 MediaLibraryMessageView(
                     icon: "video.slash",
-                    title: "No Videos Available",
-                    message: "This library has nothing to show right now."
+                    title: String(localized: "No Videos Available"),
+                    message: String(localized: "This library has nothing to show right now.")
                 ) {
                     LibrarySafetyNetView()
                 }
@@ -229,7 +229,7 @@ struct VideoGalleryView: View {
         }
         .mediaQuickActions(quickActions)
         .confirmationDialog(
-            "Delete \(appModel.selectedVideoIds.count) Video\(appModel.selectedVideoIds.count == 1 ? "" : "s")",
+            "Delete \(appModel.selectedVideoIds.count) Videos",
             isPresented: $showBulkDeleteConfirmation,
             titleVisibility: .visible
         ) {
