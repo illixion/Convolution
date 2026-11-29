@@ -27,6 +27,11 @@ struct OnScreenTextSettingsPage: View {
     @State private var kokoroSize: Int64 = 0
     @AppStorage(OnScreenTextSettings.availableKey, store: HypnosDefaults.store) private var available = false
     @State private var kokoroSample = KokoroSamplePlayer()
+    @AppStorage(OnScreenTextSettings.scriptKey, store: HypnosDefaults.store) private var script = OnScreenTextOCRModels.Script.latin.rawValue
+    @State private var readerInstalled = false
+    @State private var readerBusy = false
+    @State private var readerError: String?
+    @State private var readerSize: Int64 = 0
 
     var body: some View {
         SettingsPage("AI Narration") {
@@ -62,6 +67,8 @@ struct OnScreenTextSettingsPage: View {
             if OnScreenTextKokoro.isSupported {
                 kokoroSection
             }
+
+            readerSection
 
             Section {
                 voiceRow(nil)
@@ -123,8 +130,71 @@ struct OnScreenTextSettingsPage: View {
         .task {
             voices = OnScreenTextSettings.voices()
             if kokoroDownloaded { kokoroSize = OnScreenTextKokoro.diskSize() }
+            refreshReader()
         }
+        .onChange(of: script) { _, _ in refreshReader() }
         .onDisappear { kokoroSample.stop() }
+    }
+
+    private var selectedScript: OnScreenTextOCRModels.Script {
+        OnScreenTextOCRModels.Script(rawValue: script) ?? .latin
+    }
+
+    private func refreshReader() {
+        readerInstalled = OnScreenTextOCRModels.isInstalled(selectedScript)
+        readerSize = OnScreenTextOCRModels.diskSize()
+    }
+
+    /// The models that read the text off the picture.
+    @ViewBuilder
+    private var readerSection: some View {
+        Section {
+            #if !os(tvOS)
+            Picker("Text in the Video", selection: $script) {
+                ForEach(OnScreenTextOCRModels.Script.allCases) { choice in
+                    Text(OnScreenTextSettings.title(for: choice)).tag(choice.rawValue)
+                }
+            }
+            #endif
+            if readerBusy {
+                HStack {
+                    ProgressView()
+                    Text("Downloading the text reader…").foregroundStyle(.secondary)
+                }
+            } else if readerInstalled {
+                Label("Ready", systemImage: "checkmark.circle")
+                Button("Remove Text Reader Models", role: .destructive) {
+                    OnScreenTextOCRModels.removeAll()
+                    refreshReader()
+                }
+            } else {
+                Button("Download Text Reader") { downloadReader() }
+            }
+            if let readerError {
+                Text(readerError).font(.caption).foregroundStyle(.red)
+            }
+        } header: {
+            Text("Text Reader")
+        } footer: {
+            Text(readerSize > 0
+                 ? "Reads the text on the picture on this device, using \(ByteCountFormatter.string(fromByteCount: readerSize, countStyle: .file)) of storage. Pick the writing system the video's text is in."
+                 : "Reads the text on the picture on this device. Between 13 and 25 MB, downloaded once from Hugging Face the first time narration needs it. Pick the writing system the video's text is in.")
+        }
+    }
+
+    private func downloadReader() {
+        readerBusy = true
+        readerError = nil
+        let chosen = selectedScript
+        Task {
+            do {
+                try await OnScreenTextOCRModels.install(chosen)
+            } catch {
+                readerError = String(localized: "Couldn't download the text reader: \(error.localizedDescription)", comment: "The text reader is the model that reads text off the picture; the argument is the error message.")
+            }
+            readerBusy = false
+            refreshReader()
+        }
     }
 
     @ViewBuilder

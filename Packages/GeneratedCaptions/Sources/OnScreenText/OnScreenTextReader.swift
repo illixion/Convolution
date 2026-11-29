@@ -31,7 +31,6 @@ import AVFoundation
 import CoreVideo
 import Foundation
 import Observation
-import Vision
 
 @MainActor @Observable
 public final class OnScreenTextReader {
@@ -51,8 +50,10 @@ public final class OnScreenTextReader {
     /// How far ahead the scout aims to be, in media seconds at 1x.
     public var leadSeconds = 8.0
     public var onChange: (() -> Void)?
-    /// The recognizer is loaded (or gave up loading). Heavy model loads that
-    /// compete with it for the Neural Engine wait for this.
+    /// The writing system of the text to read, which picks the recognizer's
+    /// model. Applies from the next `start()`.
+    public var script: OnScreenTextOCRModels.Script = .latin
+    /// The recognizer is loaded (or could not be).
     public var onRecognizerReady: (() -> Void)?
     /// Not used any more: the reader never holds the host's playback.
     public var onBuffering: ((Bool) -> Void)?
@@ -105,44 +106,43 @@ public final class OnScreenTextReader {
         status = "Preparing text recognition…"
         let token = UUID(); generation = token
         let region = region
-        let languages = Self.recognitionLanguages()
-        let analysis = OnScreenTextAnalysis(region: region, sampleInterval: Self.sampleInterval, languages: languages)
+        let script = script
+        let analysis = OnScreenTextAnalysis(region: region, sampleInterval: Self.sampleInterval, script: script)
         self.analysis = analysis
         task = Task { [weak self] in
-            // The first recognition in a process loads Vision's model: 40 s
-            // once on a Mac in a fresh process, and requests made meanwhile
-            // can come back empty.
             let began = Date.now
-            // Bounded: a warm-up that never returns (seen on a headset while
-            // Kokoro's models were compiling) must not hold the reader on
-            // "Preparing" for ever. Reading then starts anyway; a frame
-            // that comes back empty is retried at `.fast`.
-            let recognizer = analysis.recognizer
-            // The accurate model loads on the side (minutes the first time on
-            // a Vision Pro); frames are read at `.fast` until it has. It
-            // doesn't take the Core ML turn: holding it for minutes would
-            // silence the narration, and it runs once.
-            Task.detached(priority: .utility) { recognizer.warmUpAccurate() }
-            let finished = await Self.warmUp(recognizer, timeout: 20)
+            // The models are small (13 MB for Latin); a device without them
+            // fetches them now, since reading is what narration is made of.
+            if !OnScreenTextOCRModels.isInstalled(script) {
+                self?.status = "Downloading the text reader…"
+                do {
+                    try await OnScreenTextOCRModels.install(script)
+                } catch {
+                    guard let self, self.generation == token else { return }
+                    self.onDiagnostic?("On-screen text: the text reader could not be downloaded (code \((error as NSError).code))")
+                    self.error = "The text reader could not be downloaded."
+                    self.status = ""
+                    self.onRecognizerReady?()
+                    return
+                }
+            }
             guard let self, self.generation == token else { return }
-            self.onDiagnostic?(String(format: "On-screen text: recognizer %@ after %.1f s", finished ? "ready" : "still loading, reading anyway", Date.now.timeIntervalSince(began)))
+            self.status = "Preparing text recognition…"
+            do {
+                try await analysis.recognizer.prepare()
+            } catch {
+                guard self.generation == token else { return }
+                self.onDiagnostic?("On-screen text: the text reader failed to load (\((error as? OnScreenTextRecognizer.ReadError) == .modelsMissing ? "missing" : "code \((error as NSError).code)"))")
+                self.error = "The text reader could not be loaded."
+                self.status = ""
+                self.onRecognizerReady?()
+                return
+            }
+            guard self.generation == token else { return }
+            self.onDiagnostic?(String(format: "On-screen text: recognizer ready after %.1f s", Date.now.timeIntervalSince(began)))
             self.onRecognizerReady?()
             self.status = "Reading on-screen text…"
             await self.run(main: player, item: item, analysis: analysis, token: token)
-        }
-    }
-
-    private nonisolated static func warmUp(_ recognizer: OnScreenTextRecognizer, timeout: Double) async -> Bool {
-        await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
-            let once = OnceFlag()
-            Task.detached {
-                try? await OnScreenCoreMLTurn.shared.run(patience: 60) { recognizer.warmUpFast() }
-                if once.take() { continuation.resume(returning: true) }
-            }
-            Task.detached {
-                try? await Task.sleep(for: .seconds(timeout))
-                if once.take() { continuation.resume(returning: false) }
-            }
         }
     }
 
@@ -384,20 +384,6 @@ public final class OnScreenTextReader {
         scout = nil
         scoutOutput = nil
     }
-
-    /// The viewer's languages that Vision reads (in Vision's spelling,
-    /// "en-US"), else nil for Vision's default.
-    private static func recognitionLanguages() -> [String]? {
-        let supported = (try? VNRecognizeTextRequest().supportedRecognitionLanguages()) ?? []
-        var chosen: [String] = []
-        for language in Locale.preferredLanguages {
-            let base = String(language.lowercased().prefix(2))
-            let exact = supported.first { $0.caseInsensitiveCompare(language) == .orderedSame }
-            let near = supported.first { $0.lowercased().hasPrefix(base + "-") || $0.lowercased() == base }
-            if let match = exact ?? near, !chosen.contains(match) { chosen.append(match) }
-        }
-        return chosen.isEmpty ? nil : chosen
-    }
 }
 
 /// Media seconds read ahead the viewer's playback needs. Lighter than AI
@@ -420,7 +406,7 @@ struct OnScreenPixelBuffer: @unchecked Sendable {
     let buffer: CVPixelBuffer
 }
 
-/// Vision and the cue builder, off the main actor.
+/// The text reader and the cue builder, off the main actor.
 actor OnScreenTextAnalysis {
     struct Result: Sendable {
         var cues: [OnScreenTextCue]
@@ -432,9 +418,9 @@ actor OnScreenTextAnalysis {
     private var builder: OnScreenCueBuilder
     private let region: OnScreenTextRegion
 
-    init(region: OnScreenTextRegion, sampleInterval: Double, languages: [String]?) {
+    init(region: OnScreenTextRegion, sampleInterval: Double, script: OnScreenTextOCRModels.Script) {
         self.region = region
-        recognizer = OnScreenTextRecognizer(languages: languages)
+        recognizer = OnScreenTextRecognizer(script: script)
         builder = OnScreenCueBuilder(configuration: .init(region: region, sampleInterval: sampleInterval))
     }
 
@@ -446,17 +432,13 @@ actor OnScreenTextAnalysis {
     func read(_ frame: OnScreenPixelBuffer, at time: Double, force: Bool) async -> Result {
         var failure: Int?
         do {
-            // Never beside a Kokoro line (`OnScreenCoreMLTurn`).
-            let recognizer = recognizer, region = region
-            // A frame waits 4 s for the turn, then is skipped: the reader
-            // goes on to the next one rather than sit behind a hung call.
-            let lines = try await OnScreenCoreMLTurn.shared.run(timeout: 4, patience: 15) {
-                try recognizer.read(frame.buffer, region: region, force: force)
-            }
+            // On the recognizer's own queue, with a timeout: a read that
+            // does not return costs that frame, never this actor.
+            let lines = try await recognizer.readAsync(frame, region: region, force: force, timeout: 5)
             builder.add(OnScreenTextFrame(time: time, lines: lines))
-        } catch is OnScreenCoreMLTurn.TimedOut {
-            // Not read at all (the turn stayed busy): not an empty reading,
-            // which would close the cues open on screen.
+        } catch is OnScreenTextRecognizer.ReadError {
+            // Not read at all (too slow, or an earlier read still out): not
+            // an empty reading, which would close the cues open on screen.
             failure = -1
         } catch {
             failure = (error as NSError).code
@@ -468,10 +450,4 @@ actor OnScreenTextAnalysis {
 
 private extension Double {
     var finiteOrZero: Double { isFinite ? self : 0 }
-}
-
-private final class OnceFlag: @unchecked Sendable {
-    private let lock = NSLock()
-    private var taken = false
-    func take() -> Bool { lock.withLock { defer { taken = true }; return !taken } }
 }

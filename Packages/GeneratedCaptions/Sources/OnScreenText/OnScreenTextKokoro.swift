@@ -7,8 +7,9 @@
 
  Runs strictly on ONNX Runtime CPU — never Core ML, never Espresso, never
  libBNNS — avoiding the uncatchable libBNNS SIGTRAP on iOS/visionOS 27
- (FluidAudio #889) that crashed 20+ minutes into narrated sessions even with
- Core ML serialization (`OnScreenCoreMLTurn`).
+ (FluidAudio #889) that crashed 20+ minutes into narrated sessions even when
+ the Core ML calls were serialized. The text reader is ONNX Runtime CPU too
+ (`PaddleTextReader`), so no Core ML runs during narration at all.
 
  Its model (~92 MB), Misaki English lexicons, and default voice pack are
  downloaded once from Hugging Face into Application Support; additional voice

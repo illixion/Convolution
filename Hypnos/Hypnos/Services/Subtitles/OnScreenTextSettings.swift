@@ -23,6 +23,7 @@ enum OnScreenTextSettings {
     static let areaKey = "onScreenText.area"
     static let customTopKey = "onScreenText.customTop"
     static let customBottomKey = "onScreenText.customBottom"
+    static let scriptKey = "onScreenText.script"
 
     /// Where to look for subtitles.
     enum Area: String, CaseIterable, Identifiable {
@@ -35,6 +36,21 @@ enum OnScreenTextSettings {
             case .whole: String(localized: "Whole Picture", comment: "On-Screen Text: where to look for subtitles in the picture")
             case .custom: String(localized: "onScreenText.area.custom", defaultValue: "Custom Area", comment: "On-Screen Text: where to look for subtitles in the picture; an area the user drew")
             }
+        }
+    }
+
+    /// The writing system of the text to read, which picks the text reader's model.
+    static var script: OnScreenTextOCRModels.Script {
+        HypnosDefaults.store.string(forKey: scriptKey).flatMap(OnScreenTextOCRModels.Script.init) ?? .latin
+    }
+
+    static func title(for script: OnScreenTextOCRModels.Script) -> String {
+        switch script {
+        case .latin: String(localized: "Latin Letters", comment: "On-Screen Text: the writing system of the text to read; covers English, French, German, Spanish and similar languages")
+        case .cyrillic: String(localized: "Cyrillic", comment: "On-Screen Text: the writing system of the text to read; covers Russian, Ukrainian, Bulgarian and similar languages")
+        case .greek: String(localized: "Greek", comment: "On-Screen Text: the writing system of the text to read")
+        case .korean: String(localized: "Korean", comment: "On-Screen Text: the writing system of the text to read")
+        case .chineseJapanese: String(localized: "Chinese and Japanese", comment: "On-Screen Text: the writing system of the text to read; also reads English")
         }
     }
 

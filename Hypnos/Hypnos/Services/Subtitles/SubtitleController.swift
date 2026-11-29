@@ -289,9 +289,10 @@ final class SubtitleController {
         if onScreen.enabled { stopOnScreenText(); return }
         guard OnScreenTextSettings.isAvailable else { return }
         onScreen.region = OnScreenTextSettings.region
+        onScreen.script = OnScreenTextSettings.script
         narrator.settings = OnScreenTextSettings.narratorSettings
-        // Kokoro's Core ML load waits for Vision's model: loaded together they
-        // left the reader on "Preparing text recognition" for ever (headset).
+        // The voice loads once the text reader has (one after the other, so
+        // the two ONNX Runtime sessions don't both start up on busy cores).
         onScreen.onRecognizerReady = { [weak self] in
             self?.narrator.preload()
         }

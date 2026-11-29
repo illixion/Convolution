@@ -1,18 +1,20 @@
 /*
- On-screen text: reading one frame with Vision.
+ On-screen text: reading one frame.
 
- `.accurate` text recognition, limited to the subtitle region. Measured on an
- M-series Mac (2026-11-15) for the lower 45% of a 720p frame: ~90 ms accurate,
- ~30 ms fast; a 360p or 480p frame reads the same subtitles and costs about
- the same, since Vision scales internally.
+ PP-OCRv5 on ONNX Runtime's CPU provider (`PaddleTextReader`), limited to the
+ subtitle region. Apple's Vision did this until 2026-11-29, when its
+ `TextRecognition` wedged on a Vision Pro with no way to time out or cancel
+ the call: the threads waiting on it used up the app's cooperative pool, and
+ closing the window froze the main thread until the watchdog killed the app.
+ Vision also took 45 s to load its first model, and its accurate level could
+ return nothing, silently, while that loaded. Nothing here can be left
+ waiting on a system service.
 
- Two things the measurements forced:
- - **Accurate can return nothing, silently.** Mid-run, a stretch of frames
-   with large clear subtitles came back with zero observations and no error,
-   and the same frames read fine in a fresh process after its model had
-   loaded (the first accurate request of a process took 43 s once). So the
-   model is warmed before the first frame, and a frame accurate finds empty
-   is read again at the fast level, whose answer is used if it has one.
+ What the design keeps:
+ - **Reads run on their own queue**, never on a cooperative thread, and one
+   at a time. `readAsync` gives up after a timeout and reports it; the call
+   it left behind finishes by itself, and until it does further frames are
+   turned away (`busy`) instead of queued behind it.
  - **Most frames repeat the last one.** A subtitle stays several seconds; a
    coarse luminance map of the region (24 x 8 cells) that hasn't moved since
    the last frame read means the last reading still holds, at no cost. A
@@ -22,15 +24,22 @@
 import CoreGraphics
 import CoreVideo
 import Foundation
-import Vision
 
 public final class OnScreenTextRecognizer: @unchecked Sendable {
     public struct Statistics: Sendable, Equatable {
         public var framesRead = 0
         public var framesReused = 0
-        /// Frames accurate found empty and fast did not.
-        public var fastFallbacks = 0
+        public var framesTimedOut = 0
         public var lastReadMilliseconds = 0.0
+    }
+
+    public enum ReadError: Error, Sendable, Equatable {
+        /// The call did not return in time (it may still be running).
+        case timedOut
+        /// An earlier call has not returned yet.
+        case busy
+        /// The models are not on the device.
+        case modelsMissing
     }
 
     private let lock = NSLock()
@@ -38,55 +47,56 @@ public final class OnScreenTextRecognizer: @unchecked Sendable {
     private var lastLines: [OnScreenTextLine] = []
     private var lastRegion: OnScreenTextRegion?
     private var stats = Statistics()
-    private let languages: [String]?
-    private var accurateLoaded = false
+    private var inFlight = false
+    private let script: OnScreenTextOCRModels.Script
+    private let queue = DispatchQueue(label: "com.illixion.OnScreenText.ocr", qos: .utility)
+    #if !os(tvOS)
+    private var engine: PaddleTextReader?
+    #endif
 
-    /// `languages`: BCP-47 codes to prefer; nil keeps Vision's default.
-    public init(languages: [String]? = nil) {
-        self.languages = languages
+    /// `script`: the writing system of the text to read.
+    public init(script: OnScreenTextOCRModels.Script = .latin) {
+        self.script = script
     }
 
     public var statistics: Statistics { lock.withLock { stats } }
 
-    /// Loads the recognizer's models so the first real frame isn't the one
-    /// that pays for it (or comes back empty while it loads). The fast one is
-    /// ready in moments; the accurate one took minutes on a Vision Pro, so
-    /// `read` uses `.fast` until `warmUpAccurate` has finished.
-    public func warmUp() {
-        warmUpFast()
-        warmUpAccurate()
+    /// Loads the models (a fraction of a second), off the calling thread.
+    public func prepare(timeout: TimeInterval = 20) async throws {
+        try await onQueue(timeout: timeout) { try self.loadEngine() }
     }
 
-    public func warmUpFast() {
-        guard let handler = Self.warmUpHandler() else { return }
-        _ = try? perform(handler, level: .fast, region: nil)
-    }
-
-    public func warmUpAccurate() {
-        guard let handler = Self.warmUpHandler() else { return }
-        _ = try? perform(handler, level: .accurate, region: nil)
-        lock.withLock { accurateLoaded = true }
-    }
-
-    /// A subtitle-sized frame with text on it: a tiny blank image left
-    /// part of the model unloaded, and the first real frame paid for it.
-    private static func warmUpHandler() -> VNImageRequestHandler? {
-        let width = 1280, height = 320
-        guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
-                                      space: CGColorSpaceCreateDeviceRGB(),
-                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
-        context.setFillColor(CGColor(gray: 0.1, alpha: 1))
-        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
-        context.setFillColor(CGColor(gray: 1, alpha: 1))
-        // Blocky "letters": enough for the detector to find a text line.
-        for i in 0..<18 {
-            let x = 200 + i * 48
-            context.fill(CGRect(x: x, y: 140, width: 10, height: 44))
-            context.fill(CGRect(x: x, y: 140, width: 30, height: 10))
-            context.fill(CGRect(x: x, y: 174, width: 30, height: 10))
+    /// Reads `frame`'s region on the recognizer's own queue. Throws `.timedOut`
+    /// after `timeout` (the call goes on, and `.busy` follows until it ends),
+    /// or `.busy` at once while an earlier call is out.
+    func readAsync(_ frame: OnScreenPixelBuffer, region: OnScreenTextRegion, force: Bool,
+                   timeout: TimeInterval = 5) async throws -> [OnScreenTextLine] {
+        do {
+            return try await onQueue(timeout: timeout) { try self.read(frame.buffer, region: region, force: force) }
+        } catch ReadError.timedOut {
+            lock.withLock { stats.framesTimedOut += 1 }
+            throw ReadError.timedOut
         }
-        guard let image = context.makeImage() else { return nil }
-        return VNImageRequestHandler(cgImage: image)
+    }
+
+    private func onQueue<T: Sendable>(timeout: TimeInterval, _ work: @escaping @Sendable () throws -> T) async throws -> T {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<T, Error>) in
+            let started = lock.withLock { () -> Bool in
+                if inFlight { return false }
+                inFlight = true
+                return true
+            }
+            guard started else { continuation.resume(throwing: ReadError.busy); return }
+            let once = Once()
+            queue.async {
+                let result = Result { try work() }
+                self.lock.withLock { self.inFlight = false }
+                if once.take() { continuation.resume(with: result) }
+            }
+            DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + timeout) {
+                if once.take() { continuation.resume(throwing: ReadError.timedOut) }
+            }
+        }
     }
 
     /// Forgets the last reading (a seek: the next frame is unrelated).
@@ -94,9 +104,29 @@ public final class OnScreenTextRecognizer: @unchecked Sendable {
         lock.withLock { lastMap = []; lastLines = []; lastRegion = nil }
     }
 
+    #if os(tvOS)
+    private func loadEngine() throws {}
+
+    /// The text lines in `region` of a 32BGRA frame (none on tvOS, which has no reader).
+    public func read(_ buffer: CVPixelBuffer, region: OnScreenTextRegion, force: Bool = false) throws -> [OnScreenTextLine] { [] }
+    #else
+    private func loadEngine() throws {
+        if lock.withLock({ engine != nil }) { return }
+        guard OnScreenTextOCRModels.isInstalled(script) else { throw ReadError.modelsMissing }
+        let files = OnScreenTextOCRModels.files(for: script)
+        let yaml = try String(contentsOf: files.dictionary, encoding: .utf8)
+        guard let dictionary = PaddleDictionary.parse(yaml: yaml) else { throw ReadError.modelsMissing }
+        // Two threads: enough for 5 frames a second, and the narrator's voice
+        // (ONNX Runtime too) and the playing video keep the rest of the cores.
+        let loaded = try PaddleTextReader(detectorURL: files.detector, recognizerURL: files.recognizer,
+                                          dictionary: dictionary, threads: 2)
+        lock.withLock { engine = loaded }
+    }
+
     /// The text lines in `region` of a 32BGRA frame. `force` reads it even
     /// when it looks like the last one (the map samples points, so a small
     /// change can slip past it; the caller forces a read now and then).
+    /// Synchronous: call it on one thread at a time (`readAsync` does).
     public func read(_ buffer: CVPixelBuffer, region: OnScreenTextRegion, force: Bool = false) throws -> [OnScreenTextLine] {
         guard CVPixelBufferGetPixelFormatType(buffer) == kCVPixelFormatType_32BGRA else { return [] }
         let map = Self.luminanceMap(buffer, region: region)
@@ -113,67 +143,44 @@ public final class OnScreenTextRecognizer: @unchecked Sendable {
             return reuse
         }
 
+        try loadEngine()
+        guard let engine = lock.withLock({ self.engine }) else { throw ReadError.modelsMissing }
+        guard CVPixelBufferLockBaseAddress(buffer, .readOnly) == kCVReturnSuccess else { return [] }
+        defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
+        guard let base = CVPixelBufferGetBaseAddress(buffer) else { return [] }
+        let width = CVPixelBufferGetWidth(buffer), height = CVPixelBufferGetHeight(buffer)
+        let stride = CVPixelBufferGetBytesPerRow(buffer)
+        let left = min(width - 1, Int(region.left * Double(width))), top = min(height - 1, Int(region.top * Double(height)))
+        let regionWidth = max(8, min(width - left, Int((region.right - region.left) * Double(width))))
+        let regionHeight = max(8, min(height - top, Int((region.bottom - region.top) * Double(height))))
+
         let started = Date()
-        let handler = VNImageRequestHandler(cvPixelBuffer: buffer)
-        let accurate = lock.withLock { accurateLoaded }
-        var observations = accurate ? try perform(handler, level: .accurate, region: region) : []
-        var fellBack = false
-        if observations.isEmpty {
-            observations = try perform(handler, level: .fast, region: region)
-            fellBack = !observations.isEmpty
+        let image = PaddleImage(base: base.assumingMemoryBound(to: UInt8.self).advanced(by: top * stride + left * 4),
+                                width: regionWidth, height: regionHeight, rowBytes: stride)
+        let found = try engine.read(image)
+        let roi = region.rect
+        let lines = found.map { line -> OnScreenTextLine in
+            // Pixels of the region to fractions of the whole picture.
+            let box = CGRect(x: roi.minX + line.box.minX / Double(regionWidth) * roi.width,
+                             y: roi.minY + line.box.minY / Double(regionHeight) * roi.height,
+                             width: line.box.width / Double(regionWidth) * roi.width,
+                             height: line.box.height / Double(regionHeight) * roi.height)
+            let color = Self.fillColor(base, width: width, height: height, stride: stride, box: box)
+            return OnScreenTextLine(text: line.text, confidence: line.confidence, box: box,
+                                    red: color.0, green: color.1, blue: color.2)
         }
-        let lines = Self.lines(from: observations, in: buffer, region: region)
         lock.withLock {
             lastMap = map; lastLines = lines; lastRegion = region
             stats.framesRead += 1
-            if fellBack { stats.fastFallbacks += 1 }
             stats.lastReadMilliseconds = Date().timeIntervalSince(started) * 1000
         }
         return lines
     }
 
-    private func perform(_ handler: VNImageRequestHandler, level: VNRequestTextRecognitionLevel,
-                         region: OnScreenTextRegion?) throws -> [VNRecognizedTextObservation] {
-        let request = VNRecognizeTextRequest()
-        request.recognitionLevel = level
-        request.usesLanguageCorrection = true
-        if let languages, !languages.isEmpty { request.recognitionLanguages = languages }
-        if let region {
-            // Vision's region of interest is normalised with the origin
-            // bottom-left; ours is top-left.
-            let rect = region.rect
-            request.regionOfInterest = CGRect(x: rect.minX, y: 1 - rect.maxY, width: rect.width, height: rect.height)
-        }
-        try handler.perform([request])
-        return request.results ?? []
-    }
-
-    /// Observations to lines in whole-picture fractions, origin top-left,
-    /// each with its glyphs' colour.
-    private static func lines(from observations: [VNRecognizedTextObservation], in buffer: CVPixelBuffer,
-                              region: OnScreenTextRegion) -> [OnScreenTextLine] {
-        guard CVPixelBufferLockBaseAddress(buffer, .readOnly) == kCVReturnSuccess else { return [] }
-        defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
-        let roi = region.rect
-        return observations.compactMap { observation in
-            guard let candidate = observation.topCandidates(1).first else { return nil }
-            // Boxes are relative to the region of interest, origin bottom-left.
-            let b = observation.boundingBox
-            let box = CGRect(x: roi.minX + b.minX * roi.width,
-                             y: roi.minY + (1 - b.maxY) * roi.height,
-                             width: b.width * roi.width, height: b.height * roi.height)
-            let color = fillColor(buffer, box: box)
-            return OnScreenTextLine(text: candidate.string, confidence: candidate.confidence, box: box,
-                                    red: color.0, green: color.1, blue: color.2)
-        }
-    }
-
-    /// Mean of the brightest eighth of the pixels in `box` (a BGRA buffer,
-    /// already locked), sampled on a grid of at most ~2000 points.
-    private static func fillColor(_ buffer: CVPixelBuffer, box: CGRect) -> (Double, Double, Double) {
-        guard let base = CVPixelBufferGetBaseAddress(buffer) else { return (0, 0, 0) }
-        let width = CVPixelBufferGetWidth(buffer), height = CVPixelBufferGetHeight(buffer)
-        let stride = CVPixelBufferGetBytesPerRow(buffer)
+    /// Mean of the brightest eighth of the pixels in `box` (a locked BGRA
+    /// buffer), sampled on a grid of at most ~2000 points.
+    private static func fillColor(_ base: UnsafeMutableRawPointer, width: Int, height: Int, stride: Int,
+                                  box: CGRect) -> (Double, Double, Double) {
         let pixels = base.assumingMemoryBound(to: UInt8.self)
         let x0 = max(0, Int(box.minX * Double(width))), x1 = min(width, Int(box.maxX * Double(width)))
         let y0 = max(0, Int(box.minY * Double(height))), y1 = min(height, Int(box.maxY * Double(height)))
@@ -199,6 +206,7 @@ public final class OnScreenTextRecognizer: @unchecked Sendable {
                 Double(top.reduce(0) { $0 + $1.g }) / n,
                 Double(top.reduce(0) { $0 + $1.b }) / n)
     }
+    #endif
 
     /// 24 x 8 mean-luminance cells over the region.
     static func luminanceMap(_ buffer: CVPixelBuffer, region: OnScreenTextRegion) -> [UInt8] {
@@ -230,4 +238,11 @@ public final class OnScreenTextRecognizer: @unchecked Sendable {
         }
         return map
     }
+}
+
+/// Takes a one-shot decision once: the first caller gets true.
+final class Once: @unchecked Sendable {
+    private let lock = NSLock()
+    private var taken = false
+    func take() -> Bool { lock.withLock { defer { taken = true }; return !taken } }
 }

@@ -18,8 +18,9 @@ let package = Package(
             .product(name: "VergenceApple", package: "vergence"),
             .product(name: "FluidAudio", package: "FluidAudio"),
         ]),
-        // Burned-in subtitles read from the picture (Vision), and narration of
-        // them (AVSpeechSynthesizer, or Kokoro-82M on ONNX Runtime CPU).
+        // Burned-in subtitles read from the picture (PP-OCRv5 on ONNX Runtime
+        // CPU), and narration of them (AVSpeechSynthesizer, or Kokoro-82M on
+        // ONNX Runtime CPU).
         .target(name: "OnScreenText", dependencies: [
             .target(name: "OnnxRuntimeVisionOS", condition: .when(platforms: [.visionOS])),
             .target(name: "OnnxRuntimeIOS", condition: .when(platforms: [.iOS])),
