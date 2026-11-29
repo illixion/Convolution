@@ -3,19 +3,99 @@
   "strings" : {
     "Open a ${applicationName} window" : {
       "comment" : "Siri / Shortcuts phrase that opens a new main window. Keep ${applicationName} as is.",
-      "extractionState" : "manual"
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Öffne ein ${applicationName}-Fenster"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "${applicationName}のウインドウを開く"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Открой окно ${applicationName}"
+          }
+        }
+      }
     },
     "Open a new ${applicationName} window" : {
       "comment" : "Siri / Shortcuts phrase that opens a new main window. Keep ${applicationName} as is.",
-      "extractionState" : "manual"
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Öffne ein neues ${applicationName}-Fenster"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "${applicationName}の新しいウインドウを開く"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Открой новое окно ${applicationName}"
+          }
+        }
+      }
     },
     "Open the main ${applicationName} window" : {
       "comment" : "Siri / Shortcuts phrase that opens a new main window. Keep ${applicationName} as is.",
-      "extractionState" : "manual"
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Öffne das Hauptfenster von ${applicationName}"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "${applicationName}のメインウインドウを開く"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Открой главное окно ${applicationName}"
+          }
+        }
+      }
     },
     "Summon ${applicationName}" : {
       "comment" : "Siri / Shortcuts phrase that opens a new main window. Keep ${applicationName} as is.",
-      "extractionState" : "manual"
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Hol ${applicationName} her"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "${applicationName}を呼び出す"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Вызови ${applicationName}"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
