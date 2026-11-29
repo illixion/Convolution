@@ -41,16 +41,16 @@ struct SubtitleTranslateSheet: View {
                         if hasAI { Text("AI Captions").tag(SubtitleTranslationRequest.Captions.ai) }
                     }
                     if captions == .youTubeAuto {
-                        LabeledContent("From", value: autoLanguageName)
+                        LabeledContent("Translate From", value: autoLanguageName)
                     } else {
-                        Picker("From", selection: $speechLocale) {
+                        Picker("Translate From", selection: $speechLocale) {
                             ForEach(speechLocales, id: \.identifier) { locale in
                                 Text(Locale.current.localizedString(forIdentifier: locale.identifier) ?? locale.identifier)
                                     .tag(locale.identifier)
                             }
                         }
                     }
-                    Picker("To", selection: Binding(get: { target }, set: { target = $0 })) {
+                    Picker("Translate To", selection: Binding(get: { target }, set: { target = $0 })) {
                         ForEach(languages, id: \.self) { language in
                             Text(SubtitleTranslationSupport.name(of: language)).tag(Optional(language))
                         }

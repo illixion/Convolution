@@ -528,8 +528,8 @@ struct PhotosFilterSections: View {
             // Hypnos/CLAUDE.md "tvOS") — this whole view is dead code there.
             #if !os(tvOS)
             if criteria.dateRangeEnabled {
-                DatePicker("From", selection: startBinding, displayedComponents: .date)
-                DatePicker("To", selection: endBinding, displayedComponents: .date)
+                DatePicker(String(localized: "filters.dateRange.from", defaultValue: "From", comment: "Date filter: start of the date range"), selection: startBinding, displayedComponents: .date)
+                DatePicker(String(localized: "filters.dateRange.to", defaultValue: "To", comment: "Date filter: end of the date range"), selection: endBinding, displayedComponents: .date)
             }
             #endif
         }

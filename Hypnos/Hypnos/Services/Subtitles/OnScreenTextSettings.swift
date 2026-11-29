@@ -33,7 +33,7 @@ enum OnScreenTextSettings {
             case .bottom: String(localized: "Bottom", comment: "On-Screen Text: where to look for subtitles in the picture")
             case .top: String(localized: "Top", comment: "On-Screen Text: where to look for subtitles in the picture")
             case .whole: String(localized: "Whole Picture", comment: "On-Screen Text: where to look for subtitles in the picture")
-            case .custom: String(localized: "Custom", comment: "On-Screen Text: where to look for subtitles in the picture")
+            case .custom: String(localized: "onScreenText.area.custom", defaultValue: "Custom Area", comment: "On-Screen Text: where to look for subtitles in the picture; an area the user drew")
             }
         }
     }

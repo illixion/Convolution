@@ -1046,7 +1046,7 @@ struct TVFilmSoundSettings: View {
                     }
                     Picker("Room Size", selection: roomSize) {
                         ForEach(RoomSize.allCases) { Text($0.title).tag(Optional($0)) }
-                        if roomSize.wrappedValue == nil { Text("Custom", comment: "Room size that matches no preset").tag(RoomSize?.none) }
+                        if roomSize.wrappedValue == nil { Text(String(localized: "film.roomSize.custom", defaultValue: "Custom", comment: "Room size picker: a room size that matches no preset")).tag(RoomSize?.none) }
                     }
                 } footer: {
                     Text("The room the film's sound plays in: its reverb and how far away its speakers seem.")

@@ -82,7 +82,7 @@ struct SubtitleAppearanceEditor: View {
             SubtitlePreview(style: style.wrappedValue)
                 .listRowInsets(EdgeInsets())
             SubtitleChoice("Preset", selection: presetBinding,
-                           options: [(String(localized: "Custom", comment: "Subtitle style preset: none of the presets"), "")] + SubtitleAppearance.presets.map { ($0.name, $0.name) })
+                           options: [(String(localized: "subtitles.stylePreset.custom", defaultValue: "Custom", comment: "Subtitle style preset picker: a style that matches none of the presets"), "")] + SubtitleAppearance.presets.map { ($0.name, $0.name) })
         }
         Section("Text") {
             SubtitleStyleSlider(title: "Size", value: style.sizeScale, range: RAVESubtitleStyle.sizeRange, step: 0.1,
@@ -288,7 +288,7 @@ private struct SubtitleColorRow: View {
         case .orange: String(localized: "Orange", comment: "Subtitle color")
         case .gray: String(localized: "Gray", comment: "Subtitle color")
         case .black: String(localized: "Black", comment: "Subtitle color")
-        default: String(localized: "Custom", comment: "Subtitle color that matches no swatch")
+        default: String(localized: "subtitles.color.custom", defaultValue: "Custom", comment: "Subtitle color that matches no swatch")
         }
     }
 }

@@ -139,7 +139,9 @@ struct CacheSettingsSection: View {
         let domainStats = stats[domain] ?? DomainStats()
         return VStack(alignment: .leading, spacing: 2) {
             Text(domain.label)
-            Text("\(domainStats.fileCount) items · \(formatBytes(domainStats.totalSize)) of \(formatBytes(CacheBudget.nominalCap(for: domain)))")
+            Text(verbatim: String(localized: "\(domainStats.fileCount) items") + " · "
+                 + String(localized: "\(formatBytes(domainStats.totalSize)) of \(formatBytes(CacheBudget.nominalCap(for: domain)))",
+                          comment: "Cache usage: size used of the cache's size limit"))
                 .font(.caption)
                 .foregroundColor(.secondary)
         }

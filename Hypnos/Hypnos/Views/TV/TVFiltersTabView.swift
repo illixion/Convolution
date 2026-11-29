@@ -640,8 +640,8 @@ private struct TVNumberCriterionPage: View {
             if enabled {
                 TVChoiceSection(title: "Condition", choices: CriterionModifier.numberModifiers, selection: $modifier)
                 if modifier.requiresRange {
-                    valueSection("From", value: $range.min, fallback: stars ? 1 : 0)
-                    valueSection("To", value: $range.max, fallback: stars ? 5 : 0)
+                    valueSection(String(localized: "filters.numberRange.from", defaultValue: "From", comment: "Number filter: lowest value of the range"), value: $range.min, fallback: stars ? 1 : 0)
+                    valueSection(String(localized: "filters.numberRange.to", defaultValue: "To", comment: "Number filter: highest value of the range"), value: $range.max, fallback: stars ? 5 : 0)
                 } else if modifier.requiresValue {
                     valueSection(stars ? "Stars" : "Count", value: $value, fallback: stars ? 3 : 0)
                 }

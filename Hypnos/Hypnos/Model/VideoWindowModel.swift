@@ -229,7 +229,7 @@ final class VideoWindowModel {
     /// WebKit, which can't (`VideoWindowModel+PlaybackInfo`).
     var pictureFrameRange: VideoFrameRange?
     /// Why this video's original doesn't play natively, as each fallback
-    /// found it ("the remux on this device declined it: …"). Cleared with
+    /// found it (the remux service's decline reason). Cleared with
     /// the video.
     var playbackRefusals: [String] = []
     /// Why the Library stream plays at its level.
@@ -2356,9 +2356,8 @@ final class VideoWindowModel {
                 guard let self, self.authenticatedStreamURL == url else { return }
                 if !opensNatively {
                     if let remuxSource, remuxed == nil {
-                        let why = MatroskaRemuxService.shared.declineReason(for: remuxSource)
-                            ?? String(localized: "it couldn't be read", comment: "Why the on-device remux declined a file")
-                        self.notePlaybackRefusal(String(localized: "the remux on this device declined it: \(why)", comment: "Playback info: a reason, listed under Why; the argument says why, such as 'it couldn\'t be read'"))
+                        self.notePlaybackRefusal(MatroskaRemuxService.shared.declineReason(for: remuxSource)
+                            ?? String(localized: "The file couldn't be read, so it can't be remuxed on this device.", comment: "Playback info: a reason the on-device remux was not used, listed under Why"))
                     } else if remuxSource == nil {
                         self.notePlaybackRefusal(onTranscode
                             ? String(localized: "the native player can't open the server's stream", comment: "Playback info: a reason, listed under Why (its first letter is capitalized)")

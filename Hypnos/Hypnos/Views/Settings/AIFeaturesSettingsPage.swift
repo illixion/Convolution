@@ -117,7 +117,7 @@ struct AIFeaturesSettingsPage: View {
         #if os(visionOS)
         Text("Rules for turning Smooth Motion and AI Upscaling on or off for each video, by its frame rate, size and the device's power. For example, boost 24–30 fps videos to 60 but leave 50–60 fps ones alone. It also lets stereo and mono sound turn with your head while surround stays in the room.")
         #else
-        Text("Rules for turning AI Upscaling on or off for each video, by its frame rate, size and the device's power. For example, boost 24–30 fps videos to 60 but leave 50–60 fps ones alone.")
+        Text("Rules for turning AI Upscaling on or off for each video, by its frame rate, size and the device's power. For example, upscale videos of 720p and below, but not in Low Power Mode.")
         #endif
     }
 

@@ -94,7 +94,8 @@ extension VideoWindowModel {
                 reasons.append(String(localized: "its sound is the server's object audio from \(sources) sources, not the file's own", comment: "Playback info: a reason, listed under Why (its first letter is capitalized)"))
             } else {
                 let quality = film.audioQuality
-                reasons.append(String(localized: "its sound is the server's object audio from \(sources) sources (\(quality)), not the file's own", comment: "Playback info: a reason, listed under Why (its first letter is capitalized); the second argument is an audio quality such as High"))
+                reasons.append(String(localized: "its sound is the server's object audio from \(sources) sources, not the file's own", comment: "Playback info: a reason, listed under Why (its first letter is capitalized)"))
+                reasons.append(String(localized: "Object audio quality: \(quality)", comment: "Playback info: a line listed under Why; a label and its value, such as High"))
             }
         }
 

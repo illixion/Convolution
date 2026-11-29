@@ -66,7 +66,7 @@ struct MusicSongRow: View {
             .accessibilityAction(named: "Play") { music.play(song, from: list, at: position) }
             if !columns { qualityBadge }
             if userState.isFavorite(song) {
-                Image(systemName: "heart.fill").font(.caption).foregroundStyle(.pink).accessibilityLabel("Favorite")
+                Image(systemName: "heart.fill").font(.caption).foregroundStyle(.pink).accessibilityLabel(String(localized: "music.song.isFavorite", defaultValue: "Favorite", comment: "Accessibility label of the heart shown next to a song that is a favorite (a state, not an action)"))
                     .frame(width: columns ? MusicColumns.heart : nil)
                     .transition(.scale(scale: 0.4).combined(with: .opacity))
             } else if columns {

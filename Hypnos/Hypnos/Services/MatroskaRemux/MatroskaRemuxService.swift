@@ -241,7 +241,7 @@ final class MatroskaRemuxService: Sendable {
             return nil
         } catch let failure as RemoteByteSource.Failure {
             AppLogger.remux.info("Not remuxed: \(failure.description, privacy: .public)")
-            if case .noRanges = failure { decline(key, reason: String(localized: "the server doesn't serve the file in pieces", comment: "Why the on-device remux declined a file, completing 'the remux on this device declined it: …'")) }
+            if case .noRanges = failure { decline(key, reason: String(localized: "The server doesn't serve this file in pieces, so it can't be remuxed on this device.", comment: "Playback info: a reason the on-device remux was not used, listed under Why")) }
             return nil
         } catch {
             // Network trouble: worth another try later, so not remembered.
@@ -252,7 +252,7 @@ final class MatroskaRemuxService: Sendable {
         let summary = session.summary
         guard Self.canDecode(sampleEntry: session.videoSampleEntry) else {
             AppLogger.remux.info("Not remuxed: no decoder for \(summary.video.codec, privacy: .public) (\(summary.video.codecs, privacy: .public)) on this device")
-            decline(key, reason: String(localized: "this device has no decoder for its \(summary.video.codec) video (\(summary.video.codecs))", comment: "Why the on-device remux declined a file, completing 'the remux on this device declined it: …'; the arguments are a codec name and its codec string"))
+            decline(key, reason: String(localized: "This device has no decoder for the file's \(summary.video.codec) video (\(summary.video.codecs)), so it isn't remuxed here.", comment: "Playback info: a reason the on-device remux was not used, listed under Why; the arguments are a codec name and its codec string"))
             return nil
         }
 
@@ -276,7 +276,7 @@ final class MatroskaRemuxService: Sendable {
         guard await NativeVideoDecodeProbe.canPlayNatively(url: probeURL, timeout: 15) else {
             AppLogger.remux.error("Remuxed \(summary.video.codec, privacy: .public) isn't playable here; keeping the fallback")
             LoopbackHTTPServer.shared.unregister(prefix: prefix)
-            decline(key, reason: String(localized: "the native player refused the remuxed \(summary.video.codec) stream", comment: "Why the on-device remux declined a file, completing 'the remux on this device declined it: …'; the argument is a codec name"))
+            decline(key, reason: String(localized: "The native player refused the \(summary.video.codec) stream remuxed on this device.", comment: "Playback info: a reason the on-device remux was not used, listed under Why; the argument is a codec name"))
             return nil
         }
 
@@ -299,7 +299,7 @@ final class MatroskaRemuxService: Sendable {
     }
 
     /// Why `source` isn't remuxed on this device, once it was tried and
-    /// declined: "this device has no decoder for its AV1 video (av01…)".
+    /// declined: "This device has no decoder for the file's AV1 video (av01…), so…".
     /// Shown by the player's playback info; code-defined text, no paths.
     func declineReason(for source: URL) -> String? {
         state.withLock { $0.declined[source.absoluteString] }
@@ -307,9 +307,9 @@ final class MatroskaRemuxService: Sendable {
 
     private static func reason(_ error: RemuxError) -> String {
         switch error {
-        case .notMatroska: String(localized: "it isn't a Matroska file", comment: "Why the on-device remux declined a file, completing 'the remux on this device declined it: …'")
-        case .declined(let reason): reason
-        case .malformed(let detail): String(localized: "the file is malformed (\(detail))", comment: "Why the on-device remux declined a file, completing 'the remux on this device declined it: …'; the argument is a technical detail")
+        case .notMatroska: String(localized: "The file isn't a Matroska file, so it can't be remuxed on this device.", comment: "Playback info: a reason the on-device remux was not used, listed under Why")
+        case .declined(let reason): String(localized: "Not remuxed on this device: \(reason)", comment: "Playback info: a reason the on-device remux was not used, listed under Why. Deliberately a label and a colon: the argument is a technical reason in English from the remuxer")
+        case .malformed(let detail): String(localized: "The file is malformed (\(detail)), so it can't be remuxed on this device.", comment: "Playback info: a reason the on-device remux was not used, listed under Why; the argument is a technical detail in English")
         }
     }
 

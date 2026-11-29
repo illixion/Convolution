@@ -377,6 +377,17 @@
         }
       }
     },
+    "%@ of %@" : {
+      "comment" : "Cache usage: size used of the cache's size limit",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ of %2$@"
+          }
+        }
+      }
+    },
     "%@ on %@" : {
       "comment" : "A user name, then the server it signs in to.",
       "localizations" : {
@@ -1316,34 +1327,6 @@
                 }
               }
             }
-          }
-        }
-      }
-    },
-    "%lld items · %@ of %@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Objekte: %1$lld · %2$@ von %3$@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$lld items · %2$@ of %3$@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%1$lld項目 · %2$@ / %3$@"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Объектов: %1$lld · %2$@ из %3$@"
           }
         }
       }
@@ -9984,7 +9967,7 @@
       }
     },
     "Custom" : {
-      "comment" : "Equalizer preset: a curve that matches no preset\nEqualizer status: a curve that matches no preset\nOn-Screen Text: where to look for subtitles in the picture\nSubtitle color that matches no swatch\nSubtitle style preset: none of the presets",
+      "comment" : "Equalizer preset: a curve that matches no preset\nEqualizer status: a curve that matches no preset",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -14257,28 +14240,6 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Частота кадров"
-          }
-        }
-      }
-    },
-    "From" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Von"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "開始"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "С"
           }
         }
       }
@@ -20706,6 +20667,9 @@
         }
       }
     },
+    "Not remuxed on this device: %@" : {
+      "comment" : "Playback info: a reason the on-device remux was not used, listed under Why. Deliberately a label and a colon: the argument is a technical reason in English from the remuxer"
+    },
     "Not run yet. It also runs every night and picks up new episodes by itself." : {
       "comment" : "Intro Skipper analysis status",
       "localizations" : {
@@ -21045,6 +21009,9 @@
           }
         }
       }
+    },
+    "Object audio quality: %@" : {
+      "comment" : "Playback info: a line listed under Why; a label and its value, such as High"
     },
     "Object audio: %@" : {
       "comment" : "Help text; the argument is the audio quality playing",
@@ -26806,27 +26773,8 @@
         }
       }
     },
-    "Rules for turning AI Upscaling on or off for each video, by its frame rate, size and the device's power. For example, boost 24–30 fps videos to 60 but leave 50–60 fps ones alone." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Regeln, die AI-Hochskalierung für jedes Video je nach Bildrate, Größe und Stromversorgung des Geräts ein- oder ausschalten. Zum Beispiel Videos mit 24–30 fps auf 60 anheben, solche mit 50–60 fps aber unverändert lassen."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "フレームレート、サイズ、デバイスの電源状態に応じて、ビデオごとにAIアップスケーリングをオン／オフするルールです。たとえば、24〜30 fpsのビデオは60にブーストし、50〜60 fpsのビデオはそのままにできます。"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Правила включения и выключения AI-масштабирования для каждого видео по его частоте кадров, размеру и питанию устройства. Например, повышать видео 24–30 кадр/с до 60, но не трогать видео 50–60 кадр/с."
-          }
-        }
-      }
+    "Rules for turning AI Upscaling on or off for each video, by its frame rate, size and the device's power. For example, upscale videos of 720p and below, but not in Low Power Mode." : {
+
     },
     "Rules for turning Smooth Motion and AI Upscaling on or off for each video, by its frame rate, size and the device's power. For example, boost 24–30 fps videos to 60 but leave 50–60 fps ones alone. It also lets stereo and mono sound turn with your head while surround stays in the room." : {
       "localizations" : {
@@ -27280,7 +27228,7 @@
       }
     },
     "Saved" : {
-      "comment" : "Section header for saved window groups; also a button state after saving a file",
+      "comment" : "Menu button state: the shared picture was saved to Files",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -27301,6 +27249,9 @@
           }
         }
       }
+    },
+    "Saved Groups" : {
+
     },
     "Saved Views" : {
       "localizations" : {
@@ -32845,6 +32796,15 @@
         }
       }
     },
+    "The file couldn't be read, so it can't be remuxed on this device." : {
+      "comment" : "Playback info: a reason the on-device remux was not used, listed under Why"
+    },
+    "The file is malformed (%@), so it can't be remuxed on this device." : {
+      "comment" : "Playback info: a reason the on-device remux was not used, listed under Why; the argument is a technical detail in English"
+    },
+    "The file isn't a Matroska file, so it can't be remuxed on this device." : {
+      "comment" : "Playback info: a reason the on-device remux was not used, listed under Why"
+    },
     "The film couldn't be opened." : {
       "localizations" : {
         "de" : {
@@ -32956,6 +32916,9 @@
           }
         }
       }
+    },
+    "The native player refused the %@ stream remuxed on this device." : {
+      "comment" : "Playback info: a reason the on-device remux was not used, listed under Why; the argument is a codec name"
     },
     "The original file's picture (both eyes of a 3D one) is decoded on this device; the server only sends its bytes." : {
       "comment" : "Playback info: what the playback route means",
@@ -33249,6 +33212,9 @@
           }
         }
       }
+    },
+    "The server doesn't serve this file in pieces, so it can't be remuxed on this device." : {
+      "comment" : "Playback info: a reason the on-device remux was not used, listed under Why"
     },
     "The server is back but hasn't loaded Intro Skipper. Check Dashboard → Plugins on the server." : {
       "comment" : "Intro Skipper setup error; Intro Skipper is a Jellyfin plugin, Dashboard → Plugins is a page in Jellyfin's web interface",
@@ -34078,6 +34044,17 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Это действие нельзя отменить."
+          }
+        }
+      }
+    },
+    "This device has no decoder for the file's %@ video (%@), so it isn't remuxed here." : {
+      "comment" : "Playback info: a reason the on-device remux was not used, listed under Why; the arguments are a codec name and its codec string",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "This device has no decoder for the file's %1$@ video (%2$@), so it isn't remuxed here."
           }
         }
       }
@@ -34954,29 +34931,6 @@
         }
       }
     },
-    "To" : {
-      "comment" : "End of a date range, or the target language of a translation",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Bis"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "終了"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "По"
-          }
-        }
-      }
-    },
     "To %@ down" : {
       "comment" : "Bottom edge of the screen area read for text, as a percentage of the picture's height from the top.",
       "localizations" : {
@@ -35269,6 +35223,9 @@
           }
         }
       }
+    },
+    "Translate From" : {
+
     },
     "Translate Subtitles" : {
       "localizations" : {
@@ -38624,6 +38581,30 @@
         }
       }
     },
+    "filters.dateRange.from" : {
+      "comment" : "Date filter: start of the date range",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "From"
+          }
+        }
+      }
+    },
+    "filters.dateRange.to" : {
+      "comment" : "Date filter: end of the date range",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "To"
+          }
+        }
+      }
+    },
     "half" : {
       "comment" : "Video format: each eye has half the resolution, in a list such as '3D, side by side, half'",
       "localizations" : {
@@ -38808,52 +38789,6 @@
         }
       }
     },
-    "it couldn't be read" : {
-      "comment" : "Why the on-device remux declined a file",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "sie konnte nicht gelesen werden"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "読み取れませんでした"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "его не удалось прочитать"
-          }
-        }
-      }
-    },
-    "it isn't a Matroska file" : {
-      "comment" : "Why the on-device remux declined a file, completing 'the remux on this device declined it: …'",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "sie ist keine Matroska-Datei"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Matroskaファイルではありません"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "это не файл Matroska"
-          }
-        }
-      }
-    },
     "its %lld-channel sound is decoded on this device and placed around you, every channel kept" : {
       "comment" : "Playback info: a reason, listed under Why (its first letter is capitalized)",
       "localizations" : {
@@ -38938,35 +38873,6 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "его индекс перестроен на этом устройстве для плавной потоковой передачи"
-          }
-        }
-      }
-    },
-    "its sound is the server's object audio from %lld sources (%@), not the file's own" : {
-      "comment" : "Playback info: a reason, listed under Why (its first letter is capitalized); the second argument is an audio quality such as High",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "der Ton ist das Objekt-Audio des Servers (%2$@, Quellen: %1$lld), nicht der eigene Ton der Datei"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "its sound is the server's object audio from %1$lld sources (%2$@), not the file's own"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "サウンドはファイル自体のものではなく、サーバのオブジェクトオーディオ（%1$lldソース、%2$@）です"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "его звук — объектный звук сервера (источников: %1$lld, %2$@), а не собственный звук файла"
           }
         }
       }
@@ -39073,6 +38979,18 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "моно"
+          }
+        }
+      }
+    },
+    "music.song.isFavorite" : {
+      "comment" : "Accessibility label of the heart shown next to a song that is a favorite (a state, not an action)",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Favorite"
           }
         }
       }
@@ -39188,6 +39106,18 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "от аккумулятора"
+          }
+        }
+      }
+    },
+    "onScreenText.area.custom" : {
+      "comment" : "On-Screen Text: where to look for subtitles in the picture; an area the user drew",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Custom Area"
           }
         }
       }
@@ -39478,25 +39408,26 @@
         }
       }
     },
-    "the file is malformed (%@)" : {
-      "comment" : "Why the on-device remux declined a file, completing 'the remux on this device declined it: …'; the argument is a technical detail",
+    "subtitles.color.custom" : {
+      "comment" : "Subtitle color that matches no swatch",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
-        "de" : {
+        "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "die Datei ist fehlerhaft (%@)"
+            "state" : "new",
+            "value" : "Custom"
           }
-        },
-        "ja" : {
+        }
+      }
+    },
+    "subtitles.stylePreset.custom" : {
+      "comment" : "Subtitle style preset picker: a style that matches none of the presets",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "ファイルが不正です（%@）"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "файл поврежден (%@)"
+            "state" : "new",
+            "value" : "Custom"
           }
         }
       }
@@ -39639,75 +39570,6 @@
         }
       }
     },
-    "the native player refused the remuxed %@ stream" : {
-      "comment" : "Why the on-device remux declined a file, completing 'the remux on this device declined it: …'; the argument is a codec name",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "der native Player hat den neu verpackten %@-Stream abgelehnt"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "リマックスした%@ストリームをネイティブプレーヤーが拒否しました"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "встроенный плеер отклонил переупакованный поток %@"
-          }
-        }
-      }
-    },
-    "the remux on this device declined it: %@" : {
-      "comment" : "Playback info: a reason, listed under Why; the argument says why, such as 'it couldn't be read'",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "der Remux auf diesem Gerät hat sie abgelehnt: %@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "このデバイスでのリマックスは見送られました：%@"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "переупаковка на этом устройстве отклонила файл: %@"
-          }
-        }
-      }
-    },
-    "the server doesn't serve the file in pieces" : {
-      "comment" : "Why the on-device remux declined a file, completing 'the remux on this device declined it: …'",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "der Server liefert die Datei nicht in Teilen"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "サーバがファイルの分割配信に対応していません"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "сервер не отдает файл частями"
-          }
-        }
-      }
-    },
     "the server has no object audio for this film, so its own sound plays, decoded on this device" : {
       "comment" : "Playback info: a reason, listed under Why (its first letter is capitalized)",
       "localizations" : {
@@ -39773,35 +39635,6 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "веб-плеер тоже не смог его декодировать"
-          }
-        }
-      }
-    },
-    "this device has no decoder for its %@ video (%@)" : {
-      "comment" : "Why the on-device remux declined a file, completing 'the remux on this device declined it: …'; the arguments are a codec name and its codec string",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "diesem Gerät fehlt ein Decoder für das %1$@-Video (%2$@)"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "this device has no decoder for its %1$@ video (%2$@)"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "このデバイスには%1$@ビデオ（%2$@）のデコーダがありません"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "на этом устройстве нет декодера для его видео %1$@ (%2$@)"
           }
         }
       }

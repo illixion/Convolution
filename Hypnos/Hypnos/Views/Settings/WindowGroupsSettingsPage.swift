@@ -33,7 +33,7 @@ struct WindowGroupsSettingsPage: View {
                 Text("Saves every open pop-out window — photos, videos and slideshows — and restores each one at the size it was saved at.")
             }
 
-            Section("Saved") {
+            Section("Saved Groups") {
                 if appModel.savedWindowGroups.isEmpty {
                     Text("No saved window groups")
                         .foregroundStyle(.secondary)
