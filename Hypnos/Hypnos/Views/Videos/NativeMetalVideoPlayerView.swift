@@ -11,6 +11,7 @@ import AVKit
 import CoreImage
 import CoreVideo
 import DebugTrace
+import MatroskaRemux
 import MetalKit
 import RAVEMedia
 import SwiftUI
@@ -515,6 +516,7 @@ struct NativeMetalVideoPlayerView {
         private var presentationSizeObservation: NSKeyValueObservation?
         private var criteriaTask: Task<Void, Never>?
         private var frameRateTask: Task<Void, Never>?
+        private var remuxFrameRate: Double?
         /// The rate the player measured (`measureFrameRate`), for display
         /// criteria when the asset has no track to say (HLS).
         private var measuredFrameRate: Double?
@@ -686,6 +688,7 @@ struct NativeMetalVideoPlayerView {
             configureMetalView(for: .sdr)
 
             let asset = MediaAuthorization.shared.asset(for: url)
+            remuxFrameRate = MatroskaRemuxService.shared.session(playing: url)?.summary.framesPerSecond
             var item = AVPlayerItem(asset: asset)
             item.applySpatialAudioPolicy(sceneIdentifier: spatialAudioSceneIdentifier)
             onAudioEQResult?(nil)
@@ -1205,6 +1208,10 @@ struct NativeMetalVideoPlayerView {
         private func measureFrameRate(of item: AVPlayerItem, player: AVPlayer) {
             frameRateTask?.cancel()
             frameRateTask = Task { @MainActor [weak self, weak item, weak player] in
+                if let self, let item, self.playerItem === item, let rate = self.remuxFrameRate {
+                    self.onFrameRateKnown?(rate)
+                    return
+                }
                 var reported: Double?
                 // A measured rate counts once two readings in a row snap to
                 // the same standard rate: one reading as Smooth Motion came
@@ -1272,6 +1279,7 @@ struct NativeMetalVideoPlayerView {
             audioSessionObservers = []
             frameRateTask?.cancel()
             frameRateTask = nil
+            remuxFrameRate = nil
             measuredFrameRate = nil
             criteriaGuessedRate = false
             statusObservation?.invalidate()
@@ -1962,17 +1970,23 @@ struct NativeMetalVideoPlayerView {
             criteriaTask?.cancel()
             let item = playerItem
             let fallback = firstFrameFormat
+            let nominalRemuxRate = remuxFrameRate
             criteriaTask = Task { @MainActor [weak self] in
                 // The asset's own track says Dolby Vision (dvh1) where a
                 // decoded frame can't; an HLS stream has none, so the frame.
                 // The track's nominal rate first: what the player measures
                 // (all HLS has) is the rate shown, which a speed multiplies.
                 var format = fallback
-                var rate: Double = 0
+                // The remux has one video rendition. Its declared cadence
+                // is stable even when AVPlayer's measured rate fluctuates
+                // around a stall (such as 23.976 vs. 24).
+                var rate = nominalRemuxRate ?? 0
                 if let playerTrack = item?.tracks.first(where: { $0.assetTrack?.mediaType == .video }) {
                     if let track = playerTrack.assetTrack {
                         if let described = try? await track.load(.formatDescriptions).first { format = described }
-                        if let nominal = try? await track.load(.nominalFrameRate), nominal > 0 { rate = Double(nominal) }
+                        if rate <= 0, let nominal = try? await track.load(.nominalFrameRate), nominal > 0 {
+                            rate = Double(nominal)
+                        }
                     }
                 }
                 guard !Task.isCancelled, let self, self.playerItem === item, let format else { return }

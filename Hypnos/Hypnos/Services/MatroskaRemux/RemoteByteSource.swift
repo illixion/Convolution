@@ -12,6 +12,7 @@
  refuses before reading the body, and the caller keeps its other fallbacks.
  */
 
+import DebugTrace
 import Foundation
 import MatroskaRemux
 import Synchronization
@@ -79,7 +80,13 @@ final class RemoteByteSource: ByteSource {
         try await PlaybackNetworkFault.beforeRead(url)
         var request = MediaAuthorization.shared.request(for: url)
         request.setValue("bytes=\(range.lowerBound)-\(range.upperBound - 1)", forHTTPHeaderField: "Range")
+        let started = ContinuousClock.now
         let (data, response) = try await session.data(for: request)
+        let elapsed = ContinuousClock.now - started
+        if elapsed >= .seconds(1) {
+            let seconds = Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18
+            AppLogger.remux.info("Upstream range: \(data.count, privacy: .public) bytes in \(seconds, format: .fixed(precision: 2), privacy: .public)s")
+        }
         try PlaybackNetworkFault.check(url)
         guard let http = response as? HTTPURLResponse else { throw Failure.status(0) }
         switch http.statusCode {

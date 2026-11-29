@@ -185,9 +185,11 @@ public actor RemuxSession {
     public nonisolated var muxedPlaylist: String { mediaPlaylist("muxed") }
     nonisolated let muxedInit: Data
 
-    private var parsed: [Int: Task<ParsedSegment, Error>] = [:]
+    /// Pending parses are shared by all renditions even under cache pressure.
+    private var parsing: [Int: Task<ParsedSegment, Error>] = [:]
+    private var parsed: [Int: ParsedSegment] = [:]
     private var parsedOrder: [Int] = []
-    private var parsedBytes: [Int: Int] = [:]
+    private var cacheGeneration = 0
     /// Recent parses without their video.
     private var parsedAudio: [Int: ParsedSegment] = [:]
     private var parsedAudioOrder: [Int] = []
@@ -1089,39 +1091,36 @@ public actor RemuxSession {
     }
 
     private func parsedSegment(_ k: Int) async throws -> ParsedSegment {
-        if let task = parsed[k] {
+        if let segment = parsed[k] {
             parsedOrder.removeAll { $0 == k }
             parsedOrder.append(k)
-            return try await task.value
+            return segment
         }
-        let task = Task { try await self.parse(k) }
-        parsed[k] = task
-        parsedOrder.append(k)
-        trimCache()
-        do {
-            let segment = try await task.value
+        if let task = parsing[k] { return try await task.value }
+        let generation = cacheGeneration
+        let task = Task {
+            defer { parsing[k] = nil }
+            let segment = try await parse(k)
             bytesRead += segment.fetched
-            keepAudio(of: segment, k)
-            keepSubtitles(of: segment)
-            if parsed[k] != nil {
-                parsedBytes[k] = segment.bytes
+            if generation == cacheGeneration {
+                keepAudio(of: segment, k)
+                keepSubtitles(of: segment)
+                parsed[k] = segment
+                parsedOrder.append(k)
                 trimCache()
             }
             return segment
-        } catch {
-            parsed[k] = nil
-            parsedOrder.removeAll { $0 == k }
-            throw error
         }
+        parsing[k] = task
+        return try await task.value
     }
 
     private func trimCache() {
         while parsedOrder.count > 1,
               parsedOrder.count > max(1, options.cachedSegments)
-              || parsedBytes.values.reduce(0, +) > options.cachedBytes {
+              || parsed.values.reduce(0, { $0 + $1.bytes }) > options.cachedBytes {
             let oldest = parsedOrder.removeFirst()
             parsed[oldest] = nil
-            parsedBytes[oldest] = nil
         }
     }
 
@@ -1155,11 +1154,11 @@ public actor RemuxSession {
 
     /// Lets go of every parsed segment (a session nobody is playing).
     public func dropCache() {
+        cacheGeneration += 1
         transcodedVideo.removeAll()
         transcodedOrder.removeAll()
         parsed.removeAll()
         parsedOrder.removeAll()
-        parsedBytes.removeAll()
         parsedAudio.removeAll()
         parsedAudioOrder.removeAll()
         parsedAudioBytes.removeAll()

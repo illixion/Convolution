@@ -53,6 +53,30 @@ struct StreamingTests {
         #expect(await session.bytesRead > read)
     }
 
+    @Test func overlappingRequestsShareParseBeyondCacheCapacity() async throws {
+        let source = GatedSource(base: try Fixtures.source("h264-bframes-aac.mkv"))
+        var options = RemuxOptions()
+        options.cachedSegments = 1
+        let session = try await RemuxSession.open(source: source, options: options)
+        try #require(session.segmentCount >= 2)
+        await source.gate(at: session.index.boundaries[0].clusterPosition)
+
+        async let first = session.videoSegment(0)
+        await source.waitForRead()
+        do {
+            _ = try await session.videoSegment(1)
+        } catch {
+            await source.release()
+            throw error
+        }
+        async let repeated = session.videoSegment(0)
+        await source.release()
+
+        let (original, duplicate) = try await (first, repeated)
+        #expect(original == duplicate)
+        #expect(await source.gatedReads == 1)
+    }
+
     static func union(_ ranges: [Range<Int64>]) -> Int64 {
         var total: Int64 = 0
         var current: Range<Int64>?
@@ -65,6 +89,45 @@ struct StreamingTests {
             }
         }
         return total + Int64(current?.count ?? 0)
+    }
+}
+
+/// Holds the first read of one segment while another segment fills the cache.
+private actor GatedSource: ByteSource {
+    let base: any ByteSource
+    nonisolated let isLocal = true
+    private var offset: Int64?
+    private var pendingRead: CheckedContinuation<Void, Never>?
+    private var waitingForRead: CheckedContinuation<Void, Never>?
+    private(set) var gatedReads = 0
+
+    init(base: any ByteSource) { self.base = base }
+
+    func gate(at offset: Int64) { self.offset = offset }
+    func length() async throws -> Int64? { try await base.length() }
+
+    func read(_ range: Range<Int64>) async throws -> Data {
+        if range.lowerBound == offset {
+            gatedReads += 1
+            if gatedReads == 1 {
+                await withCheckedContinuation {
+                    pendingRead = $0
+                    waitingForRead?.resume()
+                    waitingForRead = nil
+                }
+            }
+        }
+        return try await base.read(range)
+    }
+
+    func waitForRead() async {
+        guard gatedReads == 0 else { return }
+        await withCheckedContinuation { waitingForRead = $0 }
+    }
+
+    func release() {
+        pendingRead?.resume()
+        pendingRead = nil
     }
 }
 
