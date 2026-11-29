@@ -80,6 +80,17 @@ final class TVPlayerQuality {
     @ObservationIgnored private var switchTask: Task<Void, Never>?
     /// A frame of the stream has shown.
     @ObservationIgnored private var hasPresentedVideo = false
+    /// The "original" playing is a server transcode (the file can't play or be remuxed on the device), which needs the longer startup allowance.
+    @ObservationIgnored var originalIsTranscode = false
+    /// The server transcode the viewer is offered, as a button over the picture
+    /// (like Skip Intro), when the original can't start or keeps stalling. Leaving
+    /// the original for a server's conversion is the viewer's call: it costs the
+    /// server real work, and the original may only be slow to start.
+    private(set) var transcodeOffer: LibraryStreamQuality? {
+        didSet { if transcodeOffer != oldValue { onTranscodeOfferChange?() } }
+    }
+    /// Told when the offer appears or goes, so the player can show or hide its button.
+    @ObservationIgnored var onTranscodeOfferChange: (() -> Void)?
 
     /// The capped level playing; nil is the original.
     var level: LibraryStreamQuality? {
@@ -190,6 +201,8 @@ final class TVPlayerQuality {
     func noteBuffering(_ waiting: Bool) {
         guard waiting != isBuffering else { return }
         isBuffering = waiting
+        // The original recovered from a stall: the offer made for it is stale.
+        if !waiting, hasPresentedVideo { transcodeOffer = nil }
         evaluateStall()
         stallPoll?.cancel()
         guard waiting else { return }
@@ -211,6 +224,14 @@ final class TVPlayerQuality {
     func notePresented() {
         hasPresentedVideo = true
         startupWatch?.cancel()
+        transcodeOffer = nil
+    }
+
+    /// The viewer took the offered transcode.
+    func acceptTranscodeOffer() {
+        guard let offer = transcodeOffer else { return }
+        transcodeOffer = nil
+        switchStream(to: offer, reason: "offered")
     }
 
     private func evaluateStall() {
@@ -223,7 +244,8 @@ final class TVPlayerQuality {
     private func armStartupWatch() {
         startupWatch?.cancel()
         startupWatch = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(StreamStallMonitor.startupTimeout))
+            let timeout = StreamStallMonitor.startupTimeout(transcoding: self?.level != nil || self?.originalIsTranscode == true)
+            try? await Task.sleep(for: .seconds(timeout))
             guard !Task.isCancelled, let self, self.adapts, !self.hasPresentedVideo else { return }
             self.stepDown(reason: "didn't start")
         }
@@ -234,6 +256,16 @@ final class TVPlayerQuality {
             stallMonitor.noteStepped(at: .now)
             AppLogger.videoWindow.info("[tvOS] Stream \(reason, privacy: .public) at the lowest quality; nothing lower to try")
             showNotice("Still buffering at the lowest quality")
+            return
+        }
+        // Leaving the original (a direct play or the on-device remux) for the
+        // server's conversion is offered, not done: the button stays until the
+        // picture shows or the viewer takes it.
+        if level == nil, !originalIsTranscode {
+            stallMonitor.noteStepped(at: .now)
+            guard transcodeOffer == nil else { return }
+            AppLogger.videoWindow.info("[tvOS] Original \(reason, privacy: .public); offering the server transcode at \(next.rawValue, privacy: .public)")
+            transcodeOffer = next
             return
         }
         AppLogger.videoWindow.info("[tvOS] Auto quality: stream \(reason, privacy: .public) at \(self.level?.rawValue ?? "original", privacy: .public); stepping down to \(next.rawValue, privacy: .public)")

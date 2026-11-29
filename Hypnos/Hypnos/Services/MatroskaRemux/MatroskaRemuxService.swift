@@ -343,6 +343,32 @@ final class MatroskaRemuxService: Sendable {
         for entry in evicted { LoopbackHTTPServer.shared.unregister(prefix: entry.prefix) }
     }
 
+    // MARK: - Display criteria
+
+    /// What the TV should switch to for the picture this source's remux plays
+    /// (its HDR or Dolby Vision, at its frame rate). The muxed playlist says
+    /// nothing of the picture's range, so AVKit leaves the display in SDR and
+    /// the picture is tone-mapped; stating the criteria from the video's own
+    /// sample entry (hvcC, dvvC and its colour boxes) is what makes the TV
+    /// switch, as the film player does.
+    #if os(tvOS)
+    func displayCriteria(for source: URL) -> AVDisplayCriteria? {
+        guard let session = session(for: source) else { return nil }
+        let entry = session.videoSampleEntry
+        var description: CMVideoFormatDescription?
+        let status = entry.withUnsafeBytes { raw -> OSStatus in
+            guard let base = raw.bindMemory(to: UInt8.self).baseAddress else { return -1 }
+            return CMVideoFormatDescriptionCreateFromBigEndianImageDescriptionData(
+                allocator: kCFAllocatorDefault, bigEndianImageDescriptionData: base, size: entry.count,
+                stringEncoding: CFStringBuiltInEncodings.UTF8.rawValue, flavor: .isoFamily,
+                formatDescriptionOut: &description)
+        }
+        guard status == noErr, let description else { return nil }
+        let rate = session.summary.framesPerSecond ?? 24
+        return AVDisplayCriteria(refreshRate: Float(rate), formatDescription: description)
+    }
+    #endif
+
     // MARK: - Decoders
 
     /// Whether VideoToolbox has a decoder for this sample entry: a

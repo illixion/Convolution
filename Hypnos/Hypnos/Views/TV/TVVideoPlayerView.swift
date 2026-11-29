@@ -90,6 +90,10 @@ struct TVVideoPlayerView: View {
     @State private var resolvedURL: URL?
     /// What the remux playing was opened from, for the file's own subtitles.
     @State private var remuxSource: URL?
+    /// The remux's master playlist was refused and its single-stream (muxed) one was tried.
+    @State private var triedMuxedRemux = false
+    /// What the TV should switch to for a remuxed HDR picture (see `MatroskaRemuxService.displayCriteria`).
+    @State private var displayCriteria: AVDisplayCriteria?
     #if HYPNOS_YOUTUBE
     /// While surround plays: what played before it, where a failed swap
     /// goes back to when YouTube's own master can't be cut again.
@@ -152,6 +156,7 @@ struct TVVideoPlayerView: View {
                                                           SubtitleSource.forVideo(video, remuxing: remuxSource)
                                                       },
                                                       quality: quality, rating: rating,
+                                                      displayCriteria: displayCriteria,
                                                       onProgress: onProgress, onPlayedToEnd: onPlayedToEnd) {
                     playbackFailed()
                 }
@@ -258,12 +263,29 @@ struct TVVideoPlayerView: View {
             return
         }
         AppLogger.videoWindow.info("[tvOS] original undecodable — falling back to server transcode")
+        quality.originalIsTranscode = true
         resolvedURL = MediaAuthorization.shared.authorizedURL(transcode)
     }
 
     /// The stream playing failed. A YouTube surround master goes back to
     /// stereo, and a size's HDR copy to SDR, before the viewer is told.
     private func playbackFailed() {
+        // A remuxed HDR master AVPlayer refuses (CoreMedia -17223, whatever
+        // `eligibleForHDRPlayback` said) plays from the muxed playlist: the same
+        // video with the default audio in one stream, without the audio menu.
+        if let source = remuxSource, !triedMuxedRemux, resolvedURL?.lastPathComponent == "master.m3u8" {
+            triedMuxedRemux = true
+            Task {
+                if let muxed = await MatroskaRemuxService.shared.playlistURL(for: source, fileName: video.fileName, form: .muxed) {
+                    AppLogger.videoWindow.info("[tvOS] the remux's master was refused; playing its muxed playlist")
+                    displayCriteria = MatroskaRemuxService.shared.displayCriteria(for: source)
+                    resolvedURL = muxed
+                } else {
+                    showFailure()
+                }
+            }
+            return
+        }
         #if HYPNOS_YOUTUBE
         if let stereoURL {
             AppLogger.youtube.error("[tvOS] The surround stream failed; back to stereo")
@@ -349,6 +371,8 @@ private struct TVAVPlayerViewControllerRepresentable: UIViewControllerRepresenta
     var quality: TVPlayerQuality?
     /// A Stash scene's rating, for the Rating menu.
     var rating: TVSceneRating?
+    /// Stated to the window, so the TV switches to the picture's HDR or Dolby Vision mode.
+    var displayCriteria: AVDisplayCriteria?
     var onProgress: (Double, Double, Bool) -> Void = { _, _, _ in }
     var onPlayedToEnd: (() -> Void)?
     var onPlaybackFailed: () -> Void = {}
@@ -404,6 +428,11 @@ private struct TVAVPlayerViewControllerRepresentable: UIViewControllerRepresenta
         coordinator.subtitles = subtitles
         subtitles.bindAnalysisPlayer(player, buffering: { [weak player] held in player?.setAnalysisBuffering(held) })
         coordinator.quality = quality
+        // The player's clock doesn't tick while a stream is stuck loading, so the
+        // transcode offer is pushed here rather than waited for in a time observer.
+        quality?.onTranscodeOfferChange = { [weak coordinator, weak controller] in
+            MainActor.assumeIsolated { coordinator?.syncTranscodeOffer(on: controller) }
+        }
         coordinator.rating = rating
         coordinator.observePlayback(player, controller: controller)
         // A resume point needs the item's own readiness (below), so only a
@@ -495,7 +524,7 @@ private struct TVAVPlayerViewControllerRepresentable: UIViewControllerRepresenta
                 guard Date.now >= until else { return }
                 coordinator.undoUntil = nil
                 coordinator.offeredSegment = nil
-                controller.contextualActions = []
+                coordinator.setSegmentActions([], on: controller)
             }
             // A category set to skip by itself (SponsorBlock): skipped once, while
             // playing, and announced by the same Undo action as a pressed skip.
@@ -512,14 +541,15 @@ private struct TVAVPlayerViewControllerRepresentable: UIViewControllerRepresenta
             }
             let segment = LibrarySegmentSkipPolicy.segment(
                 at: time.seconds, in: coordinator.segments.filter { !coordinator.declinedSegments.contains($0) })
+            coordinator.syncTranscodeOffer(on: controller)
             guard segment != coordinator.offeredSegment else { return }
             coordinator.offeredSegment = segment
             guard let segment else {
-                controller.contextualActions = []
+                coordinator.setSegmentActions([], on: controller)
                 return
             }
             let duration = player.currentItem?.duration.seconds ?? 0
-            controller.contextualActions = [
+            coordinator.setSegmentActions([
                 UIAction(title: segment.skipTitle, image: UIImage(systemName: "forward.end.fill")) {
                     [weak player, weak coordinator, weak controller] _ in
                     guard let player else { return }
@@ -529,7 +559,7 @@ private struct TVAVPlayerViewControllerRepresentable: UIViewControllerRepresenta
                                 toleranceBefore: .zero, toleranceAfter: .zero)
                     coordinator?.offerUndo(of: segment, returnTo: returnTo, player: player, controller: controller)
                 },
-            ]
+            ], on: controller)
         }
 
         return controller
@@ -543,6 +573,7 @@ private struct TVAVPlayerViewControllerRepresentable: UIViewControllerRepresenta
         context.coordinator.segments = segments
         context.coordinator.autoSkip = autoSkip
         context.coordinator.showInfo(details, artwork: artwork, on: uiViewController.player)
+        context.coordinator.applyDisplayCriteria(displayCriteria, in: uiViewController.view.window)
         if context.coordinator.maximumResolution != maximumResolution {
             context.coordinator.maximumResolution = maximumResolution
             uiViewController.player?.currentItem?.preferredMaximumResolution = maximumResolution
@@ -565,6 +596,7 @@ private struct TVAVPlayerViewControllerRepresentable: UIViewControllerRepresenta
         coordinator.speedObservation?.invalidate()
         coordinator.timeControlObservation?.invalidate()
         coordinator.displayObservation?.invalidate()
+        coordinator.applyDisplayCriteria(nil, in: nil)
         // A streamed track keeps the server reading the file until stopped.
         coordinator.subtitles?.bindAnalysisPlayer(nil)
         coordinator.subtitles?.reset()
@@ -626,24 +658,54 @@ private struct TVAVPlayerViewControllerRepresentable: UIViewControllerRepresenta
         var undoUntil: Date?
         /// Segments the viewer went back into: not offered again.
         var declinedSegments: Set<LibraryMediaSegment> = []
+        /// What the skip logic wants shown, and the transcode offer shown before it.
+        private var segmentActions: [UIAction] = []
+        private var shownTranscodeOffer: LibraryStreamQuality?
+
+        /// The skip actions (Skip Intro, Undo Skip), behind the transcode offer
+        /// when there is one: one `contextualActions` list serves both.
+        @MainActor func setSegmentActions(_ actions: [UIAction], on controller: AVPlayerViewController?) {
+            segmentActions = actions
+            refreshActions(on: controller)
+        }
+
+        @MainActor func refreshActions(on controller: AVPlayerViewController?) {
+            guard let controller else { return }
+            var all: [UIAction] = []
+            if quality?.transcodeOffer != nil {
+                all.append(UIAction(title: String(localized: "Play Server-Converted Version", comment: "Apple TV player button offered when the original can't start; the server converts the video"),
+                                    image: UIImage(systemName: "server.rack")) { [weak quality] _ in
+                    quality?.acceptTranscodeOffer()
+                })
+            }
+            all += segmentActions
+            controller.contextualActions = all
+            shownTranscodeOffer = quality?.transcodeOffer
+        }
+
+        /// Called every tick: puts the offer on, or takes it off, when it changed.
+        @MainActor func syncTranscodeOffer(on controller: AVPlayerViewController?) {
+            guard quality?.transcodeOffer != shownTranscodeOffer else { return }
+            refreshActions(on: controller)
+        }
 
         /// After a skip: "Undo Skip" for `LibrarySegmentSkipPolicy.undoSeconds`,
         /// back to where it left from.
         @MainActor func offerUndo(of segment: LibraryMediaSegment, returnTo: Double, player: AVPlayer,
                                   controller: AVPlayerViewController?, name: String? = nil) {
             undoUntil = .now.addingTimeInterval(LibrarySegmentSkipPolicy.undoSeconds)
-            controller?.contextualActions = [
+            setSegmentActions([
                 UIAction(title: "Undo Skip \(name ?? segment.name)", image: UIImage(systemName: "arrow.uturn.backward")) {
                     [weak self, weak player, weak controller] _ in
                     guard let self, let player else { return }
                     self.declinedSegments.insert(segment)
                     self.undoUntil = nil
                     self.offeredSegment = nil
-                    controller?.contextualActions = []
+                    self.setSegmentActions([], on: controller)
                     player.seek(to: CMTime(seconds: returnTo, preferredTimescale: 600),
                                 toleranceBefore: .zero, toleranceAfter: .zero)
                 },
-            ]
+            ], on: controller)
         }
         weak var controller: AVPlayerViewController?
         var subtitles: SubtitleController?
@@ -792,7 +854,23 @@ private struct TVAVPlayerViewControllerRepresentable: UIViewControllerRepresenta
         /// first start: a seek issued before the item is ready is dropped,
         /// so a resume waits for readiness, and playback starts after it so
         /// the resume point is the first frame shown.
+        private var criteriaStatement: RAVEDisplayCriteriaStatement?
+        private var wantedCriteria: AVDisplayCriteria?
+
+        /// The criteria to state, now or once the view has a window.
+        @MainActor func applyDisplayCriteria(_ criteria: AVDisplayCriteria?, in window: UIWindow?) {
+            wantedCriteria = criteria
+            guard criteria != nil || criteriaStatement != nil else { return }
+            if let window, criteria != nil, window.avDisplayManager.preferredDisplayCriteria != criteria {
+                AppLogger.videoWindow.info("[tvOS] stating display criteria (the Apple TV's Match Content is \(window.avDisplayManager.isDisplayCriteriaMatchingEnabled ? "on" : "off", privacy: .public))")
+            }
+            let statement = criteriaStatement ?? RAVEDisplayCriteriaStatement()
+            criteriaStatement = statement
+            statement.update(criteria, in: window)
+        }
+
         @MainActor private func itemIsReady(in player: AVQueuePlayer) {
+            if let wantedCriteria { criteriaStatement?.update(wantedCriteria, in: controller?.view.window) }
             player.defaultRate = Float(speed)
             // Loading the stream isn't stalling.
             quality?.noteInterruption()

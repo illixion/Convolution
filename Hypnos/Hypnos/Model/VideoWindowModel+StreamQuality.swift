@@ -149,7 +149,8 @@ extension VideoWindowModel {
         #endif
         guard offersQualityChoice || youTube else { return }
         startupQualityTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(StreamStallMonitor.startupTimeout))
+            let timeout = StreamStallMonitor.startupTimeout(transcoding: self?.streamLevel != nil)
+            try? await Task.sleep(for: .seconds(timeout))
             guard !Task.isCancelled, let self, !self.hasPresentedVideo else { return }
             #if HYPNOS_YOUTUBE
             if self.youTubeID != nil {
