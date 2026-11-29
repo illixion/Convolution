@@ -92,6 +92,8 @@ struct TVVideoPlayerView: View {
     @State private var remuxSource: URL?
     /// The remux's master playlist was refused and its single-stream (muxed) one was tried.
     @State private var triedMuxedRemux = false
+    /// The remux's format stated to the TV before its master loads (see `stateDisplayCriteriaFirst`).
+    @State private var earlyCriteria = RAVEDisplayCriteriaStatement()
     /// What the TV should switch to for a remuxed HDR picture (see `MatroskaRemuxService.displayCriteria`).
     @State private var displayCriteria: AVDisplayCriteria?
     #if HYPNOS_YOUTUBE
@@ -193,7 +195,10 @@ struct TVVideoPlayerView: View {
         .onChange(of: resolvedURL, initial: true) { _, url in
             quality.streamURL = url
         }
-        .onDisappear { quality.stop() }
+        .onDisappear {
+            quality.stop()
+            earlyCriteria.update(nil, in: nil)
+        }
         .onAppear { rating?.appModel = appModel }
         .task {
             await skipper.load(videoIdentity: video.identity)
@@ -215,6 +220,29 @@ struct TVVideoPlayerView: View {
         }
         guard let url else { return nil }
         return try? await ImageLoader.shared.loadImage(from: url)
+    }
+
+    /// The remux's HDR master is refused (CoreMedia -17223) when it loads while the display
+    /// is still in SDR: AVKit states its own criteria only after the item loads, too late
+    /// (the device counts as HDR-eligible all along; measured 2026-11-29, Spectre). This
+    /// states the remux's own format first and waits for the TV's mode switch, if one
+    /// starts, so the master loads into the HDR mode and keeps its audio menu.
+    @MainActor private func stateDisplayCriteriaFirst(for source: URL) async {
+        guard let criteria = MatroskaRemuxService.shared.displayCriteria(for: source),
+              let window = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
+                  .flatMap(\.windows).first(where: \.isKeyWindow) else { return }
+        let manager = window.avDisplayManager
+        earlyCriteria.update(criteria, in: window)
+        // A switch starts a moment after the statement and takes a few seconds (the TV blanks).
+        var waited = 0.0
+        var switching = false
+        while waited < 8 {
+            try? await Task.sleep(for: .milliseconds(100))
+            waited += 0.1
+            if manager.isDisplayModeSwitchInProgress { switching = true }
+            else if switching || waited >= 1 { break }
+        }
+        AppLogger.videoWindow.info("[tvOS] display criteria stated first: \(switching ? "mode switched" : "no switch needed", privacy: .public) after \(waited, format: .fixed(precision: 1), privacy: .public) s")
     }
 
     private func resolve() async {
@@ -254,6 +282,7 @@ struct TVVideoPlayerView: View {
            let remuxed = await MatroskaRemuxService.shared.playlistURL(for: authenticated, fileName: video.fileName) {
             AppLogger.videoWindow.info("[tvOS] playing the original remuxed to HLS")
             remuxSource = authenticated
+            await stateDisplayCriteriaFirst(for: authenticated)
             resolvedURL = remuxed
             return
         }
