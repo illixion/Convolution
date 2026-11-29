@@ -77,6 +77,11 @@ public struct RemuxOptions: Sendable {
     /// An RPU converter: with one, Dolby Vision profile 7 plays as profile
     /// 8.1 instead of as its HDR10 base layer (`DolbyVisionConversion.swift`).
     public var dolbyVisionConversion: RemuxDolbyVisionConversion?
+    /// A test aid: a Dolby Vision profile 8 track keeps its declaration (the
+    /// dvvC box, SUPPLEMENTAL-CODECS) but loses every RPU, so a run with and
+    /// without shows whether a player's Dolby Vision output comes from the
+    /// RPUs or only from the declaration.
+    public var dropsDolbyVisionRPUs = false
     /// Decoders for video MP4 can't carry (VP8): a track one of them
     /// decodes is re-encoded segment by segment instead of declined
     /// (`VideoTranscode.swift`).
@@ -366,6 +371,7 @@ public actor RemuxSession {
                                        firstKeyframeTicks: keyframe.blockTimestamp,
                                        timestampScale: header.timestampScale, offsetNanoseconds: offsetNanoseconds,
                                        dolbyVisionConversion: options.dolbyVisionConversion,
+                                       dropsDolbyVisionRPUs: options.dropsDolbyVisionRPUs,
                                        videoDecoding: options.videoDecoding)
         var audio: [AudioPlan] = []
         for track in candidates {

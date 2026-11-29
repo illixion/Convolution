@@ -162,6 +162,31 @@ almost none of their views, whose gestures and chrome are touch/gaze-shaped:
   (15 s, not 0), and the startup step-down by pausing the server's container
   as the player opened the stream. Not seen: a mid-play rebuffer stepping
   down (the local server never stalls once playing), and YouTube at all.
+- **A remuxed HDR film on Apple TV: master refused, muxed plays, the TV is told the format** (2026-11-29, Spectre
+  4K DV 8.1 with 7.1 DTS-HD, LG C1). The remux's HLS master is refused by the player (`AVFoundationErrorDomain
+  -11868`, underlying CoreMedia `-17223`) even with the Apple TV's Match Content on, which the open-time probe cannot
+  see (it trusts `isPlayable` for HLS). `playbackFailed` then retries once with the session's **muxed playlist**
+  (`MatroskaRemuxService.playlistURL(form: .muxed)`). A media playlist carries no VIDEO-RANGE or CODECS, so AVKit
+  left the TV in 60 Hz SDR and tone-mapped; `MatroskaRemuxService.displayCriteria(for:)` builds `AVDisplayCriteria`
+  from the video's own sample entry (hvcC, dvvC, colour boxes) and the frame rate, and the player stating it
+  (`RAVEDisplayCriteriaStatement`, in the coordinator) switches the TV to 24 Hz Dolby Vision. The log line says
+  whether Match Content is on. Why the master itself is refused is not known.
+- **Verifying it is real Dolby Vision, not a declaration** (2026-11-29). The TV's readout (`videooutput/getStatus`
+  `hdrType: DolbyVision`, RGB FULL) only says what the Apple TV declared, and it declared DV even with every RPU
+  removed. The control is the debug tunable `remux.dropDolbyVisionRPUs` (`_tune`, off by default): the remux leaves
+  every RPU out of a profile 8 picture and keeps dvvC and the criteria. Same film, same moment: with RPUs the TV
+  shows the picture (mean luma 38), without them it shows black (mean luma 1.8) while still reporting DolbyVision, so
+  the picture is made from the stream's RPUs. Also check the bytes: init segment's DOVI configuration record
+  (profile 8, level 6, rpu 1, compat 1), an RPU in every frame (ffprobe side data), and RPUs byte-identical to the
+  MKV's (NAL type 62 hashes). Opening a session with the tunable changed reopens it at once.
+- **Leaving the original for a server transcode is offered, not done** (2026-11-29). When the original (direct play or
+  the remux) doesn't start in 12 s or keeps stalling, `TVPlayerQuality.transcodeOffer` puts a "Play Server-Converted
+  Version" contextual action beside Skip Intro (the original keeps loading behind it); steps among transcodes stay
+  automatic. A stream the server converts, or an original that is itself a transcode, gets
+  `StreamStallMonitor.transcodeStartupTimeout` (90 s): a 4K HDR tone-map in software took ~75 s to its first segment on
+  the Mac mini, and 12 s steps stacked a new encoder each time (servo's load reached 100). **The offer button has not
+  been seen on a device** (the remux started playing before it was needed). The Apple TV debug token is refused after a
+  `build-and-sign --run` install until the app is quit and reopened by hand.
 - **`TVSlideshowView`** — the app's slideshow: the same `RemoteViewerModel`
   over `RAVESlideshowEngine`, profiles (`gallerySlideshowConfig` /
   `videoSlideshowConfig`) and entry points (`startGallerySlideshow` /

@@ -95,6 +95,7 @@ struct VideoPlan: Sendable {
     static func make(track: MatroskaTrack, firstKeyframe: [UInt8], firstKeyframeTicks: Int64,
                      timestampScale: Int64, offsetNanoseconds: Int64,
                      dolbyVisionConversion: RemuxDolbyVisionConversion? = nil,
+                     dropsDolbyVisionRPUs: Bool = false,
                      videoDecoding: RemuxVideoDecoding? = nil) throws -> VideoPlan {
         if let encoding = track.unreadableEncoding { throw RemuxError.declined("video track is \(encoding)") }
         let video = track.video ?? MatroskaTrack.Video()
@@ -170,6 +171,11 @@ struct VideoPlan: Sendable {
                     codecName = "HEVC (DV profile 5)"
                 case 8:
                     dolbyBox = dolby
+                    if dropsDolbyVisionRPUs {
+                        // A converter that converts nothing: every RPU is left out.
+                        rewrite = DolbyVisionRewrite(conversion: RemuxDolbyVisionConversion { _ in nil },
+                                                     lengthSize: config.lengthSize)
+                    }
                     supplemental = dolby.compatibilityBrand.map { "\(dolby.codecString)/\($0)" }
                     if dolby.compatibilityID == 4 { dolbyRange = "HLG" }
                     dolbyPlayed = 8

@@ -68,6 +68,8 @@ final class MatroskaRemuxService: Sendable {
         let baseURL: URL
         /// Settings → Videos → Stable Audio when it was opened.
         let stableAudio: StableAudioMode
+        /// The test tunable `dropsDolbyVisionRPUs` when it was opened.
+        let dropsRPUs: Bool
         var lastUse: Date
         /// Its parsed segments were let go while nobody played it.
         var idleTrimmed = false
@@ -152,12 +154,19 @@ final class MatroskaRemuxService: Sendable {
         guard Self.isCandidate(source, fileName: fileName) else { return nil }
         let key = source.absoluteString
         let stableAudio = Self.stableAudioMode
+        let dropsRPUs = Self.dropsDolbyVisionRPUs
         var retired: Entry?
         if let entry = state.withLock({ state -> Entry? in
             guard let entry = state.entries[key] else { return nil }
             // Opened before Stable Audio was changed: opened again, unless a
             // player is still reading it (a segment within half a minute).
             if entry.stableAudio != stableAudio, Date().timeIntervalSince(entry.lastUse) > 30 {
+                state.entries[key] = nil
+                retired = entry
+                return nil
+            }
+            // The test switch for the RPUs changed: opened again at once.
+            if entry.dropsRPUs != dropsRPUs {
                 state.entries[key] = nil
                 retired = entry
                 return nil
@@ -231,6 +240,7 @@ final class MatroskaRemuxService: Sendable {
             options.audioDecoding = Self.audioDecoding
             options.stableAudio = stableAudio
             options.dolbyVisionConversion = Self.dolbyVisionConversion
+            options.dropsDolbyVisionRPUs = Self.dropsDolbyVisionRPUs
             options.videoDecoding = Self.videoDecoding
             session = try await RemuxSession.open(source: bytes, options: options)
         } catch let error as RemuxError {
@@ -268,8 +278,8 @@ final class MatroskaRemuxService: Sendable {
             }
         }
         guard let base = await LoopbackHTTPServer.shared.register(prefix: prefix, handler: handler) else { return nil }
-        let entry = Entry(prefix: prefix, session: session, baseURL: base, stableAudio: stableAudio, lastUse: .now,
-                          idleTrimmed: false)
+        let entry = Entry(prefix: prefix, session: session, baseURL: base, stableAudio: stableAudio,
+                          dropsRPUs: Self.dropsDolbyVisionRPUs, lastUse: .now, idleTrimmed: false)
 
         // The player's own answer, on the form this device will play.
         let probeURL = Self.url(for: entry, form: .automatic)
@@ -341,6 +351,15 @@ final class MatroskaRemuxService: Sendable {
             return old.map(\.value)
         }
         for entry in evicted { LoopbackHTTPServer.shared.unregister(prefix: entry.prefix) }
+    }
+
+    // MARK: - Test switch
+
+    /// Debug panel switch: the remux leaves every Dolby Vision RPU out of a profile 8 picture
+    /// but keeps its declaration, to see whether a player's Dolby Vision comes from the RPUs.
+    /// Off unless someone turns it on with `_tune`; a session opened the other way is reopened.
+    static var dropsDolbyVisionRPUs: Bool {
+        DebugTunables.boolean("remux.dropDolbyVisionRPUs", false, label: "Remux: leave out Dolby Vision RPUs (test)")
     }
 
     // MARK: - Display criteria
