@@ -60,7 +60,7 @@ struct TVAlbumsTabView: View {
             TVLocalFolderView(folder: TVLocalFolder(isVideo: isVideo, path: []))
         } else if appModel.mediaContainers.isEmpty {
             ContentUnavailableView(
-                "No \(containerKind.pluralTitle)",
+                emptyTitle,
                 systemImage: containerKind.symbolName
             )
         } else {
@@ -86,7 +86,7 @@ struct TVAlbumsTabView: View {
                                     )
                                     Text(container.name)
                                         .lineLimit(1)
-                                    Text("\(container.count)")
+                                    Text(container.count, format: .number)
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
                                 }
@@ -103,6 +103,14 @@ struct TVAlbumsTabView: View {
                     .padding(.vertical, 24)
                 }
             }
+        }
+    }
+
+    private var emptyTitle: String {
+        switch containerKind {
+        case .album, .smartAlbum: String(localized: "No Albums")
+        case .gallery: String(localized: "No Galleries")
+        case .group: String(localized: "No Groups")
         }
     }
 

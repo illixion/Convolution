@@ -8,7 +8,7 @@
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Convolution erkennt Ihre Hände, um im HUD und auf der Großleinwand die Fernbedienung des Players auf Ihrem Unterarm anzuzeigen und sie mit einem Finger bedienen zu lassen."
           }
         },
@@ -20,13 +20,13 @@
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Convolutionは手の動きを読み取り、HUDと大画面でプレーヤーのリモコンを前腕に表示して、指で押せるようにします。"
           }
         },
         "ru" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Convolution отслеживает ваши руки, чтобы показывать пульт плеера на предплечье в режимах HUD и «Большой экран» и чтобы вы могли нажимать его пальцем."
           }
         }
@@ -36,7 +36,7 @@
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Convolution verwendet HomeKit nur, wenn Sie es einschalten, um am Ende des Schlaftimers Zubehör wie Lichter oder eine smarte Steckdose einzustellen."
           }
         },
@@ -48,13 +48,13 @@
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Convolutionは、オンにした場合に限り、スリープタイマーの終了時に照明やスマートプラグなどのアクセサリを設定するためにHomeKitを使用します。"
           }
         },
         "ru" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Convolution использует HomeKit, только если вы это включите, чтобы по окончании таймера сна настраивать аксессуары, например освещение и умную розетку."
           }
         }
@@ -64,7 +64,7 @@
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Convolution verbindet sich mit den von Ihnen konfigurierten Medienservern, damit Sie Ihre eigenen Mediatheken durchsuchen und streamen können, und mit Ihren anderen Geräten mit Convolution, wenn Sie über „Geräteeinrichtung“ Einstellungen zwischen ihnen senden."
           }
         },
@@ -76,13 +76,13 @@
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Convolutionは、自分のライブラリをブラウズ・ストリーミングするために、設定したメディアサーバに接続します。また、「デバイスセットアップ」で設定を送受信するときは、Convolutionを実行しているほかのデバイスに接続します。"
           }
         },
         "ru" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Convolution подключается к настроенным вами медиасерверам, чтобы вы могли просматривать и воспроизводить свои медиатеки, а также к другим вашим устройствам с Convolution, когда вы передаете между ними настройки с помощью «Настройки устройства»."
           }
         }
@@ -92,8 +92,8 @@
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Convolution folgt der Kopfbewegung Ihrer Kopfhörer, damit 3D-Audio an seinem Platz bleibt, wenn Sie den Kopf drehen."
+            "state" : "translated",
+            "value" : "Convolution erfasst Ihre Kopfbewegungen über die Kopfhörer. So bleibt 3D-Audio an seinem Platz, wenn Sie den Kopf drehen."
           }
         },
         "en" : {
@@ -104,13 +104,13 @@
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Convolutionはヘッドフォンの頭の動きに追従し、頭の向きを変えても空間オーディオがその場に留まるようにします。"
+            "state" : "translated",
+            "value" : "Convolutionはヘッドフォンで頭の動きを検出します。頭の向きを変えても、空間オーディオはその場に留まります。"
           }
         },
         "ru" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Convolution отслеживает движения головы через наушники, чтобы пространственное аудио оставалось на месте, когда вы поворачиваете голову."
           }
         }
@@ -120,7 +120,7 @@
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Convolution zeigt Ihre Fotos und Videos an und konvertiert sie auf Apple Vision Pro in 3D. Ihre Mediathek wird nur auf diesem Gerät gelesen – nichts wird hochgeladen."
           }
         },
@@ -132,13 +132,13 @@
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Convolutionは写真とビデオを表示し、Apple Vision Proでは3Dに変換します。ライブラリはこのデバイス上でのみ読み取られ、何もアップロードされません。"
           }
         },
         "ru" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Convolution показывает ваши фото и видео, а на Apple Vision Pro преобразует их в 3D. Медиатека читается только на этом устройстве — ничего не отправляется в сеть."
           }
         }
@@ -148,7 +148,7 @@
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Convolution erfasst die Position Ihres Kopfes, um 3D-Bilder und die Großleinwand vor Ihnen zu platzieren und zu erkennen, wann ein Fenster fixiert ist."
           }
         },
@@ -160,13 +160,13 @@
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Convolutionは頭の位置を追跡して、3D映像や大画面を目の前に配置し、ウインドウが固定されているかどうかを判断します。"
           }
         },
         "ru" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Convolution отслеживает положение головы, чтобы размещать 3D-изображения и большой экран перед вами и определять, закреплено ли окно на месте."
           }
         }

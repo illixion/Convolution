@@ -171,13 +171,13 @@ extension VideoWindowModel {
             return String(localized: "This HDR picture plays as its HDR10 base layer (this edition can't convert it)", comment: "Playback info reason: a dual-layer HDR video plays its base layer only.")
         }
         switch summary.dolbyVisionEnhancementLayer {
-        case .minimal: return "Dolby Vision profile 7 (MEL) converted to 8.1 on this device, losslessly"
-        case .full: return "Dolby Vision profile 7 (FEL) converted to 8.1 on this device, without the enhancement layer's detail"
-        default: return "Dolby Vision profile 7 converted to 8.1 on this device"
+        case .minimal: return String(localized: "This device converted DV profile 7 (MEL) to profile 8.1 without loss.", comment: "Playback information. MEL and DV are technical labels.")
+        case .full: return String(localized: "This device converted DV profile 7 (FEL) to profile 8.1 without the enhancement layer’s detail.", comment: "Playback information. FEL and DV are technical labels.")
+        default: return String(localized: "This device converted DV profile 7 to profile 8.1.", comment: "Playback information. DV is a technical label.")
         }
     }
 
-    /// "HEVC Main 10 · 10-bit · Dolby Vision 8.1 · 4.4 Mbps · MKV": the
+    /// "HEVC Main 10 · 10-bit · DV 8.1 · 4.4 Mbps · MKV": the
     /// Library file as the server read it.
     private var librarySourceSummary: String? {
         guard let source = librarySource else { return nil }

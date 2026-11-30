@@ -33,7 +33,7 @@ struct TVLocalFolder: Hashable {
     var url: URL { path.reduce(rootURL) { $0.appendingPathComponent($1, isDirectory: true) } }
     var name: String { path.last ?? (isVideo ? "Videos" : "Photos") }
     /// "Local / Photos / Trips / 2024".
-    var breadcrumb: String { (["Local", isVideo ? "Videos" : "Photos"] + path).joined(separator: " / ") }
+    var breadcrumb: String { ([String(localized: "Local", comment: "Local files breadcrumb"), isVideo ? "Videos" : "Photos"] + path).joined(separator: " / ") }
 
     func appending(_ name: String) -> TVLocalFolder {
         TVLocalFolder(isVideo: isVideo, path: path + [name])
@@ -88,9 +88,7 @@ struct TVLocalFolderView: View {
             ContentUnavailableView(
                 "Nothing in \(folder.name)",
                 systemImage: "folder",
-                description: Text(folder.path.isEmpty
-                    ? "Add \(folder.isVideo ? "videos" : "pictures") to the app's \(folder.isVideo ? "Videos" : "Photos") folder from another device to see them here."
-                    : "This folder has no pictures, videos or folders.")
+                description: emptyDescription
             )
         } else {
             GeometryReader { geo in
@@ -135,6 +133,16 @@ struct TVLocalFolderView: View {
 
     /// The folder and everything under it, as the visionOS/iOS browser's
     /// per-folder slideshow; a Videos folder runs the video slideshow.
+    private var emptyDescription: Text {
+        if !folder.path.isEmpty {
+            Text("This folder has no pictures, videos or folders.")
+        } else if folder.isVideo {
+            Text("Add videos to the app's Videos folder from another device to see them here.")
+        } else {
+            Text("Add pictures to the app's Photos folder from another device to see them here.")
+        }
+    }
+
     private func startSlideshow() {
         if folder.isVideo {
             appModel.startVideoSlideshow(videoSource: LocalVideoSource(rootURL: folder.url), filter: nil)

@@ -57,14 +57,14 @@ struct HypnosCommands: Commands {
         // Music is one session for the whole app, so these act on it from any window. The shortcuts carry
         // Option so they leave editing keys (Command-arrows in a text field) alone.
         CommandMenu("Music") {
-            Button(music.isPlaying ? "Pause" : "Play") { music.toggle() }
+            Button(music.isPlaying ? String(localized: "Pause", comment: "Pause playback") : String(localized: "Play", comment: "Begin or resume playback")) { music.toggle() }
                 .keyboardShortcut("p", modifiers: [.command, .option])
             Button("Next") { music.next() }
                 .keyboardShortcut(.rightArrow, modifiers: [.command, .option])
             Button("Previous") { music.previous() }
                 .keyboardShortcut(.leftArrow, modifiers: [.command, .option])
             Divider()
-            Button(music.isShuffled ? "Turn Shuffle Off" : "Turn Shuffle On") { music.toggleShuffle() }
+            Button(music.isShuffled ? String(localized: "Turn Shuffle Off") : String(localized: "Turn Shuffle On")) { music.toggleShuffle() }
                 .keyboardShortcut("s", modifiers: [.command, .option])
             Button(repeatTitle) { music.toggleRepeat() }
                 .keyboardShortcut("r", modifiers: [.command, .option])
@@ -81,7 +81,7 @@ struct HypnosCommands: Commands {
         }
 
         CommandMenu("Playback") {
-            Button(video?.isPaused == false ? "Pause" : "Play") {
+            Button(video?.isPaused == false ? String(localized: "Pause", comment: "Pause playback") : String(localized: "Play", comment: "Begin or resume playback")) {
                 video?.togglePlayPause()
             }
             .disabled(video == nil)
@@ -98,7 +98,7 @@ struct HypnosCommands: Commands {
 
             Divider()
 
-            Button(video?.isMuted == true ? "Unmute" : "Mute") {
+            Button(video?.isMuted == true ? String(localized: "Unmute") : String(localized: "Mute")) {
                 video?.toggleMute()
             }
             .disabled(video == nil)

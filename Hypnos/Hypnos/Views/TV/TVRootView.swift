@@ -72,7 +72,7 @@ struct TVRootView: View {
     var body: some View {
         TabView(selection: $selectedTab) {
             ForEach(visibleTabs) { tab in
-                SwiftUI.Tab(tab.rawValue, systemImage: tab.systemImage, value: tab) {
+                SwiftUI.Tab(tab.title, systemImage: tab.systemImage, value: tab) {
                     tabContent(tab)
                 }
             }

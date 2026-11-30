@@ -100,13 +100,13 @@ enum TVFilterDimension: String, Hashable {
 
     var title: String {
         switch self {
-        case .galleries: "Galleries"
-        case .groups: "Groups"
-        case .tags: "Tags"
-        case .studios: "Studios"
-        case .performers: "Performers"
-        case .albums: "Albums"
-        case .people: "People"
+        case .galleries: String(localized: "Galleries", comment: "Filter category")
+        case .groups: String(localized: "Groups", comment: "Filter category")
+        case .tags: String(localized: "Tags", comment: "Filter category")
+        case .studios: String(localized: "Studios", comment: "Filter category")
+        case .performers: String(localized: "Performers", comment: "Filter category")
+        case .albums: String(localized: "Albums", comment: "Filter category")
+        case .people: String(localized: "People", comment: "Filter category")
         }
     }
 
@@ -259,9 +259,12 @@ private struct TVFilterEditor<Criteria: TVFilterCriteria>: View {
 
     private static func summary(_ items: [AutocompleteItem]) -> String {
         switch items.count {
-        case 0: "Any"
-        case 1: items[0].name
-        default: "\(items[0].name) and \(items.count - 1) more"
+        case 0:
+            String(localized: "Any", comment: "An unfiltered category")
+        case 1:
+            items[0].name
+        default:
+            String(localized: "\(items[0].name) and \(items.count - 1) more", comment: "Filter values summary: first name and number of additional values")
         }
     }
 
@@ -501,7 +504,11 @@ private struct TVSavedViewsPage: View {
             Button("Save", action: save)
             Button("Cancel", role: .cancel) { newViewName = "" }
         } message: {
-            Text("A name for the current \(isVideo ? "video" : "picture") filters.")
+            if isVideo {
+                Text("A name for the current video filters.")
+            } else {
+                Text("A name for the current picture filters.")
+            }
         }
     }
 
@@ -635,7 +642,7 @@ private struct TVNumberCriterionPage: View {
     var body: some View {
         List {
             Section {
-                Toggle("Filter by \(title)", isOn: $enabled)
+                Toggle("Enable Filter", isOn: $enabled)
             }
             if enabled {
                 TVChoiceSection(title: "Condition", choices: CriterionModifier.numberModifiers, selection: $modifier)
@@ -643,7 +650,7 @@ private struct TVNumberCriterionPage: View {
                     valueSection(String(localized: "filters.numberRange.from", defaultValue: "From", comment: "Number filter: lowest value of the range"), value: $range.min, fallback: stars ? 1 : 0)
                     valueSection(String(localized: "filters.numberRange.to", defaultValue: "To", comment: "Number filter: highest value of the range"), value: $range.max, fallback: stars ? 5 : 0)
                 } else if modifier.requiresValue {
-                    valueSection(stars ? "Stars" : "Count", value: $value, fallback: stars ? 3 : 0)
+                    valueSection(stars ? String(localized: "Stars", comment: "Rating filter input") : String(localized: "Count", comment: "Activity filter input"), value: $value, fallback: stars ? 3 : 0)
                 }
             }
         }
@@ -677,11 +684,11 @@ enum TVPhotosDateSpan: CaseIterable, Hashable {
 
     var title: String {
         switch self {
-        case .week: "Last 7 Days"
-        case .month: "Last 30 Days"
-        case .threeMonths: "Last 3 Months"
-        case .year: "Last Year"
-        case .fiveYears: "Last 5 Years"
+        case .week: String(localized: "Last 7 Days", comment: "Date range filter")
+        case .month: String(localized: "Last 30 Days", comment: "Date range filter")
+        case .threeMonths: String(localized: "Last 3 Months", comment: "Date range filter")
+        case .year: String(localized: "Last Year", comment: "Date range filter")
+        case .fiveYears: String(localized: "Last 5 Years", comment: "Date range filter")
         }
     }
 
@@ -713,7 +720,7 @@ enum TVPhotosDateSpan: CaseIterable, Hashable {
     }
 
     static func summary(of criteria: PhotosFilterCriteria) -> String {
-        guard criteria.dateRangeEnabled else { return "Any" }
+        guard criteria.dateRangeEnabled else { return String(localized: "Any", comment: "Date filter: any date") }
         if let span = matching(criteria) { return span.title }
         let format = Date.FormatStyle(date: .abbreviated, time: .omitted)
         return [criteria.startDate, criteria.endDate].compactMap { $0?.formatted(format) }.joined(separator: " – ")

@@ -13,7 +13,20 @@ enum WatchTab: String, CaseIterable, Identifiable, Hashable, Sendable {
     case settings = "Settings"
 
     var id: String { rawValue }
-    var title: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .pictures: String(localized: "Pictures", comment: "Media library tab")
+        case .videos: String(localized: "Videos", comment: "Media library tab")
+        case .albums: String(localized: "Albums", comment: "Media library tab")
+        case .filters: String(localized: "Filters", comment: "Media library tab")
+        case .library: String(localized: "Library", comment: "Media library tab")
+        #if HYPNOS_YOUTUBE
+        case .youtube: "YouTube"
+        #endif
+        case .settings: String(localized: "Settings")
+        }
+    }
 
     var accessibilityIdentifier: String {
         "watch.tab.\(String(describing: self))"

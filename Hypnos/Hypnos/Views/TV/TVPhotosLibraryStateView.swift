@@ -8,7 +8,7 @@
  none of that reads well from six feet with a Siri Remote. tvOS keeps almost
  nothing locally, so an Apple TV that has never had iCloud Photos turned on
  is the common case, not an edge case: the message says exactly where to
- enable it (Settings → Users and Accounts → iCloud) rather than assuming the
+ enable it (in the active profile’s iCloud settings) rather than assuming the
  user knows this is even a per-device toggle.
  */
 
@@ -30,7 +30,6 @@ struct TVPhotosLibraryStateView: View {
         case pictures
         case videos
 
-        var noun: String { self == .pictures ? "pictures" : "videos" }
         var symbol: String { self == .pictures ? "photo.on.rectangle.angled" : "video.slash" }
     }
 
@@ -42,9 +41,13 @@ struct TVPhotosLibraryStateView: View {
         switch status {
         case .notDetermined:
             ContentUnavailableView {
-                Label("Show Your \(kind == .pictures ? "Pictures" : "Videos")?", systemImage: kind.symbol)
+                Label(kind == .pictures ? String(localized: "Show Your Pictures?", comment: "Photos access request title") : String(localized: "Show Your Videos?", comment: "Photos access request title"), systemImage: kind.symbol)
             } description: {
-                Text("Convolution can show the \(kind.noun) in this Apple TV's iCloud Photos library.")
+                if kind == .pictures {
+                    Text("Convolution can show the pictures in this Apple TV's iCloud Photos library.")
+                } else {
+                    Text("Convolution can show the videos in this Apple TV's iCloud Photos library.")
+                }
             } actions: {
                 Button("Allow Photos Access", action: onRequestAccess)
             }
@@ -52,7 +55,7 @@ struct TVPhotosLibraryStateView: View {
             ContentUnavailableView {
                 Label("Photos Access Off", systemImage: "lock.fill")
             } description: {
-                Text("Enable iCloud Photos in Settings → Users and Accounts → iCloud on this Apple TV, or use Stash / Nextcloud / Local Files instead.")
+                Text("On this Apple TV, turn on iCloud Photos in the active profile’s iCloud settings, or use Stash, Nextcloud or Local Files.")
             } actions: {
                 Button("Open Settings", action: openSettings)
             }
@@ -62,9 +65,9 @@ struct TVPhotosLibraryStateView: View {
             // fresh Apple TV signed into an account with iCloud Photos off,
             // not a failure to explain away.
             ContentUnavailableView(
-                "No \(kind == .pictures ? "Pictures" : "Videos")",
+                kind == .pictures ? String(localized: "No Pictures") : String(localized: "No Videos"),
                 systemImage: kind.symbol,
-                description: Text("Turn on iCloud Photos in Settings → Users and Accounts → iCloud so this Apple TV can show your library, or connect Stash / Nextcloud instead.")
+                description: Text("Turn on iCloud Photos in the active profile’s iCloud settings to show your library on this Apple TV, or connect to Stash or Nextcloud.")
             )
         }
     }

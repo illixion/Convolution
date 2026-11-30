@@ -250,7 +250,7 @@ struct TVVideoPlayerView: View {
 
         if PhotosAssetURL.isPhotosAsset(source) {
             guard let playable = await PhotosAssetStore.shared.playableURL(for: source) else {
-                failureMessage = "This video is no longer available in Photos."
+                failureMessage = String(localized: "This video is no longer available in Photos.", comment: "Apple TV video playback error")
                 return
             }
             source = playable
@@ -288,7 +288,7 @@ struct TVVideoPlayerView: View {
         }
 
         guard let transcode = video.transcodeStreamURL else {
-            failureMessage = "This video's format isn't supported on Apple TV, and no server transcode is available."
+            failureMessage = String(localized: "This video's format isn't supported on Apple TV, and no server transcode is available.", comment: "Apple TV video playback error")
             return
         }
         AppLogger.videoWindow.info("[tvOS] original undecodable — falling back to server transcode")
@@ -341,7 +341,7 @@ struct TVVideoPlayerView: View {
     }
 
     private func showFailure() {
-        failureMessage = "This video's format isn't supported on Apple TV."
+        failureMessage = String(localized: "This video's format isn't supported on Apple TV.", comment: "Apple TV video playback error")
         resolvedURL = nil
     }
 

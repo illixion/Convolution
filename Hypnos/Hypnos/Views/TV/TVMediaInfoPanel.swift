@@ -87,23 +87,23 @@ struct TVMediaInfoPanel: View {
 
     private var sourceLine: String {
         switch image.source {
-        case .local: "A file in this Apple TV's Local library."
-        case .photos: "From your photo library."
-        default: "From \(appModel.effectiveLibrarySource.displayName)."
+        case .local: String(localized: "A file in this Apple TV's Local library.")
+        case .photos: String(localized: "From your photo library.")
+        default: String(localized: "Source: \(appModel.effectiveLibrarySource.displayName)", comment: "The value is the name of the picture’s library.")
         }
     }
 
     @ViewBuilder
     private func associations(_ detail: ImageDetail) -> some View {
         Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 24, verticalSpacing: 10) {
-            if let photographer = detail.photographer?.tvNonEmpty { row("Photographer", photographer) }
-            if let studio = detail.studio { row("Studio", studio.name) }
-            if !detail.performers.isEmpty { row("Performers", detail.performers.map(\.name).joined(separator: ", ")) }
-            if !detail.tags.isEmpty { row("Tags", detail.tags.map(\.name).joined(separator: ", ")) }
+            if let photographer = detail.photographer?.tvNonEmpty { row(String(localized: "Photographer"), photographer) }
+            if let studio = detail.studio { row(String(localized: "Studio"), studio.name) }
+            if !detail.performers.isEmpty { row(String(localized: "Performers"), detail.performers.map(\.name).joined(separator: ", ")) }
+            if !detail.tags.isEmpty { row(String(localized: "Tags"), detail.tags.map(\.name).joined(separator: ", ")) }
             let galleries = detail.galleries.compactMap(\.title).filter { !$0.isEmpty }
-            if !galleries.isEmpty { row("Galleries", galleries.joined(separator: ", ")) }
-            if let oCounter = detail.oCounter, oCounter > 0 { row("Activity", "\(oCounter)") }
-            if let file = detail.filePath { row("File", URL(fileURLWithPath: file).lastPathComponent) }
+            if !galleries.isEmpty { row(String(localized: "Galleries"), galleries.joined(separator: ", ")) }
+            if let oCounter = detail.oCounter, oCounter > 0 { row(String(localized: "Activity"), "\(oCounter)") }
+            if let file = detail.filePath { row(String(localized: "File"), URL(fileURLWithPath: file).lastPathComponent) }
         }
         if let details = detail.details?.tvNonEmpty {
             Text(details)
@@ -132,7 +132,7 @@ struct TVMediaInfoPanel: View {
                         .foregroundStyle(star <= stars ? .yellow : .primary)
                 }
                 .focused($focusedStar, equals: star)
-                .accessibilityLabel("\(star) star\(star == 1 ? "" : "s")")
+                .accessibilityLabel("Rating: \(star) out of 5")
             }
             Button("No Rating") { rate(0) }
                 .disabled(stars == 0)

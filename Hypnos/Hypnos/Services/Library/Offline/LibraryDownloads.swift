@@ -377,6 +377,12 @@ final class LibraryDownloads {
         if case FilmServerError.http(_, 403) = error { return String(localized: "The Jellyfin server doesn't allow downloading this.", comment: "Library download status") }
         if JellyfinLibrary.isUnreachable(error) { return String(localized: "Couldn't reach the server. Try again when you're online.", comment: "Library download status") }
         if (error as? CocoaError)?.code == .fileWriteOutOfSpace { return String(localized: "There isn't enough storage on this device.", comment: "Library download status") }
+        if case JellyfinLibraryError.http(_, let status) = error, status != 401 {
+            return String(localized: "The server returned HTTP \(status).", comment: "Library download error; the argument is an HTTP status code")
+        }
+        if case FilmServerError.http(_, let status) = error {
+            return String(localized: "The server returned HTTP \(status).", comment: "Library download error; the argument is an HTTP status code")
+        }
         return error.localizedDescription
     }
 

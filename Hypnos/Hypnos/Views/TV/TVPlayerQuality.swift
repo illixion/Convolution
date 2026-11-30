@@ -113,8 +113,8 @@ final class TVPlayerQuality {
     func detail(of quality: LibraryStreamQuality) -> String? {
         guard let label = source?.classLabel else { return quality.detail }
         switch quality {
-        case .auto: return "Original \(label), lowered if the stream can't keep up"
-        case .original: return "Original \(label), never lowered"
+        case .auto: return String(localized: "Original \(label), lowered if the stream can't keep up", comment: "Streaming quality. The value is the source resolution, such as 1080p.")
+        case .original: return String(localized: "Original \(label), never lowered", comment: "Streaming quality. The value is the source resolution, such as 1080p.")
         default: return quality.detail
         }
     }
@@ -122,7 +122,10 @@ final class TVPlayerQuality {
     /// What is playing, short ("720p", "Original · 1080p").
     var libraryLabel: String {
         if let level { return level.shortTitle }
-        return "Original" + (source?.classLabel.map { " · \($0)" } ?? "")
+        if let resolution = source?.classLabel {
+            return String(localized: "Original · \(resolution)", comment: "Source resolution readout, such as Original · 1080p")
+        }
+        return String(localized: "Original", comment: "Streaming quality: use the source resolution")
     }
 
     /// Asks the server for the title's own picture, and starts the startup
@@ -269,7 +272,7 @@ final class TVPlayerQuality {
             return
         }
         AppLogger.videoWindow.info("[tvOS] Auto quality: stream \(reason, privacy: .public) at \(self.level?.rawValue ?? "original", privacy: .public); stepping down to \(next.rawValue, privacy: .public)")
-        switchStream(to: next, reason: "auto", notice: "Quality lowered to \(next.title) to keep playing")
+        switchStream(to: next, reason: "auto", notice: String(localized: "Quality lowered to \(next.title) to keep playing", comment: "Streaming quality reduction; the value is the new quality level"))
     }
 
     // MARK: - Notice

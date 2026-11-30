@@ -154,7 +154,7 @@ struct TVSettingsView: View {
 
     private var jellyfinStatus: String {
         if let user = jellyfin.session { return user.userName }
-        return film.server.isEmpty ? "Not set" : host(film.server)
+        return film.server.isEmpty ? String(localized: "Not set", comment: "Server address has not been set") : host(film.server)
     }
 
     private func host(_ url: String) -> String {
@@ -163,17 +163,17 @@ struct TVSettingsView: View {
 
     private func title(for page: Page) -> String {
         switch page {
-        case .deviceSetup: "Device Setup"
-        case .librarySource: "Library Source"
+        case .deviceSetup: String(localized: "Device Setup", comment: "Settings page title")
+        case .librarySource: String(localized: "Library Source", comment: "Settings page title")
         case .jellyfin: "Jellyfin"
         case .stash: "Stash"
         case .nextcloud: "Nextcloud"
-        case .aiCaptions: "AI Captions"
-        case .onScreenText: "On-Screen Text"
-        case .subtitles: "Subtitles"
-        case .sleepTimer: "Sleep Timer"
-        case .equalizer: "Equalizer"
-        case .cache: "Cache"
+        case .aiCaptions: String(localized: "AI Captions", comment: "Settings page title")
+        case .onScreenText: String(localized: "On-Screen Text", comment: "Settings page title")
+        case .subtitles: String(localized: "Subtitles", comment: "Settings page title")
+        case .sleepTimer: String(localized: "Sleep Timer", comment: "Settings page title")
+        case .equalizer: String(localized: "Equalizer", comment: "Settings page title")
+        case .cache: String(localized: "Cache", comment: "Settings page title")
         case .developer: "Developer"
         #if HYPNOS_YOUTUBE
         case .youtube: "YouTube"
@@ -203,21 +203,18 @@ struct TVSettingsView: View {
 
 private struct TVDeveloperSection: View {
     @Environment(AppModel.self) private var appModel
-    @Bindable private var film = FilmSession.shared
 
     var body: some View {
         @Bindable var appModel = appModel
         Section {
-        } header: {
-            Text("Film Player")
+            Toggle(isOn: $appModel.showDebugConsole) {
+                Text(verbatim: "Show Debug Console")
+            }
+            Toggle(isOn: $appModel.respectMemoryAlerts) {
+                Text(verbatim: "Respect System Memory Alerts")
+            }
         } footer: {
-            Text("Draws where a film's sound objects are, from above and from the front, with how many are sounding and overhead. The player's Show Objects button toggles the same setting.")
-        }
-        Section {
-            Toggle("Show Debug Console", isOn: $appModel.showDebugConsole)
-            Toggle("Respect System Memory Alerts", isOn: $appModel.respectMemoryAlerts)
-        } footer: {
-            Text("The console adds a tab showing the app's log messages as they arrive. With memory alerts ignored, the app won't unload images when the system is short of memory.")
+            Text(verbatim: "The console adds a tab showing the app's log messages as they arrive. With memory alerts ignored, the app won't unload images when the system is short of memory.")
         }
     }
 }

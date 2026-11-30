@@ -29,6 +29,21 @@ enum TVTab: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
+    var title: String {
+        switch self {
+        case .pictures: String(localized: "Pictures", comment: "Media library tab")
+        case .videos: String(localized: "Videos", comment: "Media library tab")
+        case .albums: String(localized: "Albums", comment: "Media library tab")
+        case .filters: String(localized: "Filters", comment: "Media library tab")
+        case .library: String(localized: "Library", comment: "Media library tab")
+        #if HYPNOS_YOUTUBE
+        case .youtube: "YouTube"
+        #endif
+        case .settings: String(localized: "Settings")
+        case .console: "Console"
+        }
+    }
+
     var systemImage: String {
         switch self {
         case .pictures: return "photo.stack"

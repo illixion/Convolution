@@ -147,7 +147,7 @@ struct PlaybackInfo: Equatable {
     var rangeFromFrames: Bool
     /// What the server's encoder does, when it said.
     var transcode: LibraryTranscodeInfo?
-    /// "HEVC Main 10 · 10-bit · Dolby Vision 8.1 · 4.4 Mbps · MKV".
+    /// "HEVC Main 10 · 10-bit · DV 8.1 · 4.4 Mbps · MKV".
     var source: String?
     /// The audio the player decodes, once it says.
     var audio: PlayingAudio?

@@ -209,8 +209,10 @@ struct TVLibraryDetailView: View {
     /// uses the default Play/Resume label.
     private var playTitle: String? {
         guard shown.kind == .series else { return nil }
-        guard let next = nextEpisode, let label = next.episodeLabel else { return "Play" }
-        return next.userData.resumeSeconds != nil ? "Resume \(label)" : "Play \(label)"
+        guard let next = nextEpisode, let label = next.episodeLabel else { return String(localized: "Play") }
+        return next.userData.resumeSeconds != nil
+            ? String(localized: "Resume \(label)", comment: "Resume playback of an episode")
+            : String(localized: "Play \(label)", comment: "Start playback of an episode")
     }
 
     // MARK: - Seasons and episodes

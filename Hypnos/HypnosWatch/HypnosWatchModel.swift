@@ -144,7 +144,7 @@ final class HypnosWatchModel {
             )
             statusMessage = nil
         } catch {
-            statusMessage = "Photos: \(error.localizedDescription)"
+            statusMessage = String(localized: "Photos: \(error.localizedDescription)", comment: "Prefix an error with the name of the tab.")
         }
     }
 
@@ -169,7 +169,7 @@ final class HypnosWatchModel {
         do {
             videos = try await stashClient.fetchScenes(baseURL: stashServerURL, apiKey: stashAPIKey)
         } catch {
-            statusMessage = "Videos: \(error.localizedDescription)"
+            statusMessage = String(localized: "Videos: \(error.localizedDescription)", comment: "Prefix an error with the name of the tab.")
         }
     }
 
@@ -180,7 +180,7 @@ final class HypnosWatchModel {
         do {
             albums = try await stashClient.fetchGalleries(baseURL: stashServerURL, apiKey: stashAPIKey)
         } catch {
-            statusMessage = "Albums: \(error.localizedDescription)"
+            statusMessage = String(localized: "Albums: \(error.localizedDescription)", comment: "Prefix an error with the name of the tab.")
         }
     }
 
@@ -205,7 +205,7 @@ final class HypnosWatchModel {
             libraryVideos = loadedVids
             rebuildMusicIndex(for: loadedTracks)
         } catch {
-            statusMessage = "Library: \(error.localizedDescription)"
+            statusMessage = String(localized: "Library: \(error.localizedDescription)", comment: "Prefix an error with the name of the tab.")
         }
     }
 
