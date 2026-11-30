@@ -64,6 +64,34 @@ jobs:
       - name: Set build info
         run: ./scripts/set-build-info.sh
 
+      # The sideload edition's FFmpeg decoders (FFMPEG_CONDITION, DOVI_CONDITION, see the archive
+      # steps below): the app embeds HypnosFFmpeg.xcframework in those builds, so it has to exist
+      # before the archives. Seven FFmpeg configure+make runs, about 5 minutes: the source tarball
+      # and the static libraries are cached, keyed on the script, which holds the FFmpeg version
+      # and components. Only runs on main save the cache, as the SwiftPM cache below does.
+      - name: Restore FFmpeg build cache
+        id: ffmpeg-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: |
+            build/ffmpeg-decoders/ffmpeg-9.0.2.tar.xz
+            build/ffmpeg-decoders/ffmpeg-9.0.2
+            build/ffmpeg-decoders/out
+          key: ffmpeg-decoders-${{ runner.os }}-${{ hashFiles('scripts/build-ffmpeg-decoders.sh') }}
+
+      - name: Build FFmpeg decoders
+        run: ./scripts/build-ffmpeg-decoders.sh
+
+      - name: Save FFmpeg build cache
+        if: env.SAVE_CACHE == 'true' && steps.ffmpeg-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: |
+            build/ffmpeg-decoders/ffmpeg-9.0.2.tar.xz
+            build/ffmpeg-decoders/ffmpeg-9.0.2
+            build/ffmpeg-decoders/out
+          key: ${{ steps.ffmpeg-cache.outputs.cache-primary-key }}
+
       # SwiftPM's cache of binary artifacts: the xcframeworks a package's binary target downloads
       # from a GitHub release (FluidAudio's NemoTextProcessing, 87 MB), stored under the URL they
       # came from. A runner starts with none, so every build downloaded them, and a GitHub
@@ -123,7 +151,11 @@ jobs:
             DEVELOPMENT_TEAM="" \
             PROVISIONING_PROFILE_SPECIFIER="" \
             PRODUCT_BUNDLE_IDENTIFIER=com.illixion.hypnos \
-            CURRENT_PROJECT_VERSION="$(git rev-list --count HEAD)"
+            CURRENT_PROJECT_VERSION="$(git rev-list --count HEAD)" \
+            FFMPEG_CONDITION=HYPNOS_FFMPEG \
+            DOVI_CONDITION=HYPNOS_DOVI \
+            YOUTUBE_CONDITION=HYPNOS_YOUTUBE \
+            DTSX_CONDITION=HYPNOS_DTSX
 
       - name: Package visionOS IPA
         run: |
@@ -156,7 +188,11 @@ jobs:
             DEVELOPMENT_TEAM="" \
             PROVISIONING_PROFILE_SPECIFIER="" \
             PRODUCT_BUNDLE_IDENTIFIER=com.illixion.hypnos \
-            CURRENT_PROJECT_VERSION=$(git rev-list --count HEAD)
+            CURRENT_PROJECT_VERSION=$(git rev-list --count HEAD) \
+            FFMPEG_CONDITION=HYPNOS_FFMPEG \
+            DOVI_CONDITION=HYPNOS_DOVI \
+            YOUTUBE_CONDITION=HYPNOS_YOUTUBE \
+            DTSX_CONDITION=HYPNOS_DTSX
 
       # AltStore re-signs with the user's Apple ID, and on a free account every embedded
       # extension or Watch app costs another App ID; the source only ships bare apps.
