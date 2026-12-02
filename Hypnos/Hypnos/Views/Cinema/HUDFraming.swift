@@ -25,6 +25,7 @@
  */
 
 import Foundation
+import RAVEInput
 import simd
 
 enum HUDFraming {
@@ -119,17 +120,11 @@ enum HUDFraming {
 
     /// `smoothed` pulled back toward `target` until it is no more than `maxAngle` from it.
     static func limit(_ smoothed: simd_quatf, toward target: simd_quatf, by maxAngle: Float) -> simd_quatf {
-        let relative = target.inverse * smoothed
-        let angle = 2 * atan2(simd_length(relative.imag), abs(relative.real))
-        guard angle.isFinite, angle > maxAngle, angle > 1e-6 else { return smoothed }
-        return simd_slerp(target, smoothed, maxAngle / angle)
+        RAVEHeadFollowStabilizer.limit(smoothed, toward: target, by: maxAngle)
     }
 
     /// `smoothed` pulled back toward `target` until it is no more than `maxDistance` from it.
     static func limit(_ smoothed: SIMD3<Float>, near target: SIMD3<Float>, by maxDistance: Float) -> SIMD3<Float> {
-        let delta = smoothed - target
-        let length = simd_length(delta)
-        guard length.isFinite, length > maxDistance, length > 1e-6 else { return smoothed }
-        return target + delta * (maxDistance / length)
+        RAVEHeadFollowStabilizer.limit(smoothed, near: target, by: maxDistance)
     }
 }

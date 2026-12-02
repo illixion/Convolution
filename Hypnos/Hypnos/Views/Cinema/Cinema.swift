@@ -61,6 +61,7 @@ import Combine
 import DebugTrace
 import QuartzCore
 import RAVEFilm
+import RAVEInput
 import RAVEMedia
 import RAVESharedSpace
 import RAVEUI
@@ -1225,10 +1226,7 @@ extension SIMD4 where Scalar == Float {
 /// systems use ARKit motion relative to a captured RealityKit head anchor.
 @MainActor
 final class CinemaHUDFollow {
-    /// Time constants in seconds. Horizontal follow stays tighter than vertical and rotation.
-    private let rotationSeconds: Float = 0.15
-    private let verticalSeconds: Float = 0.2
-    private let horizontalSeconds: Float = 0.08
+    private let stabilizer = RAVEHeadFollowStabilizer()
     private let trackingGrace: TimeInterval = 0.25
     private static let logger = DebugLogger(subsystem: "com.illixion.hypnos", category: "Cinema")
 
@@ -1276,8 +1274,10 @@ final class CinemaHUDFollow {
     }
 
     static func isPoseJump(from previous: Transform, to current: Transform) -> Bool {
-        simd_distance(previous.translation, current.translation) > 0.75
-            || abs(simd_dot(previous.rotation.vector, current.rotation.vector)) < cos(Float.pi / 18)
+        RAVEHeadFollowStabilizer.isPoseJump(
+            from: RAVEHeadFollowPose(position: previous.translation, rotation: previous.rotation),
+            to: RAVEHeadFollowPose(position: current.translation, rotation: current.rotation)
+        )
     }
 
     private func step(dt: Float) {
@@ -1380,16 +1380,15 @@ final class CinemaHUDFollow {
     }
 
     private func ease(_ pose: Transform, toward target: Transform, dt: Float) -> Transform {
-        func blend(_ seconds: Float) -> Float { 1 - expf(-max(dt, 0) / seconds) }
-        let horizontal = blend(horizontalSeconds)
-        let position = pose.translation + (target.translation - pose.translation)
-            * SIMD3(horizontal, blend(verticalSeconds), horizontal)
-        let rotation = simd_slerp(pose.rotation, target.rotation, blend(rotationSeconds))
         let limits = Cinema.shared.hudLagLimits
-        return Transform(
-            rotation: HUDFraming.limit(rotation, toward: target.rotation, by: limits.rotation),
-            translation: HUDFraming.limit(position, near: target.translation, by: limits.position)
+        let eased = stabilizer.ease(
+            RAVEHeadFollowPose(position: pose.translation, rotation: pose.rotation),
+            toward: RAVEHeadFollowPose(position: target.translation, rotation: target.rotation),
+            dt: dt,
+            maxRotation: limits.rotation,
+            maxPosition: limits.position
         )
+        return Transform(rotation: eased.rotation, translation: eased.position)
     }
 
     private func useLiveAnchorAfterTrackingLoss() {
