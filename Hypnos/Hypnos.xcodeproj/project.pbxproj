@@ -17,6 +17,7 @@
 		AA1900000000000000000003 /* HypnosTopShelf.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = AA1900000000000000000004 /* HypnosTopShelf.appex */; platformFilters = (tvos, ); settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 		AA05000000000000000000B3 /* RAVEDiagnostics in Frameworks */ = {isa = PBXBuildFile; productRef = AA05000000000000000000B2 /* RAVEDiagnostics */; };
 		AA05000000000000000000C3 /* RAVEPanel in Frameworks */ = {isa = PBXBuildFile; platformFilters = (xros, ); productRef = AA05000000000000000000C2 /* RAVEPanel */; };
+		AA05000000000000000000E1 /* RAVEInput in Frameworks */ = {isa = PBXBuildFile; productRef = AA05000000000000000000E2 /* RAVEInput */; };
 		AA05000000000000000000D3 /* RAVESharedSpace in Frameworks */ = {isa = PBXBuildFile; platformFilters = (xros, ); productRef = AA05000000000000000000D2 /* RAVESharedSpace */; };
 		AA06000000000000000000C3 /* RAVEUI in Frameworks */ = {isa = PBXBuildFile; productRef = AA06000000000000000000C2 /* RAVEUI */; };
 		AA06000000000000000000C5 /* RAVEConsole in Frameworks */ = {isa = PBXBuildFile; productRef = AA06000000000000000000C4 /* RAVEConsole */; };
@@ -137,6 +138,7 @@
 				F10000000000000000000002 /* RAVEWatch in Frameworks */,
 				AA05000000000000000000B3 /* RAVEDiagnostics in Frameworks */,
 				AA05000000000000000000C3 /* RAVEPanel in Frameworks */,
+				AA05000000000000000000E1 /* RAVEInput in Frameworks */,
 				AA05000000000000000000D3 /* RAVESharedSpace in Frameworks */,
 				AA06000000000000000000C3 /* RAVEUI in Frameworks */,
 				AA06000000000000000000C5 /* RAVEConsole in Frameworks */,
@@ -255,6 +257,7 @@
 				F10000000000000000000001 /* RAVEWatch */,
 				AA05000000000000000000B2 /* RAVEDiagnostics */,
 				AA05000000000000000000C2 /* RAVEPanel */,
+				AA05000000000000000000E2 /* RAVEInput */,
 				AA05000000000000000000D2 /* RAVESharedSpace */,
 				AA06000000000000000000C2 /* RAVEUI */,
 				AA06000000000000000000C4 /* RAVEConsole */,
@@ -979,6 +982,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = AA05000000000000000000B1 /* XCLocalSwiftPackageReference "../../RAVEEngine" */;
 			productName = RAVEPanel;
+		};
+		AA05000000000000000000E2 /* RAVEInput */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = AA05000000000000000000B1 /* XCLocalSwiftPackageReference "../../RAVEEngine" */;
+			productName = RAVEInput;
 		};
 		AA05000000000000000000D2 /* RAVESharedSpace */ = {
 			isa = XCSwiftPackageProductDependency;
