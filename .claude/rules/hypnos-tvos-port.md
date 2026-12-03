@@ -472,6 +472,26 @@ satisfy the compiler. `CacheBudget.volumeStats()` falls back to the plain
 `volumeAvailableCapacityKey` on tvOS (`volumeAvailableCapacityForImportantUsageKey`
 doesn't exist there).
 
+## Read-only boundary and Handoff (decided 2026-12-03)
+
+**Apple TV stays mostly read-only.** `Support/MutationPolicy.swift` is the one place the line is drawn:
+`MutationPolicy.allowsDestructiveChanges` is false on tvOS. Ratings, Watched and Favorite stay (reversible personal
+toggles), and so do the device's own settings, caches and saved filter views (local preferences). Gone on tvOS:
+deleting anything (Stash, Photos, Local files), Stash edits and activity counters, Jellyfin playlist and metadata
+edits, and Intro Skipper's install/restart/analysis on the server. It is checked twice: the UI hides the control, and the
+mutating entry points call `MutationPolicy.require()` (`StashAPIClient`, `JellyfinMusicAPI`, `IntroSkipperSetup`,
+`MediaQuickActions.delete`), so a missed menu, a debug endpoint or a link can't get through. A new mutating call on any
+shared path must do the same. Judgment calls: activity counters (O counter) count as data, so they are off.
+
+**tvOS has no Handoff.** Apple documents it for iOS, watchOS, macOS and visionOS; an Apple TV neither offers nor
+receives it, so none of `LibraryHandoff` runs here. Parity is the server: `refreshesLibraryOnForeground()` reloads the
+Library when the app returns to `.active`, so Up Next and Resume show what another device watched.
+
+**Gaps against iOS** (2026-12-03 inventory; sleep timer, equalizer, subtitles, AI captions, On This Device and Device Setup
+are all already here): the Library's **Music** section (the engine is portable, the views are touch-shaped: a
+remote-first design is its own project), Settings → Backup (no `fileExporter` on tvOS), and the visionOS/iOS viewer
+settings pages the tvOS viewers don't read. Excluded by the read-only rule: library management, Get Info, playlist editing.
+
 ## Known gaps
 
 - **Animated JPEG XL** — shows its first frame (ImageIO doesn't animate it;
