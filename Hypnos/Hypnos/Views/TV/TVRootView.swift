@@ -94,6 +94,7 @@ struct TVRootView: View {
             TVSlideshowView(windowValue: value)
                 .environment(appModel)
         }
+        .continuesLibraryHandoff { selectedTab = .library }
         .onReceive(NotificationCenter.default.publisher(for: .tvTopShelfLibraryPlay)) { notification in
             guard let itemID = notification.object as? String else { return }
             HypnosDefaults.store.set(itemID, forKey: "tvTopShelfPendingItemID")

@@ -150,6 +150,9 @@ struct FilmPlayerView: View {
 
     var body: some View {
         content
+            #if !os(tvOS)
+            .modifier(FilmHandoff())
+            #endif
             #if os(visionOS)
             .modifier(PictureCompareOpener())
             #endif

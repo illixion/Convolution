@@ -67,7 +67,7 @@ struct IncomingURLHandler: ViewModifier {
             case "image":
                 await openStashImage(from: url)
             case "scene", "video":
-                await openStashScene(from: url)
+                await openStashScene(from: url, startSeconds: Self.startSeconds(from: url))
             case "library-play":
                 guard let id = Self.idParameter(from: url) else { return }
                 NotificationCenter.default.post(name: .tvTopShelfLibraryPlay, object: id)
@@ -84,13 +84,13 @@ struct IncomingURLHandler: ViewModifier {
                     AppLogger.streamURL.error("hypnos:// URL had no valid 'url' parameter: \(url.absoluteString)")
                     return
                 }
-                await route(target)
+                await route(target, startSeconds: Self.startSeconds(from: url))
             default:
                 AppLogger.streamURL.error("Unrecognised hypnos:// host: \(url.absoluteString)")
             }
             return
         }
-        await route(url)
+        await route(url, startSeconds: nil)
     }
 
     /// Open a Stash image by ID: `hypnos://image?id=<stashId>`.
@@ -117,7 +117,7 @@ struct IncomingURLHandler: ViewModifier {
 
     /// Open a Stash scene by ID: `hypnos://scene?id=<stashId>` (also `video`).
     @MainActor
-    private func openStashScene(from url: URL) async {
+    private func openStashScene(from url: URL, startSeconds: Double? = nil) async {
         guard let id = Self.idParameter(from: url) else {
             AppLogger.streamURL.error("hypnos://scene had no 'id' parameter: \(url.absoluteString)")
             return
@@ -128,7 +128,9 @@ struct IncomingURLHandler: ViewModifier {
                 AppLogger.streamURL.error("No Stash scene found for id \(id, privacy: .private(mask: .hash))")
                 return
             }
-            openWindow(id: HypnosSceneID.videoDetail, value: VideoWindowValue(video: video, galleryVideos: [video]))
+            var value = VideoWindowValue(video: video, galleryVideos: [video])
+            value.startSeconds = startSeconds
+            openWindow(id: HypnosSceneID.videoDetail, value: value)
             AppLogger.streamURL.info("Opened Stash scene \(id, privacy: .private(mask: .hash)) via callback URL")
         } catch {
             AppLogger.streamURL.error("Failed to fetch Stash scene \(id, privacy: .private(mask: .hash)): \(error.localizedDescription) (\(error.logCode, privacy: .public))")
@@ -147,20 +149,20 @@ struct IncomingURLHandler: ViewModifier {
     /// when they resolve to a direct stream; everything else (local files, and
     /// pages) uses the shared-media cache path.
     @MainActor
-    private func route(_ url: URL) async {
+    private func route(_ url: URL, startSeconds: Double?) async {
         let scheme = url.scheme?.lowercased()
         #if HYPNOS_YOUTUBE
         // A shared or handed-off YouTube link plays through the YouTube
         // chain, not the generic page probe (which finds a web page).
         if scheme == "http" || scheme == "https", let id = YouTubeVideoID(url: url) {
-            await openYouTube(id)
+            await openYouTube(id, startSeconds: startSeconds)
             return
         }
         #endif
         if scheme == "http" || scheme == "https" {
             switch await StreamableURLResolver.classify(url) {
             case .directVideo(let videoURL):
-                openStreamVideo(videoURL, identitySource: url)
+                openStreamVideo(videoURL, identitySource: url, startSeconds: startSeconds)
             case .notPlayable:
                 AppLogger.streamURL.info("Remote URL not playable as video; ignoring: \(url.absoluteString)")
             }
@@ -171,14 +173,16 @@ struct IncomingURLHandler: ViewModifier {
 
     #if HYPNOS_YOUTUBE
     @MainActor
-    private func openYouTube(_ id: YouTubeVideoID) async {
+    private func openYouTube(_ id: YouTubeVideoID, startSeconds: Double?) async {
         do {
             let resolution = try await YouTubeResolver.resolve(id)
             let video = resolution.video
             YouTubeHistory.shared.record(YouTubeVideoSummary(
                 id: id, title: video.title ?? "YouTube video", lengthSeconds: video.duration
             ))
-            openWindow(id: HypnosSceneID.videoDetail, value: VideoWindowValue(video: video, galleryVideos: [video]))
+            var value = VideoWindowValue(video: video, galleryVideos: [video])
+            value.startSeconds = startSeconds
+            openWindow(id: HypnosSceneID.videoDetail, value: value)
             AppLogger.streamURL.info("Opened YouTube video via \(resolution.source.rawValue, privacy: .public)")
         } catch {
             AppLogger.streamURL.error("YouTube link unplayable: \(error.localizedDescription)")
@@ -189,14 +193,16 @@ struct IncomingURLHandler: ViewModifier {
     /// Open a streamable video URL in the rich pipeline (native-Metal / pseudo-3D
     /// aware). `identitySource` is the URL used to derive the stable per-video id.
     @MainActor
-    private func openStreamVideo(_ streamURL: URL, identitySource: URL) {
+    private func openStreamVideo(_ streamURL: URL, identitySource: URL, startSeconds: Double? = nil) {
         let video = GalleryVideo(
             identity: StreamableURLResolver.stableIdentity(for: identitySource),
             thumbnailURL: streamURL,   // placeholder; no gallery grid on direct-open
             streamURL: streamURL,
             title: StreamableURLResolver.displayTitle(for: identitySource)
         )
-        openWindow(id: HypnosSceneID.videoDetail, value: VideoWindowValue(video: video, galleryVideos: [video]))
+        var value = VideoWindowValue(video: video, galleryVideos: [video])
+        value.startSeconds = startSeconds
+        openWindow(id: HypnosSceneID.videoDetail, value: value)
         AppLogger.streamURL.info("Opened stream video window: \(video.identity, privacy: .private(mask: .hash))")
     }
 
@@ -242,6 +248,14 @@ struct IncomingURLHandler: ViewModifier {
     }
 
     /// Extract the inner target from `hypnos://play?url=<encoded>`.
+    /// The `t` (seconds) of a `hypnos://` handoff link: where the other device was.
+    private static func startSeconds(from url: URL) -> Double? {
+        guard let raw = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+            .queryItems?.first(where: { $0.name == "t" })?.value,
+              let seconds = Double(raw), seconds.isFinite, seconds > 1 else { return nil }
+        return seconds
+    }
+
     private static func playTargetURL(from url: URL) -> URL? {
         guard let comps = URLComponents(url: url, resolvingAgainstBaseURL: false),
               let raw = comps.queryItems?.first(where: { $0.name == "url" })?.value,

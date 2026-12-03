@@ -122,6 +122,7 @@ struct TVLibraryDetailView: View {
         .background(Color.black)
         .toolbar(.hidden, for: .navigationBar)
         .defaultFocus($focus, .play)
+        .libraryHandoff(itemId: item.id, title: shown.title)
         .task(id: LibraryService.configurationKey) { await load() }
         .skipMarkersSetupSheet(isPresented: $settingUpSkipMarkers) { showsSkipHint = $0 }
         .onChange(of: LibraryWatchState.shared.revision) {
@@ -261,8 +262,11 @@ struct TVLibraryDetailView: View {
                             }
                         }
                     }
-                    .padding(.horizontal, 90)
                 }
+                // Margins, not padding: `scrollTo(anchor: .leading)` lines an
+                // episode up with the scroll view's edge, which put the first
+                // one flush against (and focus half off) the screen's left.
+                .contentMargins(.horizontal, 90, for: .scrollContent)
                 .scrollClipDisabled()
                 .scrollIndicators(.hidden)
                 .focusSection()

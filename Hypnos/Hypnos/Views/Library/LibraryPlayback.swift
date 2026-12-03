@@ -173,6 +173,19 @@ extension View {
     }
 }
 
+/// The object-audio film player is on screen: advertise its title as playing.
+struct FilmHandoff: ViewModifier {
+    @Bindable private var session = FilmSession.shared
+
+    func body(content: Content) -> some View {
+        if let item = session.loadedItem, !item.id.hasPrefix("local:") {
+            content.libraryHandoff(itemId: item.id, title: item.name, playing: true)
+        } else {
+            content
+        }
+    }
+}
+
 private struct LibraryPlaybackPresenter: ViewModifier {
     @Bindable var playback: LibraryPlayback
     #if !os(tvOS)
@@ -186,6 +199,7 @@ private struct LibraryPlaybackPresenter: ViewModifier {
         content
             .fullScreenCover(isPresented: $playback.showsFilmPlayer) {
                 FilmPlayerView()
+                    .modifier(FilmHandoff())
             }
             .fullScreenCover(item: $playback.videoPresentation, onDismiss: { playback.videoDismissed() }) { presentation in
                 TVVideoPlayerView(
@@ -202,6 +216,7 @@ private struct LibraryPlaybackPresenter: ViewModifier {
                 )
                 // A new episode is a new player, not an update of this one.
                 .id(presentation.id)
+                .libraryHandoff(itemId: presentation.item.id, title: presentation.item.title, playing: true)
             }
         #else
         content

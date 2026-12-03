@@ -123,7 +123,12 @@ struct LibraryTabRootView: View {
             await LibraryDownloads.shared.refreshPolicy()
             await model.start()
             await openAutoOpenItemIfRequested()
+            await openHandoffIfRequested()
         }
+        .onReceive(NotificationCenter.default.publisher(for: .libraryHandoffArrived)) { _ in
+            Task { await openHandoffIfRequested() }
+        }
+        .refreshesLibraryOnForeground()
         // Up Next's positions and badges follow every watch, wherever its
         // player ran (see `LibraryWatchState`).
         .onChange(of: LibraryWatchState.shared.revision) {
@@ -137,6 +142,18 @@ struct LibraryTabRootView: View {
         .onChange(of: LibraryDownloads.shared.isOffline) {
             Task { await model.refresh() }
         }
+    }
+
+    /// A title continued from another device (`LibraryHandoff`): playing
+    /// resumes from the server's position, otherwise its page opens.
+    private func openHandoffIfRequested() async {
+        guard let request = LibraryHandoff.take(), let library = LibraryService.current(),
+              let item = try? await library.item(id: request.itemId)
+        else { return }
+        windowModel.libraryShowsMusic = false
+        windowModel.libraryPath = NavigationPath()
+        windowModel.libraryPath.append(item)
+        if request.play { await playback.play(item) }
     }
 
     /// DEBUG-only counterpart to tvOS's `tvLibraryAutoOpenItemId`:
