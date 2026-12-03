@@ -188,6 +188,7 @@ struct LibraryHomeContentView: View {
                         if !home.featured.isEmpty {
                             LibraryHeroCarousel(featured: home.featured, playback: playback)
                         }
+                        ContinueElsewhereRow(playback: playback)
                         ForEach(home.shelves) { shelf in
                             LibraryShelfRow(shelf: shelf, playback: playback)
                         }

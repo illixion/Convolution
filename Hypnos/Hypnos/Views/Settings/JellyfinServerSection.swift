@@ -90,6 +90,7 @@ struct JellyfinServerSection: View {
 
         SkipMarkersSection()
         LibraryFilePlaybackSection()
+        HandoffSettingsSection()
     }
 
     private func signIn() async {
@@ -112,6 +113,22 @@ struct LibraryFilePlaybackSection: View {
                 Toggle("Play MKV Files on This Device", isOn: $remuxesOnDevice)
             } footer: {
                 Text("Reads a title's MKV file from the server in pieces and repackages it here, losslessly, keeping its original timing through pauses and interruptions. Includes every audio track and the original sound. A file this device can't repackage still plays through the server.")
+            }
+        }
+    }
+}
+
+/// Convolution's own Handoff over the Jellyfin server (`ServerHandoff`): on by
+/// default, since the server is the user's own and already gets progress reports.
+struct HandoffSettingsSection: View {
+    @AppStorage(ServerHandoff.enabledKey, store: HypnosDefaults.store) private var enabled = true
+
+    var body: some View {
+        if LibraryService.isAvailable {
+            Section {
+                Toggle("Continue on Other Devices", isOn: $enabled)
+            } footer: {
+                Text("While something plays, this device tells your Jellyfin server what it is (a title, a link or a position, nothing else, forgotten after a minute and a half), so your other devices can offer to continue it. Works on Apple TV, where Apple's Handoff doesn't. Needs the Convolution plugin on the server for YouTube, Stash and web videos; Library titles work without it.")
             }
         }
     }

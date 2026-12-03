@@ -13,11 +13,12 @@
    as the `hypnos://` link that reopens it, with `t=` for where it was. A file
    on the device is never advertised (`target(forVideo:position:)`).
 
- **tvOS takes no part.** Apple documents Handoff for iOS, watchOS, macOS and
- visionOS; an Apple TV neither offers nor receives it (the API compiles
- there, which proves nothing). Its parity is the server: Library screens
- reload when the app comes back to the foreground, so Up Next and the resume
- buttons show what another device watched.
+ **tvOS takes no part in Apple's Handoff.** Apple documents it for iOS,
+ watchOS, macOS and visionOS; an Apple TV neither offers nor receives it (the
+ API compiles there, which proves nothing). The user's own server covers it:
+ `ServerHandoff` publishes the same targets through the Jellyfin plugin and
+ `ContinueElsewhereRow` offers them on the Library home, on every platform.
+ Library screens also reload when the app returns to the foreground.
 
  One modifier, never an `if` around the content: wrapped around a whole
  player, a branch would change the player's structural identity and tear its
@@ -185,21 +186,35 @@ private struct LibraryForegroundRefresh: ViewModifier {
 
 /// What a film or video window advertises. `body` has one shape whatever the
 /// target is.
+///
+/// Two channels from one target: Apple's Handoff (`handoff(_:)`, a no-op on
+/// tvOS) and the user's own server (`ServerHandoff`, every platform), which
+/// is renewed every 10 s while the player is open and cleared when it closes.
 struct PlayerHandoff: ViewModifier {
     let target: (_ position: Double) -> LibraryHandoff.Target?
     let playhead: () -> Double
     /// Seconds, refreshed every few seconds rather than on every playhead
     /// tick: the activity is saved again only when this changes.
     @State private var position: Double = 0
+    @State private var player = UUID()
 
     func body(content: Content) -> some View {
         content
             .handoff(target(position))
             .task {
+                var first = true
                 while !Task.isCancelled {
-                    try? await Task.sleep(for: .seconds(10))
-                    position = (playhead() / 5).rounded(.down) * 5
+                    try? await Task.sleep(for: .seconds(first ? 3 : 10))
+                    first = false
+                    let now = playhead()
+                    position = (now / 5).rounded(.down) * 5
+                    if let target = target(now) {
+                        await ServerHandoff.shared.publish(target, position: now, by: player)
+                    }
                 }
+            }
+            .onDisappear { [player] in
+                Task { await ServerHandoff.shared.stop(player: player) }
             }
     }
 }

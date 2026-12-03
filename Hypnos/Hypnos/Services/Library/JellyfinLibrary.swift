@@ -219,9 +219,25 @@ private struct JFSession: Decodable {
         let HardwareAccelerationType: String?
         let TranscodeReasons: [String]?
     }
+    struct PlayState: Decodable { let PositionTicks: Int64?; let IsPaused: Bool? }
     let DeviceId: String?
+    let DeviceName: String?
+    let UserId: String?
+    let LastActivityDate: String?
+    let PlayState: PlayState?
     let NowPlayingItem: Item?
     let TranscodingInfo: Transcoding?
+}
+
+/// One of the signed-in user's other devices, playing (`HandoffPeer`).
+/// The plugin's `Handoff` routes answer PascalCase JSON, read as camelCase.
+private struct JFHandoffEntry: Decodable {
+    struct Target: Decodable { let kind: String; let itemId: String?; let link: String?; let title: String? }
+    let deviceId: String
+    let deviceName: String
+    let target: Target
+    let positionSeconds: Double
+    let updatedAt: Date
 }
 
 private struct JFPlaybackInfo: Decodable {
@@ -1959,6 +1975,93 @@ actor JellyfinLibrary: MediaServerLibrary {
         }
     }
 
+    // MARK: - Handoff (the plugin's own routes, with /Sessions as the fallback)
+
+    /// Tells the server what this device is playing, so the user's other
+    /// devices can offer to carry on (`ServerHandoff`). False when the
+    /// server has no Handoff route (an older plugin) or refused it.
+    @discardableResult
+    func publishHandoff(kind: String, itemId: String?, link: URL?, title: String, positionSeconds: Double) async -> Bool {
+        var target: [String: Any] = ["kind": kind, "title": title]
+        if let itemId { target["itemId"] = itemId }
+        if let link { target["link"] = link.absoluteString }
+        let body: [String: Any] = [
+            "deviceId": JellyfinClientIdentity.deviceId,
+            "deviceName": JellyfinClientIdentity.deviceName,
+            "target": target,
+            "positionSeconds": positionSeconds,
+        ]
+        return await sendHandoff(method: "PUT", path: "Handoff", body: body)
+    }
+
+    /// Playback stopped here.
+    func clearHandoff() async {
+        let id = JellyfinClientIdentity.deviceId
+        await sendHandoff(method: "DELETE", path: "Handoff/\(id)", body: nil)
+    }
+
+    @discardableResult
+    private func sendHandoff(method: String, path: String, body: [String: Any]?) async -> Bool {
+        var request = URLRequest(url: baseURL.appending(path: path))
+        request.httpMethod = method
+        request.timeoutInterval = 8
+        request.setValue(JellyfinClientIdentity.authorizationHeader(token: authHeaderToken), forHTTPHeaderField: "Authorization")
+        if let body {
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = try? JSONSerialization.data(withJSONObject: body)
+        }
+        guard let (_, response) = try? await URLSession.shared.data(for: request) else { return false }
+        return (200..<300).contains((response as? HTTPURLResponse)?.statusCode ?? -1)
+    }
+
+    /// What the user's other devices are playing. The plugin's list when the
+    /// server has it (every kind of media); otherwise Jellyfin's own
+    /// `/Sessions`, which only knows Library titles.
+    func handoffPeers() async -> [HandoffPeer] {
+        let me = JellyfinClientIdentity.deviceId
+        let decoder = JSONDecoder()
+        // Jellyfin serialises a plugin's answers PascalCase (verified against 12.2); read either.
+        decoder.keyDecodingStrategy = .custom { keys in
+            let name = keys.last?.stringValue ?? ""
+            return HandoffKey(stringValue: name.prefix(1).lowercased() + name.dropFirst())
+        }
+        decoder.dateDecodingStrategy = .custom { decoder in
+            let raw = try decoder.singleValueContainer().decode(String.self)
+            let formatter = ISO8601DateFormatter()
+            formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            if let date = formatter.date(from: raw) { return date }
+            formatter.formatOptions = [.withInternetDateTime]
+            return formatter.date(from: raw) ?? Date()
+        }
+        var request = URLRequest(url: baseURL.appending(path: "Handoff").appending(queryItems: [.init(name: "exceptDevice", value: me)]))
+        request.timeoutInterval = 8
+        request.setValue(JellyfinClientIdentity.authorizationHeader(token: authHeaderToken), forHTTPHeaderField: "Authorization")
+        if let (data, response) = try? await URLSession.shared.data(for: request),
+           (response as? HTTPURLResponse)?.statusCode == 200,
+           let entries = try? decoder.decode([JFHandoffEntry].self, from: data) {
+            return entries.compactMap { entry in
+                let target: HandoffPeer.Target
+                switch entry.target.kind {
+                case "item": guard let id = entry.target.itemId else { return nil }; target = .item(id)
+                case "link": guard let raw = entry.target.link, let url = URL(string: raw), url.scheme == "hypnos" else { return nil }; target = .link(url)
+                default: return nil
+                }
+                return HandoffPeer(deviceId: entry.deviceId, deviceName: entry.deviceName, target: target,
+                                   title: entry.target.title ?? "", positionSeconds: entry.positionSeconds, updatedAt: entry.updatedAt)
+            }
+        }
+        // No plugin route: Jellyfin's own list of devices playing something.
+        guard let sessions: [JFSession] = try? await get("Sessions") else { return [] }
+        let user = try? await resolveUserId()
+        return sessions.compactMap { session in
+            guard let id = session.NowPlayingItem?.Id, let device = session.DeviceId, device != me,
+                  session.UserId == nil || session.UserId == user else { return nil }
+            return HandoffPeer(deviceId: device, deviceName: session.DeviceName ?? "", target: .item(id), title: "",
+                               positionSeconds: Double(session.PlayState?.PositionTicks ?? 0) / 10_000_000,
+                               updatedAt: Date())
+        }
+    }
+
     private func sendState(path: String, set: Bool) async throws {
         var request = URLRequest(url: baseURL.appending(path: path))
         request.httpMethod = set ? "POST" : "DELETE"
@@ -1967,4 +2070,30 @@ actor JellyfinLibrary: MediaServerLibrary {
         let status = (response as? HTTPURLResponse)?.statusCode ?? -1
         guard status == 200 || status == 204 else { throw JellyfinLibraryError.http(path: path, status: status) }
     }
+}
+
+/// A coding key made from any string, for `keyDecodingStrategy`.
+private struct HandoffKey: CodingKey {
+    var stringValue: String
+    var intValue: Int? { nil }
+    init(stringValue: String) { self.stringValue = stringValue }
+    init?(intValue: Int) { nil }
+}
+
+/// Another of the user's devices, playing something this one can carry on.
+struct HandoffPeer: Identifiable, Equatable, Sendable {
+    enum Target: Equatable, Sendable {
+        /// A Library title: resumes from the server's saved position.
+        case item(String)
+        /// Any other media, as the `hypnos://` link that reopens it (with `t=`).
+        case link(URL)
+    }
+
+    var id: String { deviceId }
+    let deviceId: String
+    let deviceName: String
+    let target: Target
+    let title: String
+    let positionSeconds: Double
+    let updatedAt: Date
 }

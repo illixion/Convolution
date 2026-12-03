@@ -79,6 +79,8 @@ private struct TVLibraryHomeContent: View {
                             .id(TVLibraryHero.scrollID)
                             .focusSection()
                         }
+                        ContinueElsewhereRow(playback: playback)
+                            .focusSection()
                         ForEach(home.shelves) { shelf in
                             TVLibraryShelfRow(shelf: shelf, playback: playback,
                                               firstItemFocus: shelf.id == home.shelves.first?.id ? $firstShelfFocused : nil)

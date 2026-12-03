@@ -13,6 +13,8 @@
    activity counters; Library metadata edits and Jellyfin playlist changes;
    installing or restarting anything on a server (Intro Skipper setup);
    deleting local or Photos files.
+ - Handoff presence (`ServerHandoff`: what this device is playing, held 90 s
+   in the server's memory) is not library data and is allowed on tvOS.
 
  It is checked twice: the UI hides or disables the control (so nobody sees a
  button that can't work), and the mutating entry points call `require()`

@@ -483,9 +483,14 @@ mutating entry points call `MutationPolicy.require()` (`StashAPIClient`, `Jellyf
 `MediaQuickActions.delete`), so a missed menu, a debug endpoint or a link can't get through. A new mutating call on any
 shared path must do the same. Judgment calls: activity counters (O counter) count as data, so they are off.
 
-**tvOS has no Handoff.** Apple documents it for iOS, watchOS, macOS and visionOS; an Apple TV neither offers nor
-receives it, so none of `LibraryHandoff` runs here. Parity is the server: `refreshesLibraryOnForeground()` reloads the
-Library when the app returns to `.active`, so Up Next and Resume show what another device watched.
+**tvOS has no Apple Handoff** (documented for iOS, watchOS, macOS and visionOS only), so none of `LibraryHandoff` runs
+here. Its replacement is the user's own server, `Services/Handoff/ServerHandoff.swift` and the plugin's `Handoff`
+routes (`JellyfinPlugin/README.md`): every player (`PlayerHandoff`, in `TVVideoPlayerView` and `FilmPlayerView` too)
+publishes what it plays every 10 s, and `ContinueElsewhereRow` at the top of the Library home offers what the user's
+other devices are playing: a Library title resumes from the server position, anything else (YouTube, Stash, streams)
+reopens from its `hypnos://` link. Automatic, with a switch in Settings → Jellyfin (`handoff.server.enabled`). Presence
+is not library data, so `MutationPolicy` allows it. `refreshesLibraryOnForeground()` also reloads the Library when the
+app returns to `.active`.
 
 **Gaps against iOS** (2026-12-03 inventory; sleep timer, equalizer, subtitles, AI captions, On This Device and Device Setup
 are all already here): the Library's **Music** section (the engine is portable, the views are touch-shaped: a

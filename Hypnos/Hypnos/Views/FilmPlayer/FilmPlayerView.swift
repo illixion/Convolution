@@ -153,7 +153,7 @@ struct FilmPlayerView: View {
             .modifier(PlayerHandoff(target: { _ in
                 guard let item = session.loadedItem, !item.id.hasPrefix("local:") else { return nil }
                 return .libraryItem(id: item.id, title: item.name, playing: true)
-            }, playhead: { 0 }))
+            }, playhead: { session.player.currentTime }))
             #if os(visionOS)
             .modifier(PictureCompareOpener())
             #endif

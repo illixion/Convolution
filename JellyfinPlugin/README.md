@@ -738,7 +738,7 @@ Convolution device a private one over the server (`HandoffService`, `HandoffCont
 - `GET /Handoff?exceptDevice=ID`: what the signed-in user's *other* devices are playing, newest first.
 
 Per user, **memory only** (a restart forgets it), entries expire 90 s after their last renewal, at most 16 devices per user.
-A client that gets 404 (an older plugin) falls back to Jellyfin's own `/Sessions` for Library titles.
+Answers are PascalCase (Jellyfin's JSON options; verified on 12.2). A client that gets 404 (an older plugin) falls back to Jellyfin's own `/Sessions` for Library titles.
 `dotnet run --project HandoffCheck` checks the store.
 
 ## Cache and sessions

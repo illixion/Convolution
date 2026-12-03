@@ -144,6 +144,9 @@ struct TVVideoPlayerView: View {
         #endif
     }
 
+    /// Where playback is, for `PlayerHandoff` (the user's own server shows it to their other devices).
+    @State private var handoffPosition = HandoffPlayhead()
+
     var body: some View {
         Group {
             if let resolvedURL {
@@ -159,7 +162,10 @@ struct TVVideoPlayerView: View {
                                                       },
                                                       quality: quality, rating: rating,
                                                       displayCriteria: displayCriteria,
-                                                      onProgress: onProgress, onPlayedToEnd: onPlayedToEnd) {
+                                                      onProgress: { position, duration, paused in
+                                                          handoffPosition.value = position
+                                                          onProgress(position, duration, paused)
+                                                      }, onPlayedToEnd: onPlayedToEnd) {
                     playbackFailed()
                 }
                 .ignoresSafeArea()
@@ -184,6 +190,8 @@ struct TVVideoPlayerView: View {
                     .onExitCommand { dismiss() }
             }
         }
+        .modifier(PlayerHandoff(target: { LibraryHandoff.target(forVideo: video, position: $0) },
+                                playhead: { handoffPosition.value }))
         .task {
             quality.onSwitch = { url in resolvedURL = url }
             await resolve()
@@ -1170,3 +1178,9 @@ private final class CaptionQueuePlayer: AVQueuePlayer, @unchecked Sendable {
     }
 }
 #endif
+
+/// The playhead as the player last reported it, readable without observing it.
+@MainActor
+final class HandoffPlayhead {
+    var value: Double = 0
+}
