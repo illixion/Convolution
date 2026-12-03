@@ -117,7 +117,8 @@ final class IntroSkipperSetup {
     /// has no provider and the episode Play starts has no markers either
     /// (no named chapters). Stays quiet once the user said so.
     func suggestsInstall(for episode: LibraryItem?) async -> Bool {
-        guard let episode, !HypnosDefaults.store.bool(forKey: Self.hintDismissedKey),
+        guard MutationPolicy.allowsDestructiveChanges, let episode,
+              !HypnosDefaults.store.bool(forKey: Self.hintDismissedKey),
               let library = LibraryService.current() else { return false }
         await refresh()
         guard suggestsInstall else { return false }
@@ -141,6 +142,7 @@ final class IntroSkipperSetup {
     /// Adds the plugin's repository to the server (once) and installs the
     /// build the repository offers for the server's Jellyfin version.
     func install() async {
+        guard MutationPolicy.allowsDestructiveChanges else { return }
         guard work == nil, let http = server() else { return }
         work = .installing
         error = nil
@@ -182,6 +184,7 @@ final class IntroSkipperSetup {
     /// Restarts Jellyfin so it loads the plugin, and waits for it to answer
     /// again (about half a minute on the dev instance).
     func restartServer() async {
+        guard MutationPolicy.allowsDestructiveChanges else { return }
         guard work == nil, let http = server() else { return }
         work = .restarting
         error = nil
@@ -206,6 +209,7 @@ final class IntroSkipperSetup {
 
     /// Runs the analysis now instead of at its nightly time.
     func startAnalysis() async {
+        guard MutationPolicy.allowsDestructiveChanges else { return }
         guard work == nil, let http = server() else { return }
         work = .startingAnalysis
         error = nil

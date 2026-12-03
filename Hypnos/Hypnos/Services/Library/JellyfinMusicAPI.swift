@@ -170,6 +170,7 @@ extension JellyfinLibrary {
 
     @discardableResult
     func createMusicPlaylist(name: String, itemIDs: [String]) async throws -> String {
+        try MutationPolicy.require()
         try requireUser()
         let data = try await http.data("Playlists", method: "POST", body: try musicJSON([
             "Name": name, "Ids": itemIDs, "MediaType": "Audio", "IsPublic": false,
@@ -179,6 +180,7 @@ extension JellyfinLibrary {
     }
 
     func addToMusicPlaylist(id: String, itemIDs: [String]) async throws {
+        try MutationPolicy.require()
         try requireUser()
         let userID = try await resolveUserId()
         // Long lists would overrun a URL; Jellyfin takes the ids as a comma-separated query value.
@@ -190,6 +192,7 @@ extension JellyfinLibrary {
     }
 
     func removeFromMusicPlaylist(id: String, entryIDs: [String]) async throws {
+        try MutationPolicy.require()
         try requireUser()
         _ = try await http.data("Playlists/\(id)/Items", query: [
             .init(name: "entryIds", value: entryIDs.joined(separator: ",")),
@@ -197,17 +200,20 @@ extension JellyfinLibrary {
     }
 
     func moveMusicPlaylistItem(playlistID: String, entryID: String, to index: Int) async throws {
+        try MutationPolicy.require()
         try requireUser()
         _ = try await http.data("Playlists/\(playlistID)/Items/\(entryID)/Move/\(max(0, index))", method: "POST")
     }
 
     func renameMusicPlaylist(id: String, name: String) async throws {
+        try MutationPolicy.require()
         try requireUser()
         _ = try await http.data("Playlists/\(id)", method: "POST", body: try musicJSON(["Name": name]))
     }
 
     /// Deletes a playlist (never a song: Jellyfin's `DELETE Items/{id}` removes the file from disk).
     func deleteMusicPlaylist(id: String) async throws {
+        try MutationPolicy.require()
         try requireUser()
         _ = try await http.data("Items/\(id)", method: "DELETE")
     }
@@ -232,11 +238,13 @@ extension JellyfinLibrary {
     }
 
     func saveMusicItem(id: String, json: Data) async throws {
+        try MutationPolicy.require()
         _ = try await http.data("Items/\(id)", method: "POST", body: json)
     }
 
     /// Re-read the item's files. Fields locked by an earlier edit keep their edited value.
     func refreshMusicMetadata(id: String, replaceAll: Bool) async throws {
+        try MutationPolicy.require()
         _ = try await http.data("Items/\(id)/Refresh", query: [
             .init(name: "metadataRefreshMode", value: "FullRefresh"),
             .init(name: "imageRefreshMode", value: "None"),

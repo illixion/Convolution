@@ -34,15 +34,8 @@ enum MediaDeletion: Equatable {
     case photosLibrary(localIdentifier: String)
     case localFile(URL)
 
-    /// Nothing can be deleted from a TV: it has no lock screen, so anyone
-    /// holding the remote would be able to delete the library's media.
-    static var isAvailable: Bool {
-        #if os(tvOS)
-        false
-        #else
-        true
-        #endif
-    }
+    /// Nothing can be deleted from a TV (`MutationPolicy`).
+    static var isAvailable: Bool { MutationPolicy.allowsDestructiveChanges }
 
     static func forImage(_ image: GalleryImage) -> MediaDeletion? {
         guard isAvailable else { return nil }
@@ -161,7 +154,7 @@ final class MediaQuickActions {
     /// Deletes `target` and drops it from the app's lists. `deleteFile` only
     /// matters for Stash, where the alternative is removing the entry alone.
     func delete(_ target: MediaQuickActionTarget, deleteFile: Bool, appModel: AppModel) async {
-        guard let deletion = target.deletion else { return }
+        guard MutationPolicy.allowsDestructiveChanges, let deletion = target.deletion else { return }
         do {
             switch deletion {
             case .stash(let id):

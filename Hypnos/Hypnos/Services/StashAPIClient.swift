@@ -851,6 +851,7 @@ actor StashAPIClient {
     }
 
     func incrementImageOCounter(imageId: String) async throws -> Int {
+        try MutationPolicy.require()
         let mutation = """
         mutation ImageIncrementO($id: ID!) {
             imageIncrementO(id: $id)
@@ -862,6 +863,7 @@ actor StashAPIClient {
     }
 
     func decrementImageOCounter(imageId: String) async throws -> Int {
+        try MutationPolicy.require()
         let mutation = """
         mutation ImageDecrementO($id: ID!) {
             imageDecrementO(id: $id)
@@ -912,6 +914,7 @@ actor StashAPIClient {
     }
 
     func incrementSceneOCounter(sceneId: String) async throws -> Int {
+        try MutationPolicy.require()
         let mutation = """
         mutation SceneIncrementO($id: ID!) {
             sceneIncrementO(id: $id)
@@ -923,6 +926,7 @@ actor StashAPIClient {
     }
 
     func decrementSceneOCounter(sceneId: String) async throws -> Int {
+        try MutationPolicy.require()
         let mutation = """
         mutation SceneDecrementO($id: ID!) {
             sceneDecrementO(id: $id)
@@ -1234,6 +1238,7 @@ actor StashAPIClient {
                      details: String? = nil, photographer: String? = nil, rating100: Int? = nil,
                      studioId: String? = nil, performerIds: [String]? = nil, tagIds: [String]? = nil,
                      galleryIds: [String]? = nil, urls: [String]? = nil, organized: Bool? = nil) async throws {
+        try MutationPolicy.require()
         let mutation = """
         mutation ImageUpdate($input: ImageUpdateInput!) {
             imageUpdate(input: $input) {
@@ -1265,6 +1270,7 @@ actor StashAPIClient {
                      details: String? = nil, director: String? = nil, rating100: Int? = nil,
                      studioId: String? = nil, performerIds: [String]? = nil, tagIds: [String]? = nil,
                      galleryIds: [String]? = nil, urls: [String]? = nil, organized: Bool? = nil) async throws {
+        try MutationPolicy.require()
         let mutation = """
         mutation SceneUpdate($input: SceneUpdateInput!) {
             sceneUpdate(input: $input) {
@@ -1313,6 +1319,7 @@ actor StashAPIClient {
     }
 
     func destroyImage(id: String, deleteFile: Bool = false, deleteGenerated: Bool = true) async throws {
+        try MutationPolicy.require()
         let mutation = """
         mutation ImageDestroy($input: ImageDestroyInput!) {
             imageDestroy(input: $input)
@@ -1329,6 +1336,7 @@ actor StashAPIClient {
     }
 
     func destroyScene(id: String, deleteFile: Bool = false, deleteGenerated: Bool = true) async throws {
+        try MutationPolicy.require()
         let mutation = """
         mutation SceneDestroy($input: SceneDestroyInput!) {
             sceneDestroy(input: $input)
@@ -1345,6 +1353,7 @@ actor StashAPIClient {
     }
 
     func destroyImages(ids: [String], deleteFile: Bool = false, deleteGenerated: Bool = true) async throws {
+        try MutationPolicy.require()
         let mutation = """
         mutation ImagesDestroy($input: ImagesDestroyInput!) {
             imagesDestroy(input: $input)
@@ -1361,6 +1370,7 @@ actor StashAPIClient {
     }
 
     func destroyScenes(ids: [String], deleteFile: Bool = false, deleteGenerated: Bool = true) async throws {
+        try MutationPolicy.require()
         let mutation = """
         mutation ScenesDestroy($input: ScenesDestroyInput!) {
             scenesDestroy(input: $input)
