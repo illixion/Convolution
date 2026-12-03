@@ -150,9 +150,10 @@ struct FilmPlayerView: View {
 
     var body: some View {
         content
-            #if !os(tvOS)
-            .modifier(FilmHandoff())
-            #endif
+            .modifier(PlayerHandoff(target: { _ in
+                guard let item = session.loadedItem, !item.id.hasPrefix("local:") else { return nil }
+                return .libraryItem(id: item.id, title: item.name, playing: true)
+            }, playhead: { 0 }))
             #if os(visionOS)
             .modifier(PictureCompareOpener())
             #endif

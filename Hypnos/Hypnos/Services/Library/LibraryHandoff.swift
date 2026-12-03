@@ -1,28 +1,30 @@
 /*
- Hypnos - Library feature: Handoff and coming back to the foreground
+ Hypnos - Handoff, and Library screens coming back to the foreground
 
- **Handoff.** A Library title being watched or looked at is advertised as an
- `NSUserActivity` (`LibraryHandoff.activityType`) carrying only the Jellyfin
- item id and whether it is playing. Another device of the same iCloud account
- that continues it opens the Library at that title: playing resumes from the
- server's saved position (every player reports progress to Jellyfin, so the
- server, not the activity, is the source of truth for where), browsing opens
- the detail page. The activity never carries the server address or a token:
- the receiving device uses its own Library sign-in, and an activity for an
- item its server doesn't know simply finds nothing.
+ **Handoff (iOS, iPadOS, macOS, visionOS).** What is being watched or looked
+ at is advertised as an `NSUserActivity` (`LibraryHandoff.activityType`); a
+ device of the same iCloud account that continues it opens the same thing.
+ Two shapes, both small and transient (no server address, no token: the
+ receiving device uses its own sign-in):
 
- Receiving: `.continuesLibraryHandoff(openLibrary:)` on a root view stores the
- request in `LibraryHandoff.pending` and switches to the Library tab; the
- Library root consumes it (`LibraryHandoff.take()`), so a cold launch, where
- the Library isn't built yet when the activity arrives, works the same way.
+ - `.libraryItem`: a Jellyfin title by id. Playing resumes from the server's
+   saved position (every player reports progress), so nothing else travels.
+ - `.link`: any other remote media (YouTube, a Stash scene, a direct stream)
+   as the `hypnos://` link that reopens it, with `t=` for where it was. A file
+   on the device is never advertised (`target(forVideo:position:)`).
 
- **Foreground.** A Library screen shows what it loaded when it last appeared,
- and another device can watch in the meantime (an Apple TV waking up showed
- whatever it played last until the tab was left and re-entered). Coming back
- to `.active` bumps `LibraryWatchState`, which every screen already reloads on.
+ **tvOS takes no part.** Apple documents Handoff for iOS, watchOS, macOS and
+ visionOS; an Apple TV neither offers nor receives it (the API compiles
+ there, which proves nothing). Its parity is the server: Library screens
+ reload when the app comes back to the foreground, so Up Next and the resume
+ buttons show what another device watched.
+
+ One modifier, never an `if` around the content: wrapped around a whole
+ player, a branch would change the player's structural identity and tear its
+ state down when the branch flipped. `handoff(_:)` always applies the same
+ `userActivity(isActive:)`, and a nil target just turns it off.
  */
 
-import Observation
 import SwiftUI
 
 extension Notification.Name {
@@ -35,15 +37,20 @@ enum LibraryHandoff {
     private static let playingKey = "playing"
     private static let urlKey = "url"
 
-    /// A Library title (`itemId`), or any other remote media as the
-    /// `hypnos://` link that opens it (`url`: YouTube, a Stash scene, a
-    /// direct stream; never a file on the device).
+    /// What a screen advertises.
+    enum Target: Equatable {
+        case libraryItem(id: String, title: String, playing: Bool)
+        case link(URL, title: String)
+    }
+
+    /// A Library title continued from another device, waiting for the Library
+    /// screen to take it (a cold launch builds that screen after the activity
+    /// has arrived).
     struct Request: Equatable {
         let itemId: String
         let play: Bool
     }
 
-    /// The last request not yet taken by a Library screen.
     @MainActor private(set) static var pending: Request?
 
     @MainActor
@@ -52,101 +59,112 @@ enum LibraryHandoff {
         return pending
     }
 
-    /// Handles a continued activity. A Library title is left in `pending` for
-    /// the Library screen; remote media of any other kind comes back as the
-    /// link to open.
+    enum Receipt { case library, open(URL), ignored }
+
     @MainActor
     static func receive(_ activity: NSUserActivity) -> Receipt {
         if let raw = activity.userInfo?[urlKey] as? String, let url = URL(string: raw),
            url.scheme?.lowercased() == "hypnos" {
             return .open(url)
         }
-        return receiveLibraryItem(activity) ? .library : .ignored
-    }
-
-    enum Receipt { case library, open(URL), ignored }
-
-    @MainActor
-    private static func receiveLibraryItem(_ activity: NSUserActivity) -> Bool {
-        guard let id = activity.userInfo?[itemKey] as? String, !id.isEmpty else { return false }
+        guard let id = activity.userInfo?[itemKey] as? String, !id.isEmpty else { return .ignored }
         pending = Request(itemId: id, play: (activity.userInfo?[playingKey] as? Bool) ?? false)
         NotificationCenter.default.post(name: .libraryHandoffArrived, object: nil)
-        return true
+        return .library
     }
 
-    /// Remote media that isn't a Library title: `link` is the `hypnos://` URL
-    /// that reopens it (with `t=` for where it was).
     @MainActor
-    static func fill(_ activity: NSUserActivity, link: URL, title: String) {
-        activity.title = title
-        activity.userInfo = [urlKey: link.absoluteString, playingKey: true]
+    static func fill(_ activity: NSUserActivity, _ target: Target) {
+        switch target {
+        case .libraryItem(let id, let title, let playing):
+            activity.title = title
+            activity.userInfo = [itemKey: id, playingKey: playing]
+        case .link(let url, let title):
+            activity.title = title
+            activity.userInfo = [urlKey: url.absoluteString, playingKey: true]
+        }
         activity.isEligibleForHandoff = true
         activity.isEligibleForSearch = false
         activity.needsSave = true
     }
 
-    /// The link for media from a Stash server, YouTube or another remote
-    /// stream; nil for a file on this device or anything this build can't reopen.
-    static func link(forVideo video: GalleryVideo, position: Double) -> URL? {
+    /// The target for a video playing in a window: a Library title by id,
+    /// otherwise the link that reopens it. nil for a file on this device and
+    /// for anything this build can't reopen.
+    @MainActor
+    static func target(forVideo video: GalleryVideo, position: Double) -> Target? {
+        let title = video.title ?? ""
+        if let itemId = LibraryPlaybackCoordinator.jellyfinItemId(fromVideoIdentity: video.identity) {
+            return .libraryItem(id: itemId, title: title, playing: true)
+        }
         var items: [URLQueryItem] = []
         let host: String
-        #if HYPNOS_YOUTUBE
-        if let id = YouTubeVideoID(videoIdentity: video.identity) {
-            host = "play"
-            items.append(URLQueryItem(name: "url", value: id.watchURL.absoluteString))
-        } else if let stash = video.stashId, video.identity == stash {
-            host = "scene"
-            items.append(URLQueryItem(name: "id", value: stash))
-        } else if video.identity.hasPrefix("stream:"), isRemote(video.streamURL) {
-            host = "play"
-            items.append(URLQueryItem(name: "url", value: video.streamURL.absoluteString))
-        } else { return nil }
-        #else
         if let stash = video.stashId, video.identity == stash {
             host = "scene"
             items.append(URLQueryItem(name: "id", value: stash))
-        } else if video.identity.hasPrefix("stream:"), isRemote(video.streamURL) {
+        } else if let page = webPage(forVideo: video) {
             host = "play"
-            items.append(URLQueryItem(name: "url", value: video.streamURL.absoluteString))
-        } else { return nil }
-        #endif
+            items.append(URLQueryItem(name: "url", value: page.absoluteString))
+        } else {
+            return nil
+        }
         if position > 1 { items.append(URLQueryItem(name: "t", value: String(Int(position)))) }
         var comps = URLComponents()
         comps.scheme = "hypnos"
         comps.host = host
         comps.queryItems = items
-        return comps.url
+        return comps.url.map { .link($0, title: title) }
     }
 
-    private static func isRemote(_ url: URL) -> Bool {
-        guard let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https",
-              let host = url.host?.lowercased() else { return false }
-        return host != "127.0.0.1" && host != "localhost" && host != "::1"
-    }
-
-    @MainActor
-    static func fill(_ activity: NSUserActivity, itemId: String, title: String, playing: Bool) {
-        activity.title = title
-        activity.userInfo = [itemKey: itemId, playingKey: playing]
-        activity.isEligibleForHandoff = true
-        activity.isEligibleForSearch = false
-        activity.needsSave = true
+    /// The address that reopens a video that isn't Stash's or the Library's.
+    private static func webPage(forVideo video: GalleryVideo) -> URL? {
+        #if HYPNOS_YOUTUBE
+        if let id = YouTubeVideoID(videoIdentity: video.identity) { return id.watchURL }
+        #endif
+        guard video.identity.hasPrefix("stream:"), let scheme = video.streamURL.scheme?.lowercased(),
+              scheme == "http" || scheme == "https",
+              let host = video.streamURL.host?.lowercased(),
+              host != "127.0.0.1", host != "localhost", host != "::1"
+        else { return nil }
+        return video.streamURL
     }
 }
 
 extension View {
-    /// Advertises `itemId` to the user's other devices while this view is on screen.
-    func libraryHandoff(itemId: String, title: String, playing: Bool = false) -> some View {
-        userActivity(LibraryHandoff.activityType) { activity in
-            LibraryHandoff.fill(activity, itemId: itemId, title: title, playing: playing)
+    /// Advertises `target` to the user's other devices while this view is on
+    /// screen; nil advertises nothing. Always the same view structure.
+    func handoff(_ target: LibraryHandoff.Target?) -> some View {
+        #if os(tvOS)
+        self
+        #else
+        userActivity(LibraryHandoff.activityType, isActive: target != nil) { activity in
+            if let target { LibraryHandoff.fill(activity, target) }
         }
+        #endif
     }
 
-    /// Takes a Library title handed off from another device; `openLibrary`
-    /// brings the Library forward (the screen itself then reads
-    /// `LibraryHandoff.take()`).
-    func continuesLibraryHandoff(openLibrary: @escaping @MainActor () -> Void) -> some View {
-        modifier(ContinuesHandoff(openLibrary: openLibrary))
+    /// Takes something handed off from another device. A Library title is
+    /// left for the Library screen (`openLibrary` brings it forward); any
+    /// other link opens through the shared-link handler, once.
+    func continuesHandoff(openLibrary: @escaping @MainActor () -> Void) -> some View {
+        #if os(tvOS)
+        self
+        #else
+        onContinueUserActivity(LibraryHandoff.activityType) { activity in
+            switch LibraryHandoff.receive(activity) {
+            case .library:
+                openLibrary()
+            case .open(let url):
+                // The channel the SceneDelegate uses for shared links: every
+                // mounted `IncomingURLHandler` hears it and the app's
+                // duplicate filter lets one through. Not `openURL`, which can
+                // spawn a scene of its own.
+                NotificationCenter.default.post(name: SceneDelegate.sharedURLNotification, object: url)
+            case .ignored:
+                break
+            }
+        }
+        #endif
     }
 
     /// Reloads Library screens when the app comes back to the foreground.
@@ -165,19 +183,23 @@ private struct LibraryForegroundRefresh: ViewModifier {
     }
 }
 
-private struct ContinuesHandoff: ViewModifier {
-    let openLibrary: @MainActor () -> Void
-    @Environment(\.openURL) private var openURL
+/// What a film or video window advertises. `body` has one shape whatever the
+/// target is.
+struct PlayerHandoff: ViewModifier {
+    let target: (_ position: Double) -> LibraryHandoff.Target?
+    let playhead: () -> Double
+    /// Seconds, refreshed every few seconds rather than on every playhead
+    /// tick: the activity is saved again only when this changes.
+    @State private var position: Double = 0
 
     func body(content: Content) -> some View {
-        content.onContinueUserActivity(LibraryHandoff.activityType) { activity in
-            switch LibraryHandoff.receive(activity) {
-            case .library: openLibrary()
-            // The same route as a shared link, so YouTube, Stash and plain
-            // streams open exactly as they do from the share sheet.
-            case .open(let url): openURL(url)
-            case .ignored: break
+        content
+            .handoff(target(position))
+            .task {
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(10))
+                    position = (playhead() / 5).rounded(.down) * 5
+                }
             }
-        }
     }
 }

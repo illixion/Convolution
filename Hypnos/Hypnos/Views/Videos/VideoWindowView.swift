@@ -738,7 +738,8 @@ struct VideoWindowView: View {
         // changes, and reports a final stop when the window closes — see
         // the coordinator's doc comment for the exact start/progress/stopped
         // sequence this drives.
-        .modifier(VideoHandoff(video: video, windowModel: windowModel))
+        .modifier(PlayerHandoff(target: { LibraryHandoff.target(forVideo: video, position: $0) },
+                                playhead: { windowModel.currentTime }))
         .task(id: video.identity) {
             await windowModel.segmentSkipper.load(videoIdentity: video.identity)
             windowModel.refreshOfferedSegment()
@@ -1215,38 +1216,5 @@ private struct FirstFrameSpinner: View {
                 try? await Task.sleep(for: .milliseconds(250))
                 withAnimation(.easeIn(duration: 0.25)) { shown = true }
             }
-    }
-}
-
-/// What this window plays is advertised to the user's other devices when it
-/// comes from a server or the web: a Library (Jellyfin) title by its id (the
-/// server holds the position), YouTube, a Stash scene or a direct stream as
-/// the link that reopens it at the current position. A file on this device
-/// isn't (`LibraryHandoff`).
-private struct VideoHandoff: ViewModifier {
-    let video: GalleryVideo
-    let windowModel: VideoWindowModel
-    /// Seconds, refreshed every few seconds instead of on every playhead
-    /// tick: the activity is re-saved only when this changes.
-    @State private var position: Double = 0
-
-    func body(content: Content) -> some View {
-        if let itemId = LibraryPlaybackCoordinator.jellyfinItemId(fromVideoIdentity: video.identity) {
-            content.libraryHandoff(itemId: itemId, title: video.title ?? "", playing: true)
-        } else if let link = LibraryHandoff.link(forVideo: video, position: position) {
-            content
-                .userActivity(LibraryHandoff.activityType) { activity in
-                    LibraryHandoff.fill(activity, link: link, title: video.title ?? "")
-                }
-                .task(id: video.identity) {
-                    position = 0
-                    while !Task.isCancelled {
-                        try? await Task.sleep(for: .seconds(10))
-                        position = (windowModel.currentTime / 5).rounded(.down) * 5
-                    }
-                }
-        } else {
-            content
-        }
     }
 }

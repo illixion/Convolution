@@ -52,7 +52,7 @@ struct ContentView: View {
             }
         }
         .animation(.smooth(duration: 0.25), value: windowModel.selectedTab)
-        .continuesLibraryHandoff { windowModel.selectedTab = .library }
+        .continuesHandoff { windowModel.selectedTab = .library }
         // Keep the depth model warm where AI 3D opens by default. Hopping
         // between tabs only changes the declared roles; the warmer's dwell and
         // grace times decide whether anything loads or unloads.

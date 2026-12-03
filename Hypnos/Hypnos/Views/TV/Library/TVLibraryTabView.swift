@@ -35,10 +35,6 @@ struct TVLibraryTabView: View {
             await model.start()
             await openAutoOpenItemIfRequested()
             await openTopShelfItemIfRequested()
-            await openHandoffIfRequested()
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .libraryHandoffArrived)) { _ in
-            Task { await openHandoffIfRequested() }
         }
         .refreshesLibraryOnForeground()
         .onReceive(NotificationCenter.default.publisher(for: .tvTopShelfLibraryPlay)) { notification in
@@ -66,20 +62,6 @@ struct TVLibraryTabView: View {
         else { return }
         path.append(item)
         #endif
-    }
-
-    /// A title continued from another device (`LibraryHandoff`): playing
-    /// resumes from the server's position, otherwise its page opens.
-    private func openHandoffIfRequested() async {
-        guard let request = LibraryHandoff.take(), let library = LibraryService.current(),
-              let item = try? await library.item(id: request.itemId)
-        else { return }
-        if request.play {
-            await playback.play(item)
-        } else {
-            path = NavigationPath()
-            path.append(item)
-        }
     }
 
     private func openTopShelfItemIfRequested() async {

@@ -79,7 +79,7 @@ struct LibraryDetailView: View {
         // window, or over this one in a pushed stack), once the server has it.
         .onChange(of: LibraryWatchState.shared.revision) { Task { await reloadWatchState() } }
         .refreshable { await reloadWatchState() }
-        .libraryHandoff(itemId: item.id, title: (detail ?? item).title)
+        .handoff(.libraryItem(id: item.id, title: (detail ?? item).title, playing: false))
         .confirmationDialog(resumeChoice.map { $0.episodeLabel ?? $0.title } ?? "",
                             isPresented: Binding(get: { resumeChoice != nil }, set: { if !$0 { resumeChoice = nil } }),
                             titleVisibility: .visible) {

@@ -122,7 +122,6 @@ struct TVLibraryDetailView: View {
         .background(Color.black)
         .toolbar(.hidden, for: .navigationBar)
         .defaultFocus($focus, .play)
-        .libraryHandoff(itemId: item.id, title: shown.title)
         .task(id: LibraryService.configurationKey) { await load() }
         .skipMarkersSetupSheet(isPresented: $settingUpSkipMarkers) { showsSkipHint = $0 }
         .onChange(of: LibraryWatchState.shared.revision) {
