@@ -726,6 +726,21 @@ chunks, the whole track and a range, and every pair read through the chunks
 equal to the whole file's (Vergence's `aServersChunksGiveTheWholeTracksFields`,
 `VERGENCE_TEST_CHUNKS`).
 
+## Handoff (Convolution's own)
+
+Apple's Handoff works only between iOS, macOS and visionOS devices, and never on Apple TV. The plugin gives every
+Convolution device a private one over the server (`HandoffService`, `HandoffController`):
+
+- `PUT /Handoff` `{deviceId, deviceName, target: {kind, itemId, link, title}, positionSeconds}`: a device says what it is
+  playing. `kind` is `item` (a Jellyfin item id) or `link` (a `hypnos://` link: YouTube, a Stash scene, a direct stream).
+  Sent every ~10 s while playing. 400 for anything else, so a peer is never handed an arbitrary URL.
+- `DELETE /Handoff/{deviceId}`: playback stopped.
+- `GET /Handoff?exceptDevice=ID`: what the signed-in user's *other* devices are playing, newest first.
+
+Per user, **memory only** (a restart forgets it), entries expire 90 s after their last renewal, at most 16 devices per user.
+A client that gets 404 (an older plugin) falls back to Jellyfin's own `/Sessions` for Library titles.
+`dotnet run --project HandoffCheck` checks the store.
+
 ## Cache and sessions
 
 ```

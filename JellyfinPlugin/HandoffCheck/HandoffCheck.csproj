@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    A self-checking console for HandoffService (the per-user "what is each
+    device playing" store): publishing, peers, expiry, validation, limits.
+    Run with dotnet run on this folder; it exits non-zero if a rule fails.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RollForward>Major</RollForward>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../Jellyfin.Plugin.AtmosObjects/HandoffService.cs" Link="HandoffService.cs" />
+  </ItemGroup>
+
+</Project>
