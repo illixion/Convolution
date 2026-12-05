@@ -52,6 +52,13 @@ final class GainMapHDR: @unchecked Sendable {
     private let lock = NSLock()
     private var model: MLModel?
     private var modelFailed = false
+    /// Counts uses of the model, so only the last one's idle timer unloads it.
+    private var modelUses = 0
+    /// How long the model stays loaded after its last use. CoreML keeps its
+    /// working buffers (about 1.4 GB of float16 activations on device, 2026-12-05) for
+    /// as long as an `MLModel` lives, and closing the photo does not end that,
+    /// so the next jetsam budget pays for it until the app quits.
+    private static let idleUnload: TimeInterval = 15
     private let cache: NSCache<NSString, GainMap> = {
         let cache = NSCache<NSString, GainMap>()
         cache.countLimit = 24
@@ -89,6 +96,7 @@ final class GainMapHDR: @unchecked Sendable {
             gain = cached
         } else {
             let start = DispatchTime.now().uptimeNanoseconds
+            defer { scheduleUnloadLocked() }
             guard let made = makeGainMap(for: sdr) else { return nil }
             milliseconds = Double(DispatchTime.now().uptimeNanoseconds - start) / 1_000_000
             cache.setObject(made, forKey: key as NSString)
@@ -105,6 +113,19 @@ final class GainMapHDR: @unchecked Sendable {
             lock.lock()
             defer { lock.unlock() }
             _ = loadedModel()
+            scheduleUnloadLocked()
+        }
+    }
+
+    /// Unload the model once nothing has used it for `idleUnload`. Caller holds `lock`.
+    private func scheduleUnloadLocked() {
+        modelUses += 1
+        let mine = modelUses
+        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + Self.idleUnload) { [self] in
+            lock.lock()
+            defer { lock.unlock() }
+            guard modelUses == mine else { return }
+            model = nil
         }
     }
 
