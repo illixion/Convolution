@@ -348,6 +348,10 @@ class PhotoWindowModel {
     var aiDepthMap: StillDepthMap? = nil
 
     var aiDepthTask: Task<Bool, Never>?
+    /// AI 3D as depth plates (iPhone and iPad; visionOS opt-in): the picture split by depth with the
+    /// background filled in behind each near outline. Built after the depth map.
+    var aiDepthPlates: RAVEPlateGenerator.Output? = nil
+    var isBuildingAIDepthPlates = false
 
     // MARK: - Visual Adjustments State
 

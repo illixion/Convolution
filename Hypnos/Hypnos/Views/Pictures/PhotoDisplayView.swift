@@ -265,6 +265,9 @@ struct PhotoDisplayView: View {
                     .aspectRatio(windowModel.imageAspectRatio, contentMode: .fit)
             }
             #endif
+            #if os(iOS)
+            aiPlatesLayer
+            #endif
 
             // 3D restore prompt pill at the bottom
             if windowModel.showAutoRestorePrompt {
@@ -942,6 +945,28 @@ struct PhotoDisplayView: View {
             loadStatusPlaceholder
         }
     }
+
+    #if os(iOS)
+    /// AI 3D on iPhone and iPad: depth plates with the background filled in behind each near
+    /// outline, seen from a camera the device's tilt moves. The flat picture shows until they are up.
+    @ViewBuilder
+    private var aiPlatesLayer: some View {
+        if windowModel.isAIDepthMode, let plates = windowModel.aiDepthPlates {
+            RAVEPlatePhotoView(
+                plates: plates.plates,
+                contentID: windowModel.imageURL,
+                viewOffset: PlateTilt.shared.tilt.offset,
+                onReady: { windowModel.aiDepthPresentationReady = true }
+            )
+            .aspectRatio(windowModel.imageAspectRatio, contentMode: .fit)
+            .scaleEffect(x: windowModel.isImageFlipped ? -1 : 1, y: 1)
+            .offset(x: dragOffset)
+            .allowsHitTesting(false)
+            .onAppear { PlateTilt.shared.start() }
+            .onDisappear { PlateTilt.shared.stop() }
+        }
+    }
+    #endif
 
     #if os(visionOS)
     /// AI 3D: the depth mesh over the flat picture, which keeps showing (and

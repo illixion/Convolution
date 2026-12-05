@@ -49,6 +49,14 @@ struct AI3DSettingsPage: View {
             }
 
             Section {
+                InpaintModelRow()
+            } header: {
+                Text("Photo Background Fill")
+            } footer: {
+                Text("AI 3D photos show what is behind a near outline when you tilt your device or move your head. A small model (about 40 MB, downloaded from Hugging Face, big-lama under the Apache licence) paints that hidden background; without it a simpler fill is used. The model runs on the GPU while the device is on power and has memory to spare, and is released right after each photo.")
+            }
+
+            Section {
                 Toggle("Stable Depth", isOn: $appModel.stableDepth)
             } footer: {
                 Text("Real-Time 3D holds the room's depth steady when someone walks up to the camera, eases close-ups into the nearest depth instead of clipping them, and keeps depth edges on the picture's edges. Turn off to compare with the previous behavior.")
@@ -83,5 +91,45 @@ struct AI3DSettingsPage: View {
             }
         }
         .pickerStyle(.menu)
+    }
+}
+
+
+/// Download, or remove, the learned fill for AI 3D photo plates (`RAVEInpaintModel`).
+private struct InpaintModelRow: View {
+    @State private var installed = RAVEInpaintModel.isInstalled
+    @State private var progress: Double?
+    @State private var failed = false
+
+    var body: some View {
+        if let progress {
+            HStack(spacing: 12) {
+                ProgressView(value: progress)
+                Text("Downloading…").font(.caption).foregroundStyle(.secondary)
+            }
+        } else if installed {
+            Button(role: .destructive) {
+                RAVEInpaintModel.delete()
+                installed = false
+            } label: {
+                Label("Remove Fill Model", systemImage: "trash")
+            }
+        } else {
+            Button {
+                progress = 0
+                failed = false
+                Task {
+                    do {
+                        try await RAVEInpaintModel.install { value in Task { @MainActor in progress = value } }
+                        installed = true
+                    } catch {
+                        failed = true
+                    }
+                    progress = nil
+                }
+            } label: {
+                Label(failed ? "Download Failed, Try Again" : "Download Fill Model", systemImage: "arrow.down.circle")
+            }
+        }
     }
 }

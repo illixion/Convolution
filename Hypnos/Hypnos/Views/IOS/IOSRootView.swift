@@ -26,6 +26,9 @@ struct IOSRootView: View {
 
     var body: some View {
         ContentView()
+            #if os(iOS)
+            .overlay { PlateDebugOverlay() }
+            #endif
             .fullScreenCover(item: coverBinding(level: 0)) { _ in
                 IOSCoverLevel(level: 0, appModel: appModel)
                     .environment(router)

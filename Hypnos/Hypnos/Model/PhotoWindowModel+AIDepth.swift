@@ -82,6 +82,7 @@ extension PhotoWindowModel {
         aiDepthSourceDimension = 0
         aiDepthSource = nil
         aiDepthHeadroom = 1
+        aiDepthPlates = nil
     }
 
     /// Decode the mesh's picture and find or make the depth map. Returns
@@ -117,12 +118,32 @@ extension PhotoWindowModel {
             self.aiDepthSource = source
             self.aiDepthHeadroom = decoded.headroom
             self.aiDepthMap = map
+            #if os(iOS)
+            await self.buildAIDepthPlates(source: source, map: map, url: url)
+            #endif
             return true
         }
         aiDepthTask = task
         let loaded = await task.value
         aiDepthTask = nil
         return loaded
+    }
+
+    /// The plates for the current picture and depth. Failing is fine: the flat picture stays.
+    func buildAIDepthPlates(source: CGImage, map: StillDepthMap, url: URL) async {
+        isBuildingAIDepthPlates = true
+        defer { isBuildingAIDepthPlates = false }
+        do {
+            let output = try await RAVEPlateGenerator.generate(image: source, depth: map)
+            guard imageURL == url else { return }
+            aiDepthPlates = output
+            // Pay the Neural Engine's one-time compile while the device is idle on power, so the battery path is ready.
+            if RAVEMemoryProbe.isOnExternalPower() {
+                Task.detached(priority: .background) { await RAVEInpaintModel.warmNeuralEngineIfNeeded() }
+            }
+        } catch {
+            AppLogger.photoWindow.warning("AI 3D plates failed: \(error.logCode, privacy: .public)")
+        }
     }
 
     /// Clear the in-memory AI 3D state. Called when switching to a different
@@ -135,6 +156,7 @@ extension PhotoWindowModel {
         aiDepthSource = nil
         aiDepthHeadroom = 1
         aiDepthMap = nil
+        aiDepthPlates = nil
         isProcessingAIDepth = false
         isAIDepthMode = false
     }

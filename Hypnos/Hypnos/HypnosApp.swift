@@ -44,6 +44,10 @@ struct HypnosApp: App {
         VideoPlayerDebugEndpoints.register()
         OnScreenTextDebugEndpoints.register()
         PhotoStereoDebugEndpoints.register()
+        #if os(iOS)
+        PlateTilt.shared.register()
+        PlateDebug.shared.register()
+        #endif
         InterpolationDebugEndpoints.register()
         #if os(visionOS) || os(iOS)
         AudioSessionWatch.start()
