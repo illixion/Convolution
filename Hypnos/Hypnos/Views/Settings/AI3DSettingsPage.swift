@@ -48,6 +48,16 @@ struct AI3DSettingsPage: View {
                 Text("AI 3D needs a depth model (~19–50 MB, downloaded from Apple's Hugging Face repo). Real-Time is used for instant playback, so a fast model is best; Pre-Process converts in the background and can use a larger one. Videos already converted keep playing in 3D without a model.")
             }
 
+            #if os(visionOS)
+            Section {
+                Toggle("AI 3D Plates", isOn: Binding(
+                    get: { HypnosDefaults.store.bool(forKey: PhotoWindowModel.aiPlatesVisionKey) },
+                    set: { HypnosDefaults.store.set($0, forKey: PhotoWindowModel.aiPlatesVisionKey) }))
+            } footer: {
+                Text("Experimental: AI 3D photos as separate depth layers with the background filled in behind each near outline, moving with your head, instead of the baked stereo pair. Applies to the next picture you open in AI 3D.")
+            }
+            #endif
+
             Section {
                 InpaintModelRow()
             } header: {

@@ -975,7 +975,27 @@ struct PhotoDisplayView: View {
     /// picture's tap and swipe.
     @ViewBuilder
     private var aiDepthLayer: some View {
-        if windowModel.isAIDepthMode,
+        if windowModel.isAIDepthMode, !windowModel.is3DMode, PhotoWindowModel.usesAIPlates {
+            if let plates = windowModel.aiDepthPlates {
+                RAVEPlatePhotoView(
+                    plates: plates.plates,
+                    contentID: windowModel.imageURL,
+                    onReady: { windowModel.aiDepthPresentationReady = true }
+                )
+                .aspectRatio(windowModel.imageAspectRatio, contentMode: .fit)
+                .scaleEffect(x: windowModel.isImageFlipped ? -1 : 1, y: 1)
+                .offset(x: dragOffset)
+                .id(windowModel.imageURL)
+
+                Color.white.opacity(0.001)
+                    .aspectRatio(windowModel.imageAspectRatio, contentMode: .fit)
+                    .contentShape(.rect)
+                    .onTapGesture { windowModel.toggleUIVisibility() }
+                    .modifier(SwipeGestureModifier(enabled: isSwipeEnabled, onEnded: handleDragEnded, onDismissDrag: dismissDragAction))
+                    .offset(x: dragOffset)
+                    .offset(z: RAVEPlatePhotoView.inputTargetZ)
+            }
+        } else if windowModel.isAIDepthMode,
            !windowModel.is3DMode,
            let source = windowModel.aiDepthSource,
            let depth = windowModel.aiDepthMap {

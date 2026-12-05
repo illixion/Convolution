@@ -118,9 +118,9 @@ extension PhotoWindowModel {
             self.aiDepthSource = source
             self.aiDepthHeadroom = decoded.headroom
             self.aiDepthMap = map
-            #if os(iOS)
-            await self.buildAIDepthPlates(source: source, map: map, url: url)
-            #endif
+            if Self.usesAIPlates {
+                await self.buildAIDepthPlates(source: source, map: map, url: url)
+            }
             return true
         }
         aiDepthTask = task
@@ -128,6 +128,19 @@ extension PhotoWindowModel {
         aiDepthTask = nil
         return loaded
     }
+
+    /// iPhone and iPad always; visionOS while Settings > AI Features > AI 3D Plates is on (the baked-eye
+    /// renderer stays the default there).
+    nonisolated static var usesAIPlates: Bool {
+        #if os(iOS)
+        true
+        #elseif os(visionOS)
+        HypnosDefaults.store.bool(forKey: aiPlatesVisionKey)
+        #else
+        false
+        #endif
+    }
+    nonisolated static let aiPlatesVisionKey = "aiDepthPlatesVision"
 
     /// The plates for the current picture and depth. Failing is fine: the flat picture stays.
     func buildAIDepthPlates(source: CGImage, map: StillDepthMap, url: URL) async {

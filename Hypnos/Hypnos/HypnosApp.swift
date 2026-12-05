@@ -44,6 +44,9 @@ struct HypnosApp: App {
         VideoPlayerDebugEndpoints.register()
         OnScreenTextDebugEndpoints.register()
         PhotoStereoDebugEndpoints.register()
+        #if os(visionOS)
+        PlateVisionEndpoints.register()
+        #endif
         #if os(iOS)
         PlateTilt.shared.register()
         PlateDebug.shared.register()
