@@ -189,14 +189,22 @@ protocol MediaServerLibrary: PlaybackProgressReporting {
     /// "More Like This" for a given item.
     func similar(itemId: String) async throws -> [LibraryItem]
 
-    /// Free-text search across movies and series.
-    func search(_ term: String) async throws -> [LibraryItem]
+    /// Free-text search across movies and series, optionally narrowed to one
+    /// kind and genre.
+    func search(_ term: String, kind: LibraryItemKind?, genre: String?) async throws -> [LibraryItem]
 
     /// A page of the library, browsed rather than searched: `kind` nil lists
-    /// movies and shows together, sorted by title. `startIndex`/`limit` are
-    /// the server's own pagination params; a returned count under `limit`
-    /// means there is no next page.
-    func browse(kind: LibraryItemKind?, startIndex: Int, limit: Int) async throws -> [LibraryItem]
+    /// movies and shows together; `genre` narrows to one genre. `startIndex`/
+    /// `limit` are the server's own pagination params; a returned count under
+    /// `limit` means there is no next page.
+    func browse(kind: LibraryItemKind?, genre: String?, sort: LibraryBrowseSort,
+                startIndex: Int, limit: Int) async throws -> [LibraryItem]
+
+    /// Genres of the library's movies and/or shows, A to Z.
+    func browseGenres(kind: LibraryItemKind?) async throws -> [String]
+
+    /// Where each letter starts in title order, for the A-Z jump.
+    func browseLetterIndex(kind: LibraryItemKind?, genre: String?) async throws -> LibraryLetterIndex
 
     /// A URL for one item's artwork at the requested kind/size. Nil if the
     /// item has no image of that kind.
@@ -242,6 +250,14 @@ struct SubtitleStreamChunk: Sendable {
 }
 
 extension MediaServerLibrary {
+    func browse(kind: LibraryItemKind?, startIndex: Int, limit: Int) async throws -> [LibraryItem] {
+        try await browse(kind: kind, genre: nil, sort: .title, startIndex: startIndex, limit: limit)
+    }
+
+    func search(_ term: String) async throws -> [LibraryItem] {
+        try await search(term, kind: nil, genre: nil)
+    }
+
     func scrubSprites(itemId: String) async -> RAVEScrubSprites? { nil }
 
     /// The route at the saved quality preference.

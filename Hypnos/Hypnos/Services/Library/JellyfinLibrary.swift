@@ -666,31 +666,73 @@ actor JellyfinLibrary: MediaServerLibrary {
         ])
     }
 
-    func search(_ term: String) async throws -> [LibraryItem] {
+    func search(_ term: String, kind: LibraryItemKind?, genre: String?) async throws -> [LibraryItem] {
         guard !term.trimmingCharacters(in: .whitespaces).isEmpty else { return [] }
         let userId = try await resolveUserId()
-        return try await fetchItems(path: "Users/\(userId)/Items", query: [
+        var query: [URLQueryItem] = [
             .init(name: "searchTerm", value: term),
-            .init(name: "IncludeItemTypes", value: "Movie,Series"),
+            .init(name: "IncludeItemTypes", value: Self.browseTypes(kind)),
             .init(name: "Recursive", value: "true"),
-            .init(name: "Limit", value: "25"),
-        ])
+            .init(name: "Limit", value: "50"),
+        ]
+        if let genre { query.append(.init(name: "Genres", value: genre)) }
+        return try await fetchItems(path: "Users/\(userId)/Items", query: query)
     }
 
-    func browse(kind: LibraryItemKind?, startIndex: Int, limit: Int) async throws -> [LibraryItem] {
-        let userId = try await resolveUserId()
-        let includeItemTypes: String = switch kind {
+    private static func browseTypes(_ kind: LibraryItemKind?) -> String {
+        switch kind {
         case .movie: "Movie"
         case .series: "Series"
         default: "Movie,Series"
         }
-        return try await fetchItems(path: "Users/\(userId)/Items", query: [
-            .init(name: "IncludeItemTypes", value: includeItemTypes),
+    }
+
+    func browse(kind: LibraryItemKind?, genre: String?, sort: LibraryBrowseSort,
+                startIndex: Int, limit: Int) async throws -> [LibraryItem] {
+        let userId = try await resolveUserId()
+        var query: [URLQueryItem] = [
+            .init(name: "IncludeItemTypes", value: Self.browseTypes(kind)),
             .init(name: "Recursive", value: "true"),
-            .init(name: "SortBy", value: "SortName"),
+            .init(name: "SortBy", value: sort.jellyfinSortBy),
+            .init(name: "SortOrder", value: sort.descending ? "Descending" : "Ascending"),
             .init(name: "StartIndex", value: String(startIndex)),
             .init(name: "Limit", value: String(limit)),
+        ]
+        if let genre { query.append(.init(name: "Genres", value: genre)) }
+        return try await fetchItems(path: "Users/\(userId)/Items", query: query)
+    }
+
+    /// The genres the library's movies and/or shows are filed under, A to Z.
+    func browseGenres(kind: LibraryItemKind?) async throws -> [String] {
+        let userId = try await resolveUserId()
+        let page: JFPage = try await get("Genres", query: [
+            .init(name: "userId", value: userId),
+            .init(name: "IncludeItemTypes", value: Self.browseTypes(kind)),
+            .init(name: "Recursive", value: "true"),
+            .init(name: "SortBy", value: "SortName"),
         ])
+        return page.Items.compactMap(\.Name).filter { !$0.isEmpty }
+    }
+
+    /// Where each letter starts in the library in title order: one light call
+    /// (names only, no artwork, no user data) for every title that matches.
+    func browseLetterIndex(kind: LibraryItemKind?, genre: String?) async throws -> LibraryLetterIndex {
+        let userId = try await resolveUserId()
+        var query: [URLQueryItem] = [
+            .init(name: "IncludeItemTypes", value: Self.browseTypes(kind)),
+            .init(name: "Recursive", value: "true"),
+            .init(name: "SortBy", value: LibraryBrowseSort.title.jellyfinSortBy),
+            .init(name: "SortOrder", value: "Ascending"),
+            .init(name: "Fields", value: "SortName"),
+            .init(name: "EnableImages", value: "false"),
+            .init(name: "EnableUserData", value: "false"),
+            .init(name: "ImageTypeLimit", value: "0"),
+        ]
+        if let genre { query.append(.init(name: "Genres", value: genre)) }
+        let page: JFPage = try await get("Users/\(userId)/Items", query: query)
+        return LibraryLetterIndex(sortKeys: page.Items.map {
+            LibraryTitleIndex.sortKey(title: $0.Name ?? "", sortTitle: $0.SortName)
+        })
     }
 
     // MARK: - Images

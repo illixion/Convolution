@@ -25,6 +25,10 @@ Moved out of `CLAUDE.md`.
 
 **The player's Quality menu lists what the title can be streamed at** (2026-10-23), not the whole ladder: `LibraryStreamQuality.offered` (RAVEMediaCore) drops levels above the source's picture class (`pictureClass`: by either side, so a 1920×800 film is 1080p) and levels whose cap is above the source's bitrate (they'd play the original). The window asks `JellyfinLibrary.sourcePicture` (PlaybackInfo's video stream width/height/frame rate and the source bitrate) once per title (`loadLibrarySource`). A saved level the title doesn't offer checks Original (that's what plays); the badge shows what plays ("1080p" for an original 1080p film, never the preference's "4K"). The detail page's gauge still sets the cross-title preference from the full ladder.
 
+## Browse & Search (Movies & TV)
+
+`LibraryBrowseView` (visionOS, iOS, macOS; tvOS has its own tab): genre chips (`JellyfinLibrary.browseGenres`), a sort menu (`LibraryBrowseSort`: Title, Date Added, Year, Rating) and, in Title order, an A-Z rail down the edge (tap or slide). The rail's offsets come from `browseLetterIndex`, one name-only call over the filtered library, bucketed by `LibraryLetterIndex`; a jump reloads the grid from that offset and "Earlier Titles" pages back up. **"The", "A" and "An" are ignored** by `LibraryTitleIndex.sortKey`, matching Jellyfin's default `SortRemoveWords`: the letter is read from the server's `SortName`, so a server configured not to strip articles would order "The ..." under T while the rail files it under its next word. Search honours kind and genre but not sort or letters. Not yet checked against a running Jellyfin or on a device.
+
 ## Jellyfin 12.x
 
 Jellyfin 12 dropped the legacy auth spellings: the `X-Emby-Token`/`X-Emby-Authorization` headers and the `api_key` query answer 401/400. Send `Authorization: MediaBrowser … Token="…"` and `ApiKey=`, which 10.11 also accepts. The plugin targets 12.2 / .NET 10 and doesn't load on 10.11, so a server runs the plugin build for its version. The dev script runs 12.2 (Docker and native; native with jellyfin-ffmpeg's portable build, which has the Dolby Vision filters Homebrew's lacks).
