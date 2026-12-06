@@ -25,6 +25,14 @@
  front of diorama-thumbnail foreground layers (z: 24) so the popped
  preview can't be visually intersected by a thumbnail's diorama pop.
 
+ Depth thumbnails (visionOS, Settings > Gallery > 3D Depth): the preview is
+ already 3D when it pops. The cell's cached thumbnail depth drives a
+ `RAVEStereoPhotoView` at once, and when the full file has decoded its depth
+ is inferred again at that resolution and swapped in. The stereo view keeps
+ the prepared picture up while a replacement builds, so the thumbnail's 3D
+ hands over to the sharp one without a flat frame in between. The "View in
+ 3D" button is for the other thumbnail styles.
+
  Reduce Motion: the host grid passes `useScalePop: false`, which
  collapses the scale/translate animation into a plain opacity fade.
 
@@ -43,6 +51,7 @@ import AppKit
 #endif
 import Foundation
 import ImageIO
+import RAVEMedia
 
 /// Z-offset applied to the preview and side menu so they sit clearly
 /// in front of any diorama-thumbnail foreground layers (z: 24) in
@@ -102,6 +111,20 @@ struct QuickLook3DView: View {
     @State private var loadedImage: UIImage?
     @State private var hasHighResImage = false
     @State private var localURL: URL?
+    #if os(visionOS)
+    /// The picture and depth the stereo layer shows: the thumbnail's first,
+    /// then the full file's.
+    @State private var stereo: StereoSource?
+    @State private var stereoReady = false
+    /// A depth map made from the decoded file; a late thumbnail one never replaces it.
+    @State private var stereoIsFullRes = false
+
+    struct StereoSource: @unchecked Sendable {
+        let image: CGImage
+        let depth: StillDepthMap
+        let headroom: Float
+    }
+    #endif
 
     init(
         image: GalleryImage,
@@ -142,6 +165,16 @@ struct QuickLook3DView: View {
         appModel.effectiveThumbnailDepth || appModel.effectiveThumbnailDiorama ? 40 : 0
     }
 
+    /// Depth thumbnails are on and a depth model is installed: the preview is
+    /// stereo by itself (visionOS only).
+    private var usesDepthPreview: Bool {
+        #if os(visionOS)
+        appModel.effectiveThumbnailDepth && RAVEStillDepthEstimator.shared.isModelAvailable
+        #else
+        false
+        #endif
+    }
+
     var body: some View {
         let menuReserve = sideMenuWidth + previewMenuSpacing
         let maxW = max(containerSize.width * 0.92 - menuReserve, 200)
@@ -175,7 +208,7 @@ struct QuickLook3DView: View {
                 .offset(z: backdropZOffset)
 
             HStack(alignment: .center, spacing: previewMenuSpacing) {
-                previewContent(size: previewSize, cornerRadius: cornerR)
+                previewContent(size: previewSize, cornerRadius: cornerR, stereoSize: fitted)
                     .offset(x: presented ? 0 : offsetVec.dx, y: presented ? 0 : offsetVec.dy)
                     // Animate z from the lifted-forward position back
                     // to the cell's z (0) on dismiss. Without this the
@@ -219,7 +252,9 @@ struct QuickLook3DView: View {
             }
         }
         .task(id: image.id) {
+            async let thumbnailDepth: Void = loadThumbnailDepth()
             await loadProgressive()
+            await thumbnailDepth
         }
         .onChange(of: spatialRequested) { _, requested in
             guard requested else { return }
@@ -258,7 +293,7 @@ struct QuickLook3DView: View {
     // MARK: - Preview
 
     @ViewBuilder
-    private func previewContent(size: CGSize, cornerRadius: CGFloat) -> some View {
+    private func previewContent(size: CGSize, cornerRadius: CGFloat, stereoSize: CGSize) -> some View {
         ZStack {
             if spatialReady {
                 // Hand the visible surface entirely to RealityKit once
@@ -292,10 +327,32 @@ struct QuickLook3DView: View {
                     .scaledToFill()
                     .frame(width: size.width, height: size.height)
                     .clipped()
+                    #if os(visionOS)
+                    // The stereo layer takes the plane over; both on it would fight.
+                    .opacity(presented && stereoReady ? 0 : 1)
+                    .animation(.easeInOut(duration: 0.25), value: presented && stereoReady)
+                    #endif
             } else {
                 Color.secondary.opacity(0.2)
                     .frame(width: size.width, height: size.height)
             }
+
+            #if os(visionOS)
+            // Always at the fitted size and invisible until the pop has landed:
+            // the stereo plane can't follow the cell-to-fitted crop animation.
+            if let stereo, !spatialReady {
+                RAVEStereoPhotoView(
+                    image: stereo.image,
+                    depth: stereo.depth,
+                    contentID: AnyHashable("quicklook-\(image.id)"),
+                    opacity: presented ? 1 : 0,
+                    headroom: stereo.headroom,
+                    onReady: { stereoReady = $0 }
+                )
+                .frame(width: stereoSize.width, height: stereoSize.height)
+                .allowsHitTesting(false)
+            }
+            #endif
 
             if (loadedImage == nil && !loadFailed) || spatialLoading {
                 ProgressView()
@@ -359,7 +416,7 @@ struct QuickLook3DView: View {
 
     private var sideMenu: some View {
         VStack(spacing: 0) {
-            if PlatformCapabilities.supportsSpatial3D {
+            if PlatformCapabilities.supportsSpatial3D && !usesDepthPreview {
                 menuButton(
                     title: spatialReady ? String(localized: "Spatial 3D") : (spatialLoading ? String(localized: "Generating…") : String(localized: "View in 3D")),
                     systemImage: "cube",
@@ -537,6 +594,56 @@ struct QuickLook3DView: View {
                 }
             }
         }
+
+        await loadFullResDepth(from: resolved)
+    }
+
+    // MARK: - Depth preview
+
+    /// Long side of the picture the full-size depth is made from. Quick Look
+    /// is a preview, so this bounds the stereo working set below the viewer's.
+    private static let depthSourceLongSide = 2560
+
+    /// First stage: the depth the grid already made for this thumbnail, so the
+    /// preview is 3D from the first frame. A cell that never got one (it
+    /// scrolled by, or it was not yet on disk) gets it made here.
+    @MainActor
+    private func loadThumbnailDepth() async {
+        #if os(visionOS)
+        guard usesDepthPreview else { return }
+        let url = image.thumbnailURL
+        var bitmap = initialImage
+        if bitmap == nil {
+            bitmap = await ImageLoader.shared.loadRemoteThumbnailCached(from: url)
+        }
+        guard let bitmap, let cgImage = bitmap.cgImage, !Task.isCancelled else { return }
+        var thumbnailDepth = await ThumbnailDioramaCache.shared.cachedOrDiskDepth(for: url)
+        if thumbnailDepth == nil {
+            thumbnailDepth = await ThumbnailDioramaCache.shared.depth(for: url) { bitmap }
+        }
+        guard let thumbnailDepth, !Task.isCancelled, !stereoIsFullRes else { return }
+        stereo = StereoSource(image: cgImage, depth: thumbnailDepth.map, headroom: 1)
+        #endif
+    }
+
+    /// Second stage: depth for the picture the full file decoded to. Picture and
+    /// depth change together, and the stereo layer keeps showing the thumbnail's
+    /// until the replacement is built.
+    @MainActor
+    private func loadFullResDepth(from fileURL: URL) async {
+        #if os(visionOS)
+        guard usesDepthPreview, !Task.isCancelled else { return }
+        let side = Self.depthSourceLongSide
+        let decoded = await Task.detached(priority: .userInitiated) { () -> (image: CGImage, headroom: Float)? in
+            guard let data = try? Data(contentsOf: fileURL, options: .mappedIfSafe) else { return nil }
+            return PhotoWindowModel.decodeAIDepthSource(data, maxPixelSize: side, aiHDRKey: nil)
+        }.value
+        guard let decoded, !Task.isCancelled else { return }
+        guard let map = await RAVEStillDepthEstimator.shared.depth(for: decoded.image, photoQuality: true),
+              !Task.isCancelled else { return }
+        stereoIsFullRes = true
+        stereo = StereoSource(image: decoded.image, depth: map, headroom: decoded.headroom)
+        #endif
     }
 
     @MainActor
