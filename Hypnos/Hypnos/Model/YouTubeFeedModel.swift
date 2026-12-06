@@ -212,24 +212,32 @@ final class YouTubeFeedModel {
             phase = .signedOut
             return
         }
-        if let hasMore = payload.hasMore { self.hasMore = hasMore }
+        // The page reports every ~250 ms while it is watched. @Observable
+        // notifies on every write, equal or not, and the tile grid re-runs
+        // (dismissing any open tile context menu) each time, so only write
+        // what actually changed.
+        if let hasMore = payload.hasMore, hasMore != self.hasMore { self.hasMore = hasMore }
         if let action = payload.action { handleAction(action) }
         for card in payload.cards {
             guard let summary = card.summary else { continue }
             if let position = positions[summary.id] {
-                videos[position] = summary
+                if videos[position] != summary { videos[position] = summary }
             } else {
                 positions[summary.id] = videos.count
                 videos.append(summary)
             }
         }
+        let next: Phase?
         if payload.dialog == true {
-            phase = .needsAnswer
+            next = .needsAnswer
         } else if !videos.isEmpty {
-            phase = .loaded
+            next = .loaded
         } else if phase == .needsAnswer {
-            phase = .loading
+            next = .loading
+        } else {
+            next = nil
         }
+        if let next, next != phase { phase = next }
     }
 
     private func pageFinished(_ url: URL?) {
