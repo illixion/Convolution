@@ -44,7 +44,7 @@ final class MusicSearchStore {
 
     /// Make or refresh the index of the library in force. With `onlyIfCached`, nothing is built from scratch.
     func prepare(onlyIfCached: Bool = false) {
-        let key = LibraryService.configurationKey
+        let key = MusicService.shared.configurationKey
         if configuration != key {
             task?.cancel(); task = nil
             configuration = key
@@ -53,7 +53,7 @@ final class MusicSearchStore {
         }
         guard task == nil, !verified else { return }
         if onlyIfCached, index == nil, !hasSavedIndex(for: key) { return }
-        guard let library = LibraryService.current() else { return }
+        guard let library = MusicService.shared.current else { return }
         task = Task { await self.refresh(library: library, key: key) }
     }
 
@@ -73,7 +73,7 @@ final class MusicSearchStore {
 
     // MARK: - Building
 
-    private func refresh(library: JellyfinLibrary, key: String) async {
+    private func refresh(library: any MusicBackend, key: String) async {
         defer { if configuration == key { task = nil } }
         do {
             if index == nil, let saved = await load(key: key) {

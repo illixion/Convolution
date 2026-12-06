@@ -57,7 +57,67 @@ struct JellyfinMusicItem: Decodable, Identifiable, Hashable, Sendable {
     let MediaStreams: [JellyfinMusicStream]?
     /// Set on a playlist's songs; the handle for removing and moving that entry.
     let PlaylistItemId: String?
+    /// True for local smart playlists; nil on Jellyfin items.
+    let IsSmartPlaylist: Bool?
     var isSong: Bool { self.Type == "Audio" }
+
+    init(
+        Id: String,
+        Name: String,
+        Type: String? = nil,
+        Container: String? = nil,
+        AlbumId: String? = nil,
+        DateCreated: String? = nil,
+        ChildCount: Int? = nil,
+        IndexNumber: Int? = nil,
+        ParentIndexNumber: Int? = nil,
+        ProductionYear: Int? = nil,
+        Genres: [String]? = nil,
+        Overview: String? = nil,
+        AlbumPrimaryImageTag: String? = nil,
+        NormalizationGain: Double? = nil,
+        AlbumNormalizationGain: Double? = nil,
+        Album: String? = nil,
+        AlbumArtist: String? = nil,
+        AlbumArtists: [JellyfinMusicNameID]? = nil,
+        Artists: [String]? = nil,
+        ArtistItems: [JellyfinMusicNameID]? = nil,
+        RunTimeTicks: Int64? = nil,
+        ImageTags: [String: String]? = nil,
+        HasLyrics: Bool? = nil,
+        UserData: JellyfinMusicUserData? = nil,
+        MediaStreams: [JellyfinMusicStream]? = nil,
+        PlaylistItemId: String? = nil,
+        IsSmartPlaylist: Bool? = nil
+    ) {
+        self.Id = Id
+        self.Name = Name
+        self.Type = Type
+        self.Container = Container
+        self.AlbumId = AlbumId
+        self.DateCreated = DateCreated
+        self.ChildCount = ChildCount
+        self.IndexNumber = IndexNumber
+        self.ParentIndexNumber = ParentIndexNumber
+        self.ProductionYear = ProductionYear
+        self.Genres = Genres
+        self.Overview = Overview
+        self.AlbumPrimaryImageTag = AlbumPrimaryImageTag
+        self.NormalizationGain = NormalizationGain
+        self.AlbumNormalizationGain = AlbumNormalizationGain
+        self.Album = Album
+        self.AlbumArtist = AlbumArtist
+        self.AlbumArtists = AlbumArtists
+        self.Artists = Artists
+        self.ArtistItems = ArtistItems
+        self.RunTimeTicks = RunTimeTicks
+        self.ImageTags = ImageTags
+        self.HasLyrics = HasLyrics
+        self.UserData = UserData
+        self.MediaStreams = MediaStreams
+        self.PlaylistItemId = PlaylistItemId
+        self.IsSmartPlaylist = IsSmartPlaylist
+    }
     var id: String { Id }
     var artist: String { AlbumArtist ?? Artists?.joined(separator: ", ") ?? String(localized: "Unknown Artist", comment: "Music: a song or album with no artist") }
     /// Who performs a song: its own artists, which differ from the album's on a compilation or a feature.
@@ -127,6 +187,9 @@ final class JellyfinMusicSession {
     private(set) var repeatMode = MusicRepeatMode(rawValue: HypnosDefaults.store.string(forKey: "jellyfinMusic.repeatMode") ?? "") ?? .off
     /// Whether the queue wraps around: Repeat All, and Repeat One once the listener moves on by hand.
     var repeats: Bool { repeatMode != .off }
+    /// Automatically queue similar tracks when the current queue finishes (like Apple Music Autoplay).
+    private(set) var autoplayEnabled = HypnosDefaults.store.bool(forKey: "music.autoplayEnabled")
+    var isAutoplayActive: Bool { autoplayEnabled && randomSource == nil && repeatMode == .off }
     var error: String?
     /// Seconds two songs overlap when one gives way to the next; 0 is Off (every join gapless).
     private(set) var crossfadeSeconds = min(12, max(0, HypnosDefaults.store.object(forKey: "jellyfinMusic.crossfadeSeconds") as? Double ?? 0))
@@ -136,9 +199,10 @@ final class JellyfinMusicSession {
     private(set) var upcomingTransition: MusicTimeline.Transition?
     @ObservationIgnored private var orderedQueue: [JellyfinMusicItem] = []
     @ObservationIgnored private var randomSource: MusicRequest?
-    @ObservationIgnored private var randomLibrary: JellyfinLibrary?
+    @ObservationIgnored private var randomLibrary: (any MusicBackend)?
     @ObservationIgnored private var randomConfiguration: String?
     @ObservationIgnored private var refillTask: Task<Void, Never>?
+    @ObservationIgnored private var autoplayTask: Task<Void, Never>?
     @ObservationIgnored private var queueGeneration = UUID()
     /// Plays the queue (`Services/Library/MusicEngine/`): decoded on the device, every join sample-exact.
     @ObservationIgnored private var engine: MusicPlaybackEngine?
@@ -171,57 +235,59 @@ final class JellyfinMusicSession {
 
     /// Play `track` as part of `tracks`. `index` names the entry when the same song is in the list twice.
     func play(_ track: JellyfinMusicItem, from tracks: [JellyfinMusicItem]? = nil, at index: Int? = nil) {
-        guard let (base, token) = connection() else { error = String(localized: "Set up Jellyfin in Settings first.", comment: "Music error"); return }
+        guard let backend = activeBackend() else { error = String(localized: "Configure a music library in Settings first.", comment: "Music error"); return }
         resetRandomSource()
         isShuffled = false
         queue = tracks ?? [track]
         orderedQueue = queue
         if let index, queue.indices.contains(index) {
-            start(at: index, base: base, token: token)
+            start(at: index, backend: backend)
         } else if let found = queue.firstIndex(of: track) {
-            start(at: found, base: base, token: token)
+            start(at: found, backend: backend)
         } else {
             queue = [track]; orderedQueue = queue
-            start(at: 0, base: base, token: token)
+            start(at: 0, backend: backend)
         }
     }
 
     /// Shuffle a concrete album/playlist once, then walk it without repeating
     /// tracks until the queue has completed (or Repeat wraps it).
     func playShuffled(_ tracks: [JellyfinMusicItem]) {
-        guard !tracks.isEmpty, let (base, token) = connection() else { return }
+        guard !tracks.isEmpty, let backend = activeBackend() else { return }
         resetRandomSource()
         orderedQueue = tracks
         queue = tracks.shuffled()
         isShuffled = true
-        start(at: 0, base: base, token: token)
+        start(at: 0, backend: backend)
     }
 
-    func playRandomPage(_ tracks: [JellyfinMusicItem], source: MusicRequest, library: JellyfinLibrary) {
+    func playRandomPage(_ tracks: [JellyfinMusicItem], source: MusicRequest, library: any MusicBackend) {
         guard !tracks.isEmpty else { return }
         playShuffled(tracks)
         randomSource = source
         randomLibrary = library
-        randomConfiguration = LibraryService.configurationKey
+        randomConfiguration = MusicService.shared.configurationKey
     }
 
     func next() {
-        guard let currentIndex, let (base, token) = connection() else { return }
+        guard let currentIndex, let backend = activeBackend() else { return }
         if currentIndex + 1 < queue.count {
-            start(at: currentIndex + 1, base: base, token: token)
+            start(at: currentIndex + 1, backend: backend)
         } else if let randomSource, let randomLibrary {
             refillRandomQueue(source: randomSource, library: randomLibrary)
         } else if repeats, !queue.isEmpty {
-            start(at: 0, base: base, token: token)
+            start(at: 0, backend: backend)
+        } else if isAutoplayActive {
+            refillAutoplayAndAdvance(backend: backend)
         } else { stop() }
     }
 
     func previous() {
-        guard let currentIndex, let (base, token) = connection() else { return }
+        guard let currentIndex, let backend = activeBackend() else { return }
         if currentTime > 3 { seek(to: 0); return }
         let previous = currentIndex > 0 ? currentIndex - 1 : (repeats ? queue.count - 1 : -1)
         guard previous >= 0 else { seek(to: 0); return }
-        start(at: previous, base: base, token: token)
+        start(at: previous, backend: backend)
     }
 
     /// The song a Next would play, when it is already known: not at the end of a queue that stops there, and not a
@@ -243,14 +309,14 @@ final class JellyfinMusicSession {
 
     /// Go to the song before this one, whatever the clock says. Does nothing at the start of a queue that stops there.
     func skipBack() {
-        guard let currentIndex, previousItem != nil, let (base, token) = connection() else { return }
-        start(at: currentIndex > 0 ? currentIndex - 1 : queue.count - 1, base: base, token: token)
+        guard let currentIndex, previousItem != nil, let backend = activeBackend() else { return }
+        start(at: currentIndex > 0 ? currentIndex - 1 : queue.count - 1, backend: backend)
     }
 
     /// Jump to an entry of the queue (a tap in Up Next).
     func jump(to index: Int) {
-        guard queue.indices.contains(index), let (base, token) = connection() else { return }
-        start(at: index, base: base, token: token)
+        guard queue.indices.contains(index), let backend = activeBackend() else { return }
+        start(at: index, backend: backend)
     }
 
     // MARK: - Editing the queue
@@ -299,7 +365,7 @@ final class JellyfinMusicSession {
         if isShuffled { orderedQueue.append(contentsOf: items) } else { orderedQueue = queue }
     }
 
-    private func refillRandomQueue(source: MusicRequest, library: JellyfinLibrary) {
+    private func refillRandomQueue(source: MusicRequest, library: any MusicBackend) {
         guard refillTask == nil else { return }
         let ticket = queueGeneration
         let lastID = current?.id
@@ -308,7 +374,7 @@ final class JellyfinMusicSession {
             do {
                 let page = try await library.musicPage(source, start: 0)
                 try Task.checkCancellation()
-                guard ticket == queueGeneration, randomConfiguration == LibraryService.configurationKey else { return }
+                guard ticket == queueGeneration, randomConfiguration == MusicService.shared.configurationKey else { return }
                 // Avoid an immediate repeat across random pages when possible.
                 let candidates = page.Items.filter { $0.id != lastID }
                 let tracks = candidates.isEmpty ? page.Items : candidates
@@ -323,6 +389,49 @@ final class JellyfinMusicSession {
         }
     }
 
+    private func prefetchAutoplayIfNeeded(backend: any MusicBackend) {
+        guard isAutoplayActive, autoplayTask == nil, let currentIndex, currentIndex + 1 >= queue.count else { return }
+        let ticket = queueGeneration
+        let seeds = Array(queue.suffix(3))
+        let excluding = Set(queue.map(\.id))
+        let configKey = backend.configurationKey
+        autoplayTask = Task {
+            defer { if ticket == queueGeneration { autoplayTask = nil } }
+            do {
+                let added = try await backend.autoplayTracks(seededBy: seeds, excluding: excluding, limit: 15)
+                try Task.checkCancellation()
+                guard ticket == queueGeneration, isAutoplayActive,
+                      MusicService.shared.current?.configurationKey ?? configKey == configKey,
+                      !added.isEmpty else { return }
+                queue.append(contentsOf: added)
+                orderedQueue.append(contentsOf: added)
+                refreshPreload()
+            } catch {}
+        }
+    }
+
+    private func refillAutoplayAndAdvance(backend: any MusicBackend) {
+        guard autoplayTask == nil else { return }
+        let ticket = queueGeneration
+        let seeds = Array(queue.suffix(3))
+        let excluding = Set(queue.map(\.id))
+        let nextIndex = queue.count
+        autoplayTask = Task {
+            defer { if ticket == queueGeneration { autoplayTask = nil } }
+            do {
+                let added = try await backend.autoplayTracks(seededBy: seeds, excluding: excluding, limit: 15)
+                try Task.checkCancellation()
+                guard ticket == queueGeneration, !added.isEmpty else { stop(); return }
+                queue.append(contentsOf: added)
+                orderedQueue.append(contentsOf: added)
+                start(at: nextIndex, backend: backend)
+            } catch {
+                guard ticket == queueGeneration else { return }
+                stop()
+            }
+        }
+    }
+
     /// Whether the queue refills itself from the server when it runs out (a library or artist shuffle).
     var hasRandomRefill: Bool { randomSource != nil }
 
@@ -330,6 +439,8 @@ final class JellyfinMusicSession {
         queueGeneration = UUID()
         refillTask?.cancel()
         refillTask = nil
+        autoplayTask?.cancel()
+        autoplayTask = nil
         randomSource = nil
         randomLibrary = nil
         randomConfiguration = nil
@@ -405,12 +516,10 @@ final class JellyfinMusicSession {
         refreshPreload()
     }
     func artworkURL(for item: JellyfinMusicItem, maxWidth: Int = 360) -> URL? {
-        guard let (base, token) = connection() else { return nil }
-        let imageID = item.ImageTags?["Primary"] != nil ? item.Id : item.AlbumId
-        guard let imageID, let tag = item.ImageTags?["Primary"] ?? item.AlbumPrimaryImageTag else { return nil }
-        var c = URLComponents(url: base.appendingPathComponent("Items/\(imageID)/Images/Primary"), resolvingAgainstBaseURL: false)
-        c?.queryItems = [URLQueryItem(name: "tag", value: tag), URLQueryItem(name: "maxWidth", value: String(maxWidth)), URLQueryItem(name: "ApiKey", value: token)]
-        return c?.url
+        if let backend = activeBackend() {
+            return backend.artworkURL(for: item, maxWidth: maxWidth)
+        }
+        return nil
     }
     func toggleShuffle() {
         guard let current, let currentIndex else { isShuffled.toggle(); return }
@@ -432,6 +541,12 @@ final class JellyfinMusicSession {
     func toggleRepeat() {
         repeatMode = repeatMode.next
         HypnosDefaults.store.set(repeatMode.rawValue, forKey: "jellyfinMusic.repeatMode")
+        refreshPreload()
+    }
+
+    func toggleAutoplay() {
+        autoplayEnabled.toggle()
+        HypnosDefaults.store.set(autoplayEnabled, forKey: "music.autoplayEnabled")
         refreshPreload()
     }
 
@@ -491,8 +606,9 @@ final class JellyfinMusicSession {
     }
 
     /// `item` as the engine's song: its file (fetched once, shared by every entry of it) and its gain.
-    private func engineSong(_ item: JellyfinMusicItem, token: UUID, base: URL, apiToken: String) -> MusicTimeline.Song {
-        let file = MusicSongFiles.shared.file(for: item, base: base, token: apiToken, fallback: transcodeIDs.contains(item.Id))
+    private func engineSong(_ item: JellyfinMusicItem, token: UUID, backend: any MusicBackend) -> MusicTimeline.Song? {
+        guard let location = backend.streamLocation(for: item, fallback: transcodeIDs.contains(item.Id)) else { return nil }
+        let file = MusicSongFiles.shared.file(for: item, location: location)
         return MusicTimeline.Song(token: token, file: file, gain: gain(for: item), estimatedSeconds: item.seconds)
     }
 
@@ -511,11 +627,14 @@ final class JellyfinMusicSession {
         guard let engine, let currentToken, let currentIndex, let current else { return }
         // Already joining or fading into it: too late to change.
         if let preloaded, engine.hasCommitted(preloaded.token) { return }
-        guard let wanted = upcomingIndex(), queue.indices.contains(wanted), let (base, apiToken) = connection() else {
+        guard let wanted = upcomingIndex(), queue.indices.contains(wanted), let backend = activeBackend() else {
             if preloaded != nil { engine.setNext(nil, transition: .gapless, after: currentToken) }
             preloaded = nil
             upcomingTransition = nil
             keepFiles()
+            if let backend = activeBackend() {
+                prefetchAutoplayIfNeeded(backend: backend)
+            }
             return
         }
         let next = queue[wanted]
@@ -523,17 +642,20 @@ final class JellyfinMusicSession {
         if let preloaded, preloaded.index == wanted, preloaded.music.id == next.id {
             if preloaded.transition != transition {
                 self.preloaded?.transition = transition
-                engine.setNext(engineSong(next, token: preloaded.token, base: base, apiToken: apiToken), transition: transition, after: currentToken)
+                if let song = engineSong(next, token: preloaded.token, backend: backend) {
+                    engine.setNext(song, transition: transition, after: currentToken)
+                }
             }
             upcomingTransition = transition
             return
         }
         let token = UUID()
-        engine.setNext(engineSong(next, token: token, base: base, apiToken: apiToken), transition: transition, after: currentToken)
+        guard let song = engineSong(next, token: token, backend: backend) else { return }
+        engine.setNext(song, transition: transition, after: currentToken)
         preloaded = (token, next, wanted, transition)
         upcomingTransition = transition
         keepFiles()
-        measureSeamIfNeeded(from: current, to: next, base: base, apiToken: apiToken)
+        measureSeamIfNeeded(from: current, to: next, backend: backend)
     }
 
     private func transition(from a: JellyfinMusicItem, to b: JellyfinMusicItem, sameEntry: Bool) -> MusicTimeline.Transition {
@@ -546,11 +668,12 @@ final class JellyfinMusicSession {
     }
 
     /// Listens to a seam inside an album when whether to crossfade it depends on it; plans again once it's heard.
-    private func measureSeamIfNeeded(from a: JellyfinMusicItem, to b: JellyfinMusicItem, base: URL, apiToken: String) {
+    private func measureSeamIfNeeded(from a: JellyfinMusicItem, to b: JellyfinMusicItem, backend: any MusicBackend) {
         guard crossfadeSeconds > 0, albumCrossfade == .unlessSeamless, MusicTransitionRules.isAlbumSequence(a, b),
               !(a.AlbumId.map { MusicSeams.shared.seamlessAlbums.contains($0) } ?? false) else { return }
         for item in [a, b] {
-            let file = MusicSongFiles.shared.file(for: item, base: base, token: apiToken, fallback: transcodeIDs.contains(item.Id))
+            guard let location = backend.streamLocation(for: item, fallback: transcodeIDs.contains(item.Id)) else { continue }
+            let file = MusicSongFiles.shared.file(for: item, location: location)
             MusicSeams.shared.measure(item, file: file) { [weak self] in self?.refreshPreload() }
         }
     }
@@ -581,9 +704,13 @@ final class JellyfinMusicSession {
         refreshPreload()
     }
 
-    private func start(at index: Int, base: URL, token: String, from seconds: Double = 0) {
+    private func start(at index: Int, backend: any MusicBackend, from seconds: Double = 0) {
         guard queue.indices.contains(index) else { return }
         let item = queue[index]
+        guard let songTokenAsset = engineSong(item, token: UUID(), backend: backend) else {
+            error = String(localized: "The song could not be opened.")
+            return
+        }
         finishReporting()
         releasePlayer()
         playSessionId = UUID().uuidString
@@ -593,12 +720,11 @@ final class JellyfinMusicSession {
         if audioMode == .music { AudioSessionConfig.configureExclusiveMusicPlayback() }
         else { AudioSessionConfig.configureMixedPlayback() }
         let engine = makeEngine()
-        let songToken = UUID()
-        currentToken = songToken
+        currentToken = songTokenAsset.token
         engine.setVolume(Float(volume))
         engine.setMuted(isMuted)
         applySpatialAudioPreference()
-        engine.start(engineSong(item, token: songToken, base: base, apiToken: token), at: seconds)
+        engine.start(songTokenAsset, at: seconds)
         eqResult = MusicEngineHooks.hasEqualizer ? .attached : nil
         isPlaying = true
         configureRemoteCommands()
@@ -632,32 +758,32 @@ final class JellyfinMusicSession {
     /// from the server; anything else skips the song (stopping if songs keep failing back to back).
     private func engineFailed(_ token: UUID, message: String) {
         let index = token == currentToken ? currentIndex : (token == preloaded?.token ? preloaded?.index : nil)
-        guard let index, queue.indices.contains(index), let (base, apiToken) = connection() else { return }
+        guard let index, queue.indices.contains(index), let backend = activeBackend() else { return }
         let item = queue[index]
         MusicEngineHooks.log(failure: message)
         let resumeAt = token == currentToken ? currentTime : 0
-        if !transcodeIDs.contains(item.Id), MusicSongFiles.shared.downloadFailure(of: item.Id) == nil {
+        if !backend.isLocal, !transcodeIDs.contains(item.Id), MusicSongFiles.shared.downloadFailure(of: item.Id) == nil {
             transcodeIDs.insert(item.Id)
-            start(at: index, base: base, token: apiToken, from: resumeAt)
+            start(at: index, backend: backend, from: resumeAt)
             return
         }
         // The download itself failed (Jellyfin answering 5xx when songs are started in quick succession, a dropped
         // connection): ask for the same song again before giving up on it, instead of jumping to the next one.
-        if token == currentToken, MusicSongFiles.shared.hasDownloadFailure(of: item.Id), downloadRetries[item.Id, default: 0] < 2 {
+        if !backend.isLocal, token == currentToken, MusicSongFiles.shared.hasDownloadFailure(of: item.Id), downloadRetries[item.Id, default: 0] < 2 {
             let attempt = downloadRetries[item.Id, default: 0] + 1
             downloadRetries[item.Id] = attempt
             Task { [weak self] in
                 try? await Task.sleep(for: .seconds(Double(attempt)))
                 guard let self, self.currentToken == token, self.currentIndex == index,
-                      let (base, apiToken) = self.connection() else { return }
-                self.start(at: index, base: base, token: apiToken, from: resumeAt)
+                      let backend = self.activeBackend() else { return }
+                self.start(at: index, backend: backend, from: resumeAt)
             }
             return
         }
         error = message
         if Date().timeIntervalSince(lastFailureSkip) > 5, index + 1 < queue.count {
             lastFailureSkip = Date()
-            start(at: index + 1, base: base, token: apiToken)
+            start(at: index + 1, backend: backend)
         } else {
             stop()
         }
@@ -711,22 +837,22 @@ final class JellyfinMusicSession {
     // MARK: - Reporting to Jellyfin
 
     private func reportStarted() {
-        guard let (base, token) = connection(), let item = current else { return }
-        let userID = JellyfinAuth.shared.session?.userId
-        nonisolated(unsafe) let payload: [String: Any] = ["ItemId": item.Id, "PlaySessionId": playSessionId, "PositionTicks": 0,
-                                                            "IsPaused": false, "CanSeek": true]
+        guard let backend = activeBackend(), let item = current else { return }
+        let sessionID = playSessionId
         startTask = Task {
-            // Jellyfin counts a play the moment it hears of the start, so the state worth keeping is read first.
-            let before = await Self.readPlayState(base: base, token: token, userID: userID, itemID: item.Id)
-            await Self.deliverReport(path: "Sessions/Playing", payload: payload, base: base, token: token, userID: userID,
-                                     itemID: item.Id, restoring: nil)
-            return before
+            await backend.reportPlaybackStarted(item: item, sessionID: sessionID)
         }
     }
     private func reportProgress() {
         guard Date().timeIntervalSince(lastProgressReport) >= 10 else { return }
         lastProgressReport = Date()
-        sendReport("Sessions/Playing/Progress", includePaused: true)
+        guard let backend = activeBackend(), let item = current else { return }
+        let sessionID = playSessionId
+        let seconds = currentTime
+        let paused = !isPlaying
+        progressTask = Task {
+            await backend.reportPlaybackProgress(item: item, sessionID: sessionID, seconds: seconds, isPaused: paused)
+        }
     }
 
     /// Whether a listen counts as a play: half the song or four minutes, the rule scrobblers use.
@@ -735,36 +861,20 @@ final class JellyfinMusicSession {
         return seconds >= min(duration * 0.5, 240)
     }
 
-    /// Tell Jellyfin the song ended. Jellyfin counts a play when a song starts, so every skip would land in Most
-    /// Played and Recently Played; a song left before a real listen has its play state put back as it was
-    /// before it started.
+    /// Tell the backend the song ended.
     private func finishReporting() {
         progressTask?.cancel()
         let counted = Self.isCountedListen(seconds: currentTime, duration: duration)
         let started = startTask
         startTask = nil
-        guard let (base, token) = connection(), let item = current else { isPlaying = false; return }
-        let ticks = Int64(max(0, currentTime) * 10_000_000)
-        nonisolated(unsafe) let payload: [String: Any] = ["ItemId": item.Id, "PlaySessionId": playSessionId, "PositionTicks": ticks]
-        let userID = JellyfinAuth.shared.session?.userId
+        guard let backend = activeBackend(), let item = current else { isPlaying = false; return }
+        let sessionID = playSessionId
+        let seconds = currentTime
         Task {
             let before = counted ? nil : await started?.value
-            await Self.deliverReport(path: "Sessions/Playing/Stopped", payload: payload, base: base, token: token, userID: userID,
-                                     itemID: item.Id, restoring: before)
+            await backend.reportPlaybackStopped(item: item, sessionID: sessionID, seconds: seconds, countedListen: counted, restoring: before)
         }
         isPlaying = false
-    }
-
-    private func sendReport(_ path: String, includePaused: Bool) {
-        guard let (base, token) = connection(), let item = current else { return }
-        let ticks = Int64(max(0, currentTime) * 10_000_000)
-        var payload: [String: Any] = ["ItemId": item.Id, "PlaySessionId": playSessionId, "PositionTicks": ticks]
-        if includePaused { payload["IsPaused"] = !isPlaying; payload["CanSeek"] = true }
-        let userID = JellyfinAuth.shared.session?.userId
-        nonisolated(unsafe) let body = payload
-        progressTask = Task {
-            await Self.deliverReport(path: path, payload: body, base: base, token: token, userID: userID, itemID: item.Id, restoring: nil)
-        }
     }
 
     /// A song's play state as Jellyfin holds it for the signed-in user. Nil on an API key (no user to count for).
@@ -873,6 +983,17 @@ final class JellyfinMusicSession {
             : .headTracked(.front, soundStageSize: .automatic))
         #endif
     }
+    private func activeBackend() -> (any MusicBackend)? {
+        if let current = MusicService.shared.current {
+            return current
+        }
+        guard let (base, token) = connection() else { return nil }
+        let s = FilmSession.shared
+        let library = JellyfinLibrary(baseURL: base, accessToken: token, userId: JellyfinAuth.shared.session?.userId)
+        let key = [s.server, JellyfinAuth.shared.session?.accessToken ?? "", s.apiKey].joined(separator: "\u{1F}")
+        return JellyfinMusicBackend(library: library, baseURL: base, token: token, userID: JellyfinAuth.shared.session?.userId, configurationKey: key)
+    }
+
     private func connection() -> (URL,String)? {
         let s = FilmSession.shared
         guard let base = URL(string: s.server), !s.apiKey.isEmpty || JellyfinAuth.shared.session != nil else { return nil }

@@ -1,5 +1,8 @@
 import SwiftUI
 import RAVEUI
+#if os(macOS)
+import UniformTypeIdentifiers
+#endif
 
 struct LibraryMusicView: View {
     #if DEBUG
@@ -14,6 +17,14 @@ struct LibraryMusicView: View {
     @State private var shuffleSeed = 0
     @State private var search = ""
     @State private var actions = MusicActions()
+    @State private var sidebarPlaylists: [JellyfinMusicItem] = []
+    @State private var showsSmartPlaylistCreator = false
+    @State private var showsNewPlaylistAlert = false
+    @State private var newPlaylistName = ""
+    #if os(macOS)
+    @State private var importURLs: [URL] = []
+    @State private var showsImportSheet = false
+    #endif
     #if DEBUG && (os(macOS) || os(visionOS))
     @OpenWindowProxy private var openWindow
     #endif
@@ -58,6 +69,7 @@ struct LibraryMusicView: View {
                         VStack(alignment: .leading, spacing: 4) {
                             sidebarGroup("Music Library", MusicSection.library)
                             sidebarGroup("Collections", MusicSection.collections).padding(.top, 14)
+                            sidebarPlaylistsGroup.padding(.top, 14)
                         }
                         .padding(.horizontal, 12)
                         .padding(.vertical, 20)
@@ -78,7 +90,47 @@ struct LibraryMusicView: View {
         .navigationTitle("Music")
         .musicActionHost(actions)
         .navigationDestination(for: JellyfinMusicItem.self) { MusicDestinationView(item: $0) }
-        .task(id: LibraryService.configurationKey) { MusicSearchStore.shared.prepare(onlyIfCached: true) }
+        .task(id: MusicService.shared.configurationKey) {
+            MusicSearchStore.shared.prepare(onlyIfCached: true)
+            await loadSidebarPlaylists()
+        }
+        .onChange(of: actions.revision) { Task { await loadSidebarPlaylists() } }
+        .sheet(isPresented: $showsSmartPlaylistCreator) {
+            MusicSmartPlaylistEditorSheet { _ in
+                actions.libraryChanged()
+            }
+        }
+        .alert("New Playlist", isPresented: $showsNewPlaylistAlert) {
+            TextField("Playlist Name", text: $newPlaylistName)
+            Button("Create") { Task { await createEmptyPlaylist() } }
+            Button("Cancel", role: .cancel) { newPlaylistName = "" }
+        }
+        #if os(macOS)
+        .sheet(isPresented: $showsImportSheet) {
+            MusicImportSheet(initialURLs: importURLs) {
+                importURLs = []
+                actions.libraryChanged(namesChanged: true)
+            }
+        }
+        .onDrop(of: [.fileURL], isTargeted: nil) { providers in
+            handleFileDrop(providers)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .hypnosMusicImport)) { _ in
+            importURLs = []
+            showsImportSheet = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .hypnosMusicNewSmartPlaylist)) { _ in
+            if MusicService.shared.current?.supportsSmartPlaylists == true {
+                showsSmartPlaylistCreator = true
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .hypnosMusicScan)) { _ in
+            Task {
+                await LocalMusicLibraryManager.shared.scanNow()
+                actions.libraryChanged(namesChanged: true)
+            }
+        }
+        #endif
         #if DEBUG
         .task {
             // Playing first: pushing the album leaves this view, which cancels the task.
@@ -127,6 +179,30 @@ struct LibraryMusicView: View {
             HStack(spacing: 12) {
                 sectionTitle
                 Spacer(minLength: 0)
+                #if os(macOS)
+                if MusicService.shared.isUsingLocal || !MusicService.shared.hasJellyfin {
+                    Button {
+                        importURLs = []
+                        showsImportSheet = true
+                    } label: {
+                        Label("Import…", systemImage: "plus.rectangle.on.folder")
+                    }
+                    .buttonStyle(.bordered)
+                    if LocalMusicLibraryManager.shared.isConfigured {
+                        Button {
+                            Task {
+                                await LocalMusicLibraryManager.shared.scanNow()
+                                actions.libraryChanged(namesChanged: true)
+                            }
+                        } label: {
+                            Image(systemName: "arrow.clockwise")
+                        }
+                        .buttonStyle(.bordered)
+                        .disabled(LocalMusicLibraryManager.shared.isBusy)
+                        .help("Scan music library folder")
+                    }
+                }
+                #endif
                 if request.search.isEmpty { sortControl }
                 searchField(maxWidth: 260)
             }
@@ -175,6 +251,115 @@ struct LibraryMusicView: View {
         }
         .animation(.smooth(duration: 0.2), value: section)
     }
+
+    @ViewBuilder
+    private var sidebarPlaylistsGroup: some View {
+        let supportsPlaylists = MusicService.shared.current?.supportsPlaylists == true
+        let supportsSmart = MusicService.shared.current?.supportsSmartPlaylists == true
+        if supportsPlaylists || !sidebarPlaylists.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text("Playlists").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                    Spacer()
+                    if supportsPlaylists && MutationPolicy.allowsDestructiveChanges {
+                        Menu {
+                            Button("New Playlist…", systemImage: "music.note.list") {
+                                newPlaylistName = ""
+                                showsNewPlaylistAlert = true
+                            }
+                            if supportsSmart {
+                                Button("New Smart Playlist…", systemImage: "gearshape.2") {
+                                    showsSmartPlaylistCreator = true
+                                }
+                            }
+                        } label: {
+                            Image(systemName: "plus")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                                .frame(width: 22, height: 22)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("New Playlist")
+                    }
+                }
+                .padding(.horizontal, 12)
+                .padding(.bottom, 6)
+
+                ForEach(sidebarPlaylists) { playlist in
+                    Button { open?(playlist) } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: playlist.IsSmartPlaylist == true ? "gearshape.2" : "music.note.list")
+                                .frame(width: 24, height: 24)
+                            Text(playlist.Name).lineLimit(1)
+                            Spacer(minLength: 0)
+                            if let count = playlist.ChildCount {
+                                Text("\(count)").font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                            }
+                        }
+                        .font(.body)
+                        .frame(maxWidth: .infinity, minHeight: 38, alignment: .leading)
+                        .padding(.horizontal, 12)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    private func loadSidebarPlaylists() async {
+        guard let backend = MusicService.shared.current else { sidebarPlaylists = []; return }
+        sidebarPlaylists = (try? await backend.musicPlaylists()) ?? []
+    }
+
+    private func createEmptyPlaylist() async {
+        let trimmed = newPlaylistName.trimmingCharacters(in: .whitespacesAndNewlines)
+        newPlaylistName = ""
+        guard !trimmed.isEmpty, let backend = MusicService.shared.current else { return }
+        do {
+            _ = try await backend.createMusicPlaylist(name: trimmed, itemIDs: [])
+            actions.libraryChanged()
+        } catch {
+            actions.post(error.localizedDescription)
+        }
+    }
+
+    #if os(macOS)
+    private func handleFileDrop(_ providers: [NSItemProvider]) -> Bool {
+        let fileProviders = providers.filter { $0.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) }
+        guard !fileProviders.isEmpty else { return false }
+        Task {
+            var dropped: [URL] = []
+            for provider in fileProviders {
+                if let url = await loadFileURL(from: provider) {
+                    dropped.append(url)
+                }
+            }
+            if !dropped.isEmpty {
+                await MainActor.run {
+                    importURLs = dropped
+                    showsImportSheet = true
+                }
+            }
+        }
+        return true
+    }
+
+    private func loadFileURL(from provider: NSItemProvider) async -> URL? {
+        await withCheckedContinuation { continuation in
+            provider.loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) { item, _ in
+                if let data = item as? Data, let url = URL(dataRepresentation: data, relativeTo: nil) {
+                    continuation.resume(returning: url)
+                } else if let url = item as? URL {
+                    continuation.resume(returning: url)
+                } else {
+                    continuation.resume(returning: nil)
+                }
+            }
+        }
+    }
+    #endif
 }
 
 /// Every ForEach emits one stable row or tile. Playback time is observed only
@@ -232,7 +417,7 @@ private struct MusicCollectionView: View {
     }
 
     private var loadKey: String {
-        "\(LibraryService.configurationKey)|\(request.search.isEmpty ? 0 : MusicSearchStore.shared.generation)|\(listing.request.hashValue)"
+        "\(MusicService.shared.configurationKey)|\(request.search.isEmpty ? 0 : MusicSearchStore.shared.generation)|\(listing.request.hashValue)"
     }
 
     var body: some View {
@@ -374,7 +559,10 @@ private struct MusicCollectionView: View {
         case .favorites: return String(localized: "Choose Favorite from a song's menu and it appears here.")
         case .recentlyPlayed, .mostPlayed: return String(localized: "Songs you listen to through half their length appear here.")
         case .playlists: return String(localized: "Use Add to Playlist on a song or album to make one.")
-        default: return String(localized: "Music from your Jellyfin library appears here.")
+        default:
+            return MusicService.shared.isUsingLocal
+                ? String(localized: "Import music files or folders to build your library.")
+                : String(localized: "Music from your Jellyfin library appears here.")
         }
     }
 
@@ -399,9 +587,9 @@ private struct MusicCollectionView: View {
             moveDown: position < last ? { changePlaylist(container) { try await $0.moveMusicPlaylistItem(playlistID: container.id, entryID: entry, to: position + 1) } } : nil)
     }
 
-    private func changePlaylist(_ playlist: JellyfinMusicItem, _ change: @escaping @Sendable (JellyfinLibrary) async throws -> Void) {
+    private func changePlaylist(_ playlist: JellyfinMusicItem, _ change: @escaping @Sendable (any MusicBackend) async throws -> Void) {
         Task {
-            guard let library = LibraryService.current() else { return }
+            guard let library = MusicService.shared.current else { return }
             do {
                 try await change(library)
                 MusicCatalog.shared.invalidate { $0.playlistID == playlist.id || $0.section == .playlists }
@@ -511,12 +699,18 @@ private struct MusicCollectionHeader: View {
     @State private var newName = ""
     @State private var confirmingDelete = false
     @State private var showsFullBio = false
+    @State private var editingSmartRules: MusicSmartPlaylistSpec?
     @Environment(\.musicActions) private var actions
     @Environment(\.dismiss) private var dismiss
 
     private var shown: JellyfinMusicItem { detail ?? item }
     private var isPlaylist: Bool { item.Type == "Playlist" }
-    private var canArrangePlaylist: Bool { isPlaylist && canArrange && (LibraryService.current()?.hasUserSession ?? false) }
+    private var isSmartPlaylist: Bool { item.IsSmartPlaylist == true }
+    private var canArrangePlaylist: Bool {
+        isPlaylist && !isSmartPlaylist && canArrange
+            && (MusicService.shared.current?.supportsPlaylists ?? false)
+            && MutationPolicy.allowsDestructiveChanges
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -544,9 +738,19 @@ private struct MusicCollectionHeader: View {
                         if canArrangePlaylist {
                             Button(editing ? "Done" : "Edit") { editing.toggle() }.buttonStyle(.bordered)
                         }
+                        if isSmartPlaylist, MutationPolicy.allowsDestructiveChanges {
+                            Button("Edit Rules…", systemImage: "gearshape.2") {
+                                Task {
+                                    if let spec = try? await MusicService.shared.current?.smartPlaylistSpec(id: item.id) {
+                                        editingSmartRules = spec
+                                    }
+                                }
+                            }
+                            .buttonStyle(.bordered)
+                        }
                         Menu {
                             MusicItemMenu(item: shown)
-                            if isPlaylist, LibraryService.current()?.hasUserSession == true {
+                            if isPlaylist, MusicService.shared.current?.supportsPlaylists == true, MutationPolicy.allowsDestructiveChanges {
                                 Section {
                                     Button("Rename…", systemImage: "pencil") { newName = item.Name; renaming = true }
                                     Button("Delete Playlist", systemImage: "trash", role: .destructive) { confirmingDelete = true }
@@ -570,11 +774,18 @@ private struct MusicCollectionHeader: View {
         .animation(.smooth(duration: 0.3), value: facts)
         .animation(.smooth(duration: 0.25), value: showsFullBio)
         .task(id: item.id) {
-            guard !isPlaylist, let library = LibraryService.current() else { return }
+            guard !isPlaylist, let library = MusicService.shared.current else { return }
             detail = try? await library.musicItem(id: item.id)
         }
         .onChange(of: actions?.revision) {
-            Task { if let library = LibraryService.current() { detail = try? await library.musicItem(id: item.id) } }
+            Task { if let library = MusicService.shared.current { detail = try? await library.musicItem(id: item.id) } }
+        }
+        .sheet(isPresented: Binding(get: { editingSmartRules != nil }, set: { if !$0 { editingSmartRules = nil } })) {
+            if let spec = editingSmartRules {
+                MusicSmartPlaylistEditorSheet(existingID: item.id, existingName: item.Name, existingSpec: spec) { _ in
+                    actions?.libraryChanged()
+                }
+            }
         }
         .alert("Rename Playlist", isPresented: $renaming) {
             TextField("Name", text: $newName)
@@ -603,7 +814,7 @@ private struct MusicCollectionHeader: View {
 
     private func rename() async {
         let name = newName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty, let library = LibraryService.current() else { return }
+        guard !name.isEmpty, let library = MusicService.shared.current else { return }
         do {
             try await library.renameMusicPlaylist(id: item.id, name: name)
             actions?.libraryChanged()
@@ -612,7 +823,7 @@ private struct MusicCollectionHeader: View {
     }
 
     private func deletePlaylist() async {
-        guard let library = LibraryService.current() else { return }
+        guard let library = MusicService.shared.current else { return }
         do {
             try await library.deleteMusicPlaylist(id: item.id)
             actions?.libraryChanged()

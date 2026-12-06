@@ -59,7 +59,7 @@ enum MusicSection: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
-enum MusicSort: String, CaseIterable, Identifiable, Sendable {
+enum MusicSort: String, CaseIterable, Identifiable, Codable, Sendable {
     /// The list's own order: an album's tracks by disc and number, a playlist as it was arranged.
     case listOrder
     case title, artist, album, year, time, plays, lastPlayed, dateAdded
@@ -338,20 +338,20 @@ final class MusicListing {
     @ObservationIgnored private var loaded = false
     @ObservationIgnored private var offset = 0
     @ObservationIgnored private var generation = UUID()
-    @ObservationIgnored private var library: JellyfinLibrary?
+    @ObservationIgnored private var library: (any MusicBackend)?
     @ObservationIgnored private var loadTask: Task<Void, Never>?
     let request: MusicRequest
 
     init(request: MusicRequest) { self.request = request }
 
     func loadIfNeeded() async {
-        let key = LibraryService.configurationKey
+        let key = MusicService.shared.configurationKey
         if configuration != key {
             loadTask?.cancel()
             loadTask = nil
             generation = UUID()
             configuration = key
-            library = LibraryService.current()
+            library = MusicService.shared.current
             items = []; albums = []; songs = []; groups = []; songGroups = []
             offset = 0; loaded = false; hasMore = true; isLoading = false; error = nil
         }
@@ -406,7 +406,7 @@ final class MusicListing {
                     page = try await library.musicPage(request, start: nextOffset)
                 }
                 try Task.checkCancellation()
-                guard ticket == generation, configuration == LibraryService.configurationKey else { return }
+                guard ticket == generation, configuration == MusicService.shared.configurationKey else { return }
                 let fresh = page.Items.filter { known.insert($0.id).inserted }
                 pool.append(contentsOf: fresh)
                 nextOffset += page.Items.count
@@ -483,18 +483,18 @@ final class MusicListing {
         }
         // Ask the server for a random song page; never enumerate every album
         // or limit shuffle to the browsing page that happens to be on screen.
-        guard let library = LibraryService.current() else {
-            error = String(localized: "Set up Jellyfin in Settings first.", comment: "Music error")
+        guard let library = MusicService.shared.current else {
+            error = String(localized: "Configure a music library in Settings first.", comment: "Music error")
             return
         }
-        let key = LibraryService.configurationKey
+        let key = MusicService.shared.configurationKey
         var source = request
         source.playbackSongs = true
         source.randomOrder = true
         do {
             let page = try await library.musicPage(source, start: 0)
             try Task.checkCancellation()
-            guard key == LibraryService.configurationKey else { return }
+            guard key == MusicService.shared.configurationKey else { return }
             music.playRandomPage(page.Items, source: source, library: library)
         } catch is CancellationError {
         } catch let failure as URLError where failure.code == .cancelled {

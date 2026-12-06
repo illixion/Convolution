@@ -10,41 +10,6 @@
 
 import Foundation
 
-struct MusicLyricCue: Sendable, Hashable {
-    /// Seconds into the song.
-    let start: Double
-    let end: Double
-    /// The characters of the line this cue covers.
-    let range: Range<Int>
-}
-
-struct MusicLyricLine: Sendable, Hashable, Identifiable {
-    let id: Int
-    /// Nil on unsynchronised lyrics.
-    let start: Double?
-    let text: String
-    let cues: [MusicLyricCue]
-}
-
-struct MusicLyrics: Sendable, Hashable {
-    let lines: [MusicLyricLine]
-    var isSynced: Bool { lines.contains { $0.start != nil } }
-}
-
-enum MusicServerError: LocalizedError {
-    case signInRequired
-    case notAdministrator
-
-    var errorDescription: String? {
-        switch self {
-        case .signInRequired:
-            String(localized: "Sign in to Jellyfin with your account in Settings. An API key can't change playlists or ratings.", comment: "Jellyfin error")
-        case .notAdministrator:
-            String(localized: "Only a Jellyfin administrator can edit music details.", comment: "Jellyfin error")
-        }
-    }
-}
-
 extension JellyfinLibrary {
     private func requireUser() throws {
         guard hasUserSession else { throw MusicServerError.signInRequired }

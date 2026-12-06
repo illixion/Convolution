@@ -24,9 +24,8 @@ enum MainTabCatalog {
         orderedTabs.filter { tab in
             switch tab {
             case .library:
-                // Hidden until a Jellyfin server is configured — see the
-                // Library feature's decision #3.
-                return LibraryService.isAvailable
+                // Hidden until Jellyfin or a local music library is configured.
+                return LibraryService.isAvailable || MusicService.shared.isAvailable
             case .console:
                 return appModel.showDebugConsole
             case .filters:

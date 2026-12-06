@@ -16,7 +16,7 @@ struct MusicPlaylistPickerSheet: View {
     @State private var newName = ""
     @State private var isWorking = false
 
-    private var needsSignIn: Bool { !(LibraryService.current()?.hasUserSession ?? false) }
+    private var needsSignIn: Bool { !(MusicService.shared.current?.supportsPlaylists ?? false) }
 
     var body: some View {
         NavigationStack {
@@ -68,13 +68,13 @@ struct MusicPlaylistPickerSheet: View {
     }
 
     private func load() async {
-        guard !needsSignIn, let library = LibraryService.current() else { isLoading = false; return }
-        do { playlists = try await library.musicPlaylists() } catch { failure = error.localizedDescription }
+        guard !needsSignIn, let library = MusicService.shared.current else { isLoading = false; return }
+        do { playlists = (try await library.musicPlaylists()).filter { $0.IsSmartPlaylist != true } } catch { failure = error.localizedDescription }
         isLoading = false
     }
 
     private func add(to playlist: JellyfinMusicItem) async {
-        guard let library = LibraryService.current() else { return }
+        guard let library = MusicService.shared.current else { return }
         isWorking = true; defer { isWorking = false }
         do {
             try await library.addToMusicPlaylist(id: playlist.id, itemIDs: request.items.map(\.id))
@@ -87,7 +87,7 @@ struct MusicPlaylistPickerSheet: View {
 
     private func create() async {
         let name = newName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty, let library = LibraryService.current() else { return }
+        guard !name.isEmpty, let library = MusicService.shared.current else { return }
         isWorking = true; defer { isWorking = false }
         do {
             try await library.createMusicPlaylist(name: name, itemIDs: request.items.map(\.id))

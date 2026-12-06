@@ -34,6 +34,15 @@ enum AudioSessionConfig {
     static func configureMixedPlayback() {}
     static func configureExclusiveMusicPlayback() {}
 }
+struct RAVEWatchNowPlaying: Sendable {
+    let itemId: String; let title: String; let subtitle: String
+    let position: Double; let duration: Double; let rate: Double
+}
+@MainActor final class HypnosWatchSync {
+    static let shared = HypnosWatchSync()
+    func publishNowPlaying(_ info: RAVEWatchNowPlaying) {}
+    func clearNowPlaying() {}
+}
 
 // Page delays expose cancellation and coalescing bugs without a network dependency.
 actor JellyfinLibrary {
@@ -42,6 +51,7 @@ actor JellyfinLibrary {
     private var lastRequest: MusicRequest?
     private var bigSearchPages = 0
     init(prefix: String = "a") { self.prefix = prefix }
+    init(baseURL: URL, accessToken: String, userId: String?) { self.prefix = "a" }
     /// How many full pages of names the search index asked for (the totals check asks for one name).
     func fullSearchPageCount() -> Int { bigSearchPages }
     static let corpus: [MusicSearchDoc] = [
@@ -102,15 +112,40 @@ actor JellyfinLibrary {
         }
         return JellyfinMusicPage(Items: items, TotalRecordCount: 125)
     }
+    func setFavorite(itemId: String, favorite: Bool) async throws {}
+    func setMusicRating(id: String, stars: Int?) async throws {}
+    func musicLyrics(id: String) async throws -> MusicLyrics? { nil }
+    nonisolated var hasUserSession: Bool { false }
+    func musicItem(id: String) async throws -> JellyfinMusicItem {
+        try JSONDecoder().decode(JellyfinMusicItem.self, from: Data("{\"Id\":\"\(id)\",\"Name\":\"Item\",\"Type\":\"Audio\"}".utf8))
+    }
+    func musicInstantMix(id: String, limit: Int = 50) async throws -> [JellyfinMusicItem] { [] }
+    func musicPlaylists() async throws -> [JellyfinMusicItem] { [] }
+    func createMusicPlaylist(name: String, itemIDs: [String]) async throws -> String { "" }
+    func addToMusicPlaylist(id: String, itemIDs: [String]) async throws {}
+    func removeFromMusicPlaylist(id: String, entryIDs: [String]) async throws {}
+    func moveMusicPlaylistItem(playlistID: String, entryID: String, to index: Int) async throws {}
+    func renameMusicPlaylist(id: String, name: String) async throws {}
+    func deleteMusicPlaylist(id: String) async throws {}
+    func isAdministrator() async throws -> Bool { false }
 }
 @MainActor enum LibraryService {
-    static var configurationKey = "a"
-    static var backend = JellyfinLibrary()
+    static var configurationKey = "a" { didSet { MusicService.shared.notifyChanged() } }
+    static var backend = JellyfinLibrary() { didSet { MusicService.shared.notifyChanged() } }
     static func current() -> JellyfinLibrary? { backend }
+    static var musicBackend: JellyfinMusicBackend {
+        JellyfinMusicBackend(library: backend, baseURL: URL(string: FilmSession.shared.server)!, token: FilmSession.shared.apiKey, userID: JellyfinAuth.shared.session?.userId, configurationKey: configurationKey)
+    }
 }
 
 @main struct MusicPlayerChecks {
     @MainActor static func main() async throws {
+        MusicService.shared.jellyfinBackendProvider = {
+            guard let lib = LibraryService.current() else { return nil }
+            let url = URL(string: FilmSession.shared.server)!
+            return JellyfinMusicBackend(library: lib, baseURL: url, token: FilmSession.shared.apiKey, userID: JellyfinAuth.shared.session?.userId, configurationKey: LibraryService.configurationKey)
+        }
+        MusicService.shared.setPreferredChoice(.jellyfin)
         let data = Data(#"{"Id":"song-a","Name":"Song A","Type":"Audio","AlbumId":"album-a","Album":"Greatest Hits","RunTimeTicks":100000000}"#.utf8)
         let song = try JSONDecoder().decode(JellyfinMusicItem.self, from: data)
         let music = JellyfinMusicSession.shared
@@ -192,19 +227,19 @@ actor JellyfinLibrary {
         print("Library shuffle requests one bounded random song page: PASS")
 
         let source = MusicRequest(playbackSongs: true, randomOrder: true)
-        music.playRandomPage([shortAlbum[0]], source: source, library: LibraryService.backend)
+        music.playRandomPage([shortAlbum[0]], source: source, library: LibraryService.musicBackend)
         music.next()
         try await Task.sleep(for: .milliseconds(80))
         precondition(music.current != nil && music.queue.count == 59)
         print("Library shuffle refills after its random page ends: PASS")
-        music.playRandomPage([shortAlbum[0]], source: source, library: LibraryService.backend)
+        music.playRandomPage([shortAlbum[0]], source: source, library: LibraryService.musicBackend)
         music.next()
         music.pause()
         try await Task.sleep(for: .milliseconds(80))
         precondition(music.queue.count == 1 && !music.isPlaying)
         print("Pausing during a random refill prevents delayed autoplay: PASS")
 
-        music.playRandomPage([shortAlbum[0]], source: source, library: LibraryService.backend)
+        music.playRandomPage([shortAlbum[0]], source: source, library: LibraryService.musicBackend)
         music.next()
         music.stop()
         try await Task.sleep(for: .milliseconds(80))

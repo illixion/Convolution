@@ -20,6 +20,14 @@ import AudioToolbox
 import Foundation
 import os
 
+/// Where the audio engine fetches a track's bytes.
+enum MusicStreamLocation: Sendable, Equatable {
+    /// A file already on disk in the user's local music library (played in place, never deleted).
+    case localFile(URL, typeHint: AudioFileTypeID)
+    /// A remote stream on a media server (buffered into `Caches/MusicPlayback/`).
+    case remote(URL, source: MusicSongFile.Source, typeHint: AudioFileTypeID)
+}
+
 nonisolated final class MusicSongFile: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     enum Source: Equatable {
         /// The file as the server holds it.
@@ -41,6 +49,7 @@ nonisolated final class MusicSongFile: NSObject, URLSessionDataDelegate, @unchec
     /// The parser's hint for this file's container.
     let typeHint: AudioFileTypeID
     private let remoteURL: URL
+    private let ownsFile: Bool
     private let state = OSAllocatedUnfairLock(initialState: Progress())
     private var writer: FileHandle?
     private var session: URLSession?
@@ -54,14 +63,40 @@ nonisolated final class MusicSongFile: NSObject, URLSessionDataDelegate, @unchec
         self.source = source
         self.remoteURL = remoteURL
         self.typeHint = typeHint
+        self.ownsFile = true
         let name = (itemID + (source == .original ? "" : "-flac")).addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? UUID().uuidString
         fileURL = directory.appendingPathComponent(name)
+        super.init()
+    }
+
+    /// Opens an existing local library file in place without copying or deleting it on cancel.
+    init(itemID: String, localFileURL: URL, typeHint: AudioFileTypeID) {
+        self.itemID = itemID
+        self.source = .original
+        self.remoteURL = localFileURL
+        self.typeHint = typeHint
+        self.ownsFile = false
+        self.fileURL = localFileURL
         super.init()
     }
 
     var progress: Progress { state.withLock { $0 } }
 
     func start() {
+        if !ownsFile {
+            let attrs = try? FileManager.default.attributesOfItem(atPath: fileURL.path)
+            let size = (attrs?[.size] as? NSNumber)?.int64Value ?? 0
+            if size > 0 {
+                state.withLock {
+                    $0.received = size
+                    $0.expected = size
+                    $0.complete = true
+                }
+            } else {
+                fail(String(localized: "The song file could not be read.", comment: "Music playback error"))
+            }
+            return
+        }
         FileManager.default.createFile(atPath: fileURL.path, contents: nil)
         writer = try? FileHandle(forWritingTo: fileURL)
         guard writer != nil else { fail(String(localized: "The song couldn't be stored on the device.", comment: "Music playback error")); return }
@@ -89,7 +124,9 @@ nonisolated final class MusicSongFile: NSObject, URLSessionDataDelegate, @unchec
         }
         session?.invalidateAndCancel()
         session = nil
-        try? FileManager.default.removeItem(at: fileURL)
+        if ownsFile {
+            try? FileManager.default.removeItem(at: fileURL)
+        }
     }
 
     /// Up to `count` bytes from `offset`, of what has arrived. Empty when nothing new is there yet.
@@ -214,6 +251,26 @@ final class MusicSongFiles {
         files[key] = file
         file.start()
         return file
+    }
+
+    func file(for item: JellyfinMusicItem, location: MusicStreamLocation) -> MusicSongFile {
+        switch location {
+        case .localFile(let url, let hint):
+            let key = item.Id + "-local"
+            if let file = files[key], file.progress.failure == nil { return file }
+            let file = MusicSongFile(itemID: item.Id, localFileURL: url, typeHint: hint)
+            files[key] = file
+            file.start()
+            return file
+        case .remote(let url, let source, let hint):
+            let key = item.Id + (source == .original ? "" : "-flac")
+            if let file = files[key], file.progress.failure == nil { return file }
+            let file = MusicSongFile(itemID: item.Id, source: source, remoteURL: url, typeHint: hint, directory: directory)
+            files[key]?.cancel()
+            files[key] = file
+            file.start()
+            return file
+        }
     }
 
     /// Why `itemID`'s file stopped downloading, if it did (as opposed to arriving and not being readable).

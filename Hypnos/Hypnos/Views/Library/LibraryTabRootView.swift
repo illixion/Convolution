@@ -33,11 +33,12 @@ struct LibraryTabRootView: View {
 
     private var path: Binding<NavigationPath> { Binding(get: { windowModel.libraryPath }, set: { windowModel.libraryPath = $0 }) }
     private var showsMusic: Binding<Bool> { Binding(get: { windowModel.libraryShowsMusic }, set: { windowModel.libraryShowsMusic = $0 }) }
+    private var showsOnlyMusic: Bool { !LibraryService.isAvailable && MusicService.shared.isAvailable }
 
     var body: some View {
         NavigationStack(path: path) {
             Group {
-                if showsMusic.wrappedValue { LibraryMusicView().rebuildsOnPatch() }
+                if showsMusic.wrappedValue || showsOnlyMusic { LibraryMusicView().rebuildsOnPatch() }
                 else { LibraryHomeContentView(model: model, playback: playback) }
             }
                 .navigationDestination(for: LibraryItem.self) { item in
@@ -49,18 +50,20 @@ struct LibraryTabRootView: View {
                 .navigationDestination(for: LibraryDownloadsRequest.self) { _ in
                     LibraryDownloadsView(playback: playback)
                 }
-                .navigationTitle(showsMusic.wrappedValue ? "Music" : "Library")
+                .navigationTitle((showsMusic.wrappedValue || showsOnlyMusic) ? "Music" : "Library")
                 .moreTabBackButton()
                 .toolbar {
-                    ToolbarItem(placement: .principal) {
-                        Picker("Library section", selection: showsMusic.animation(.snappy)) {
-                            Text("Movies & TV").tag(false)
-                            Text("Music").tag(true)
+                    if !showsOnlyMusic {
+                        ToolbarItem(placement: .principal) {
+                            Picker("Library section", selection: showsMusic.animation(.snappy)) {
+                                Text("Movies & TV").tag(false)
+                                Text("Music").tag(true)
+                            }
+                            .pickerStyle(.segmented)
+                            .fixedSize()
                         }
-                        .pickerStyle(.segmented)
-                        .fixedSize()
                     }
-                    if !showsMusic.wrappedValue {
+                    if !showsMusic.wrappedValue && !showsOnlyMusic {
                         ToolbarItem(placement: .primaryAction) {
                             LibraryDownloadsToolbarButton { path.wrappedValue.append(LibraryDownloadsRequest()) }
                         }

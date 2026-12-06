@@ -63,7 +63,7 @@ struct SettingsTabView: View {
     }()
 
     enum Page: Hashable {
-        case jellyfin, stash, nextcloud, photoLibrary, localFiles, deviceSetup
+        case jellyfin, musicLibrary, stash, nextcloud, photoLibrary, localFiles, deviceSetup
         case general, gallery, photos, videos, subtitles, slideshows, windowGroups, sleepTimer, equalizer
         case aiFeatures, ai3D, aiCaptions, onScreenText, smartActivation, compute
         case cache, backup, developer
@@ -77,6 +77,9 @@ struct SettingsTabView: View {
             Form {
                 Section("Libraries & Servers") {
                     row(.jellyfin, "Jellyfin", systemImage: "film.stack", value: jellyfinStatus)
+                    #if os(macOS)
+                    row(.musicLibrary, "Music Library", systemImage: "music.note.house", value: musicLibraryStatus)
+                    #endif
                     row(.stash, "Stash", systemImage: LibrarySource.stash.symbolName,
                         value: appModel.hasStashServer ? host(appModel.stashServerURL) : String(localized: "Not Set", comment: "Settings row value: no server configured."))
                     row(.nextcloud, "Nextcloud", systemImage: LibrarySource.nextcloud.symbolName,
@@ -191,6 +194,7 @@ struct SettingsTabView: View {
     private func page(_ page: Page) -> some View {
         switch page {
         case .jellyfin: SettingsPage("Jellyfin") { JellyfinServerSection() }
+        case .musicLibrary: SettingsPage("Music Library") { MusicLibrarySettingsView() }
         case .stash: SettingsPage("Stash") { StashServerSection() }
         case .nextcloud: SettingsPage("Nextcloud") { NextcloudSettingsSection() }
         case .photoLibrary: SettingsPage("Photo Library") { PhotoLibrarySection() }
@@ -255,6 +259,13 @@ struct SettingsTabView: View {
     private var jellyfinStatus: String {
         if let user = jellyfin.session { return user.userName }
         return film.server.isEmpty ? String(localized: "Not Set", comment: "Settings row value: no server configured.") : host(film.server)
+    }
+
+    private var musicLibraryStatus: String {
+        if let root = LocalMusicLibraryManager.shared.rootURL {
+            return root.lastPathComponent
+        }
+        return String(localized: "Not Set", comment: "Settings row value: no local music folder configured.")
     }
 
     private func host(_ url: String) -> String {

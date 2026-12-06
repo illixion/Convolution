@@ -79,6 +79,8 @@ struct HypnosApp: App {
         RAVEDisplayHeadroom.refresh()
         // Reconnects downloads that ran while the app was closed.
         LibraryDownloads.shared.start()
+        MusicService.shared.jellyfinBackendProvider = { LibraryService.makeMusicBackend() }
+        LocalMusicLibraryManager.shared.start()
         #if DEBUG && os(macOS)
         LibraryDownloadHarness.runIfRequested()
         #endif

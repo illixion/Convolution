@@ -47,14 +47,34 @@ final class MusicArtworkStore {
         return await task.value
     }
 
-    /// Fetch and decode off the main actor. A cancelled or failed fetch is just no image: the tile keeps its glyph.
+    /// Fetch and decode off the main actor. Supports both HTTP URLs and local `file://` URLs.
     private nonisolated static func download(_ url: URL) async -> MusicImage? {
+        if url.isFileURL {
+            guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+            let thumbOptions: [CFString: Any] = [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceThumbnailMaxPixelSize: 720,
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceShouldCacheImmediately: true
+            ]
+            if let thumb = CGImageSourceCreateThumbnailAtIndex(source, 0, thumbOptions as CFDictionary) {
+                return MusicImage(thumb)
+            }
+            if let full = CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary) {
+                return MusicImage(full)
+            }
+            return nil
+        }
         guard let (data, response) = try? await URLSession.shared.data(from: url),
               (response as? HTTPURLResponse)?.statusCode ?? 200 < 400,
               let source = CGImageSourceCreateWithData(data as CFData, nil),
               let image = CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary)
         else { return nil }
         return MusicImage(image)
+    }
+
+    func invalidate(url: URL) {
+        plain.removeObject(forKey: url as NSURL)
     }
 
     func removeAll() {

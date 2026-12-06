@@ -84,6 +84,11 @@ struct MusicNowPlayingView: View {
                     }
                     .accessibilityLabel("Repeat")
                     .accessibilityValue(music.repeatMode == .off ? "Off" : music.repeatMode == .all ? "All" : "One")
+                    Button { music.toggleAutoplay() } label: {
+                        Image(systemName: "infinity").foregroundStyle(music.autoplayEnabled ? Color.accentColor : .primary)
+                    }
+                    .accessibilityLabel("Autoplay")
+                    .accessibilityValue(music.autoplayEnabled ? "On" : "Off")
                     Button { music.stop(); dismiss() } label: { Image(systemName: "stop.fill") }
                         .accessibilityLabel("Stop Playback")
                 }.font(.title2).buttonStyle(.plain)
@@ -150,6 +155,14 @@ struct MusicUpNextList: View {
                 let remaining = max(0, music.queue.count - (music.currentIndex ?? -1) - 1)
                 Text(remaining == 0 ? "Nothing Up Next" : "\(remaining) Up Next").font(.subheadline).foregroundStyle(.secondary)
                 Spacer()
+                Button { music.toggleAutoplay() } label: {
+                    Image(systemName: "infinity")
+                        .foregroundStyle(music.autoplayEnabled ? Color.accentColor : .secondary)
+                }
+                .buttonStyle(.plain)
+                .help("Autoplay similar songs when queue ends")
+                .accessibilityLabel("Autoplay")
+                .accessibilityValue(music.autoplayEnabled ? "On" : "Off")
                 Menu {
                     Button("Clear Up Next", systemImage: "text.badge.minus", role: .destructive) { music.clearUpNext() }
                         .disabled(remaining == 0 && !music.hasRandomRefill)
@@ -240,7 +253,7 @@ struct MusicLyricsView: View {
         .task(id: music.current?.id) {
             guard let id = music.current?.id else { return }
             phase = .loading
-            guard let library = LibraryService.current() else { phase = .none; return }
+            guard let library = MusicService.shared.current else { phase = .none; return }
             do {
                 if let lyrics = try await library.musicLyrics(id: id) { phase = .loaded(lyrics) } else { phase = .none }
             } catch is CancellationError {

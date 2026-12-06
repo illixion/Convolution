@@ -17,6 +17,9 @@ import SwiftUI
 
 extension Notification.Name {
     static let hypnosSelectTab = Notification.Name("Hypnos.selectTab")
+    static let hypnosMusicImport = Notification.Name("Hypnos.musicImport")
+    static let hypnosMusicNewSmartPlaylist = Notification.Name("Hypnos.musicNewSmartPlaylist")
+    static let hypnosMusicScan = Notification.Name("Hypnos.musicScan")
 }
 
 extension FocusedValues {
@@ -68,6 +71,22 @@ struct HypnosCommands: Commands {
                 .keyboardShortcut("s", modifiers: [.command, .option])
             Button(repeatTitle) { music.toggleRepeat() }
                 .keyboardShortcut("r", modifiers: [.command, .option])
+            Button(music.autoplayEnabled ? String(localized: "Turn Autoplay Off") : String(localized: "Turn Autoplay On")) { music.toggleAutoplay() }
+                .keyboardShortcut("a", modifiers: [.command, .option])
+            Divider()
+            Button("Import Music…") {
+                NotificationCenter.default.post(name: .hypnosSelectTab, object: Tab.library)
+                NotificationCenter.default.post(name: .hypnosMusicImport, object: nil)
+            }
+            .keyboardShortcut("i", modifiers: [.command, .shift])
+            Button("New Smart Playlist…") {
+                NotificationCenter.default.post(name: .hypnosSelectTab, object: Tab.library)
+                NotificationCenter.default.post(name: .hypnosMusicNewSmartPlaylist, object: nil)
+            }
+            .keyboardShortcut("n", modifiers: [.command, .option])
+            Button("Scan Music Library") {
+                NotificationCenter.default.post(name: .hypnosMusicScan, object: nil)
+            }
             Divider()
             Button("Volume Up") { music.setVolume(music.volume + 0.1) }
                 .keyboardShortcut(.upArrow, modifiers: [.command, .option])

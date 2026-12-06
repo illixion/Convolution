@@ -13,11 +13,11 @@ final class MusicUserState {
     static let shared = MusicUserState()
     private var favorites: [String: Bool] = [:]
     private var ratings: [String: Int] = [:]
-    @ObservationIgnored private var configuration = LibraryService.configurationKey
+    @ObservationIgnored private var configuration = MusicService.shared.configurationKey
 
     /// Another account or server has other items under the same ids' names; start clean.
     func resetIfConfigurationChanged() {
-        let key = LibraryService.configurationKey
+        let key = MusicService.shared.configurationKey
         guard key != configuration else { return }
         configuration = key
         favorites = [:]; ratings = [:]
@@ -34,7 +34,7 @@ final class MusicUserState {
         let wanted = !isFavorite(item)
         favorites[item.id] = wanted
         do {
-            guard let library = LibraryService.current() else { throw MusicServerError.signInRequired }
+            guard let library = MusicService.shared.current else { throw MusicServerError.signInRequired }
             try await library.setFavorite(itemId: item.id, favorite: wanted)
         } catch {
             favorites[item.id] = !wanted
@@ -46,7 +46,7 @@ final class MusicUserState {
         let previous = self.stars(item)
         ratings[item.id] = stars
         do {
-            guard let library = LibraryService.current() else { throw MusicServerError.signInRequired }
+            guard let library = MusicService.shared.current else { throw MusicServerError.signInRequired }
             try await library.setMusicRating(id: item.id, stars: stars)
         } catch {
             ratings[item.id] = previous
@@ -74,8 +74,8 @@ final class MusicActions {
     func prepare() async {
         MusicUserState.shared.resetIfConfigurationChanged()
         isAdministrator = false
-        guard let library = LibraryService.current() else { return }
-        isAdministrator = (try? await library.isAdministrator()) ?? false
+        guard let library = MusicService.shared.current else { return }
+        isAdministrator = await library.isAdministrator()
     }
 
     func post(_ text: String) {
@@ -136,10 +136,10 @@ final class MusicActions {
 
     /// Play songs like `item`, starting with `item` itself when it is a song.
     func startStation(_ item: JellyfinMusicItem) async {
-        guard let library = LibraryService.current() else { return post(String(localized: "Configure Jellyfin in Settings first.")) }
+        guard let library = MusicService.shared.current else { return post(String(localized: "Configure a music library in Settings first.")) }
         post(String(localized: "Starting a station from “\(item.Name)”…", comment: "Notice; the argument is a song, album or artist name"))
         do {
-            var mix = try await library.musicInstantMix(id: item.id)
+            var mix = try await library.musicInstantMix(id: item.id, limit: 50)
             if item.isSong { mix.removeAll { $0.id == item.id }; mix.insert(item, at: 0) }
             guard let first = mix.first else { return post(String(localized: "Jellyfin found no similar songs.")) }
             JellyfinMusicSession.shared.play(first, from: mix)
@@ -170,7 +170,7 @@ private struct MusicActionHost: ViewModifier {
     func body(content: Content) -> some View {
         content
             .environment(\.musicActions, actions)
-            .task(id: LibraryService.configurationKey) { await actions.prepare() }
+            .task(id: MusicService.shared.configurationKey) { await actions.prepare() }
             .sheet(item: $actions.playlistRequest) { MusicPlaylistPickerSheet(request: $0, actions: actions) }
             .sheet(item: $actions.infoItem) { MusicInfoEditorSheet(item: $0, actions: actions) }
             .overlay(alignment: .bottom) {

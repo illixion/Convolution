@@ -45,4 +45,19 @@ enum LibraryService {
         guard !session.apiKey.isEmpty else { return nil }
         return JellyfinLibrary(baseURL: url, accessToken: session.apiKey, userId: nil)
     }
+
+    static func makeMusicBackend() -> JellyfinMusicBackend? {
+        guard let library = current(), let url = URL(string: FilmSession.shared.server.trimmingCharacters(in: .whitespaces).hasSuffix("/")
+            ? String(FilmSession.shared.server.trimmingCharacters(in: .whitespaces).dropLast())
+            : FilmSession.shared.server.trimmingCharacters(in: .whitespaces))
+        else { return nil }
+        let token = JellyfinAuth.shared.session?.accessToken ?? FilmSession.shared.apiKey
+        return JellyfinMusicBackend(
+            library: library,
+            baseURL: url,
+            token: token,
+            userID: JellyfinAuth.shared.session?.userId,
+            configurationKey: configurationKey
+        )
+    }
 }

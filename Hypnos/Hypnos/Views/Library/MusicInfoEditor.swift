@@ -12,6 +12,10 @@
  */
 
 import SwiftUI
+#if os(macOS)
+import AppKit
+import UniformTypeIdentifiers
+#endif
 
 struct MusicInfoEditorSheet: View {
     let item: JellyfinMusicItem
@@ -29,14 +33,19 @@ struct MusicInfoEditorSheet: View {
         var year = ""
         var track = ""
         var disc = ""
+        var isCompilation = false
         var tags = ""
         var comment = ""
+        var lyrics = ""
     }
 
     @State private var draft = Draft()
     @State private var initial = Draft()
     @State private var document: [String: Any] = [:]
     @State private var keepEdits = true
+    @State private var reorganizeOnSave = true
+    @State private var isLocalBackend = false
+    @State private var pendingArtworkData: Data?
     @State private var phase = Phase.loading
     @State private var confirmingRevert = false
     @State private var isWorking = false
@@ -46,7 +55,7 @@ struct MusicInfoEditorSheet: View {
     private var isSong: Bool { item.isSong }
     private var isAlbum: Bool { item.Type == "MusicAlbum" }
     private var isArtist: Bool { item.Type == "MusicArtist" }
-    private var changed: Bool { draft != initial }
+    private var changed: Bool { draft != initial || pendingArtworkData != nil }
 
     var body: some View {
         NavigationStack {
@@ -99,9 +108,14 @@ struct MusicInfoEditorSheet: View {
                 if isSong {
                     field("Track", $draft.track, numeric: true)
                     field("Disc", $draft.disc, numeric: true)
+                    if isLocalBackend {
+                        Toggle("Part of a compilation", isOn: $draft.isCompilation)
+                    }
                 }
-                field("Genres", $draft.genres, prompt: "Separate with ;")
-                field("Tags", $draft.tags, prompt: "Separate with ;")
+                field("Genres", $draft.genres, prompt: isLocalBackend ? "Genre" : "Separate with ;")
+                if !isLocalBackend {
+                    field("Tags", $draft.tags, prompt: "Separate with ;")
+                }
             }
             Section("Sorting") {
                 field("Sort Title", $draft.sortName, prompt: "Leave empty to sort by title")
@@ -109,12 +123,28 @@ struct MusicInfoEditorSheet: View {
             Section(isSong ? "Comment" : "Description") {
                 TextField(isSong ? "Comment" : "Description", text: $draft.comment, axis: .vertical).lineLimit(3...8)
             }
-            Section {
-                Toggle("Keep my edits when the library rescans", isOn: $keepEdits)
-                Button("Re-read From File…", role: .destructive) { confirmingRevert = true }.disabled(isWorking)
-                Button("Refresh Metadata") { Task { await refresh() } }.disabled(isWorking)
-            } footer: {
-                Text("Edits are saved on your Jellyfin server. The audio file itself isn't changed, so other apps that read the file won't see them.")
+            if isLocalBackend, isSong {
+                Section("Lyrics") {
+                    TextField("Lyrics (plain or LRC)", text: $draft.lyrics, axis: .vertical).lineLimit(4...10)
+                }
+                Section {
+                    Toggle("Reorganize file to match naming template", isOn: $reorganizeOnSave)
+                    #if os(macOS)
+                    Button(pendingArtworkData == nil ? "Replace Album Cover Art…" : "Cover Art Selected (Ready to Save)") {
+                        pickCoverArt()
+                    }
+                    #endif
+                } footer: {
+                    Text("Changes update your local music catalog and optionally move the file and update cover.jpg.")
+                }
+            } else {
+                Section {
+                    Toggle("Keep my edits when the library rescans", isOn: $keepEdits)
+                    Button("Re-read From File…", role: .destructive) { confirmingRevert = true }.disabled(isWorking)
+                    Button("Refresh Metadata") { Task { await refresh() } }.disabled(isWorking)
+                } footer: {
+                    Text("Edits are saved on your Jellyfin server. The audio file itself isn't changed, so other apps that read the file won't see them.")
+                }
             }
         }
         .formStyle(.grouped)
@@ -137,6 +167,35 @@ struct MusicInfoEditorSheet: View {
     }
 
     private func load() async {
+        if let backend = MusicService.shared.current, backend.isLocal {
+            isLocalBackend = true
+            do {
+                guard let edit = try await backend.localEditableMetadata(id: item.id) else {
+                    phase = .failed(String(localized: "Only individual songs can be edited in the local library."))
+                    return
+                }
+                var loaded = Draft()
+                loaded.name = edit.title
+                loaded.sortName = edit.sortTitle
+                loaded.artists = edit.artist
+                loaded.albumArtist = edit.albumArtist
+                loaded.album = edit.album
+                loaded.composer = edit.composer
+                loaded.genres = edit.genre
+                loaded.year = edit.year.map(String.init) ?? ""
+                loaded.track = edit.trackNumber.map(String.init) ?? ""
+                loaded.disc = edit.discNumber.map(String.init) ?? ""
+                loaded.isCompilation = edit.isCompilation
+                loaded.comment = edit.comment
+                loaded.lyrics = edit.lyrics
+                draft = loaded
+                initial = loaded
+                phase = .ready
+            } catch {
+                phase = .failed(error.localizedDescription)
+            }
+            return
+        }
         guard actions.isAdministrator else { phase = .failed(MusicServerError.notAdministrator.localizedDescription); return }
         guard let library = LibraryService.current() else { phase = .failed(String(localized: "Configure Jellyfin in Settings first.")); return }
         do {
@@ -167,6 +226,33 @@ struct MusicInfoEditorSheet: View {
     // MARK: Saving
 
     private func save() async {
+        if isLocalBackend, let backend = MusicService.shared.current {
+            isWorking = true; defer { isWorking = false }
+            let edit = LocalMusicTrackEdit(
+                title: draft.name.trimmingCharacters(in: .whitespacesAndNewlines),
+                sortTitle: draft.sortName.trimmingCharacters(in: .whitespacesAndNewlines),
+                artist: draft.artists.trimmingCharacters(in: .whitespacesAndNewlines),
+                albumArtist: draft.albumArtist.trimmingCharacters(in: .whitespacesAndNewlines),
+                album: draft.album.trimmingCharacters(in: .whitespacesAndNewlines),
+                composer: draft.composer.trimmingCharacters(in: .whitespacesAndNewlines),
+                genre: draft.genres.trimmingCharacters(in: .whitespacesAndNewlines),
+                year: Int(draft.year),
+                trackNumber: Int(draft.track),
+                discNumber: Int(draft.disc),
+                isCompilation: draft.isCompilation,
+                comment: draft.comment,
+                lyrics: draft.lyrics
+            )
+            do {
+                try await backend.saveLocalMetadata(id: item.id, edit: edit, reorganize: reorganizeOnSave, artworkData: pendingArtworkData)
+                actions.libraryChanged(namesChanged: true)
+                actions.post(String(localized: "Saved “\(edit.title)”", comment: "Notice; the argument is a song name"))
+                dismiss()
+            } catch {
+                actions.post(error.localizedDescription)
+            }
+            return
+        }
         guard let library = LibraryService.current() else { return }
         isWorking = true; defer { isWorking = false }
         var object = document
@@ -235,4 +321,16 @@ struct MusicInfoEditorSheet: View {
             dismiss()
         } catch { actions.post(error.localizedDescription) }
     }
+
+    #if os(macOS)
+    private func pickCoverArt() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.image]
+        panel.allowsMultipleSelection = false
+        panel.canChooseDirectories = false
+        if panel.runModal() == .OK, let url = panel.url, let data = try? Data(contentsOf: url) {
+            pendingArtworkData = data
+        }
+    }
+    #endif
 }

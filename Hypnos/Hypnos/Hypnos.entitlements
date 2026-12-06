@@ -23,5 +23,8 @@
 	     the panel itself is provided by the system. -->
 	<key>com.apple.security.files.user-selected.read-write</key>
 	<true/>
+	<!-- Security-scoped bookmarks for the user's chosen local music library folder on macOS. -->
+	<key>com.apple.security.files.bookmarks.app-scope</key>
+	<true/>
 </dict>
 </plist>
