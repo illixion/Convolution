@@ -240,9 +240,16 @@ final class VideoWindowModel {
 
     // MARK: - Playback State (driven by the WebVideoPlayerView JS bridge)
 
+    #if os(iOS)
     @ObservationIgnored var currentTime: Double = 0 {
         didSet { refreshOfferedSegment() }
     }
+    #else
+    // Must stay observed: the visionOS scrub bar and timestamp read it.
+    var currentTime: Double = 0 {
+        didSet { refreshOfferedSegment() }
+    }
+    #endif
     var duration: Double = 0
     var isPaused: Bool = true {
         didSet {
@@ -289,7 +296,11 @@ final class VideoWindowModel {
         if now != was || hold == .captions { playbackHoldCommand?(now) }
     }
     /// End of the last buffered range (seconds).
+    #if os(iOS)
     @ObservationIgnored var bufferedEnd: Double = 0
+    #else
+    var bufferedEnd: Double = 0
+    #endif
     /// The Audio menu's tracks and the one playing (see
     /// `VideoWindowModel+AudioTracks`).
     var audioTracks: [VideoAudioTrack] = []
