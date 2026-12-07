@@ -242,10 +242,13 @@ struct NativeMetalVideoPlayerView {
         view.isPaused = false
         view.enableSetNeedsDisplay = false
         view.preferredFramesPerSecond = 60
-        view.framebufferOnly = false
+        view.framebufferOnly = true
         view.colorPixelFormat = .bgra8Unorm
         #if os(macOS)
         view.layer?.isOpaque = false
+        #elseif os(iOS)
+        view.isOpaque = true
+        view.layer.isOpaque = true
         #else
         view.isOpaque = false
         view.layer.isOpaque = false
@@ -417,7 +420,7 @@ struct NativeMetalVideoPlayerView {
         var loadedURL: URL?
         var loadedIdentity: String?
         var visualAdjustments = VisualAdjustments() {
-            didSet { updatePresentation() }
+            didSet { if oldValue != visualAdjustments { updatePresentation() } }
         }
         /// Read off the first decoded frame of each load.
         private var dynamicRange = NativeVideoDynamicRange.unknown
@@ -461,7 +464,7 @@ struct NativeMetalVideoPlayerView {
         /// AI Upscaling. Takes effect at once, like Smooth Motion: the
         /// presenter is rebuilt over the same frame output.
         var upscalesPicture = false {
-            didSet { if oldValue != upscalesPicture { rebuildFramePresenter() } }
+            didSet { if oldValue != upscalesPicture { updatePresentation(); rebuildFramePresenter() } }
         }
         /// The upscaling stage while AI Upscaling is on, to turn on and off as
         /// the window grows past the picture or shrinks to it.
@@ -478,7 +481,10 @@ struct NativeMetalVideoPlayerView {
         var aiHDR: GainGridPlayback? {
             didSet {
                 guard oldValue.map(ObjectIdentifier.init) != aiHDR.map(ObjectIdentifier.init) else { return }
-                if dynamicRange != .unknown { configureMetalView(for: dynamicRange) }
+                if dynamicRange != .unknown {
+                    updatePresentation()
+                    configureMetalView(for: dynamicRange)
+                }
                 needsPictureRedraw = true
             }
         }
@@ -883,7 +889,7 @@ struct NativeMetalVideoPlayerView {
             }
 
             timeObserver = player.addPeriodicTimeObserver(
-                forInterval: CMTime(value: 1, timescale: 30),
+                forInterval: CMTime(value: 1, timescale: 10),
                 queue: .main
             ) { [weak self, weak player] time in
                 MainActor.assumeIsolated {
@@ -1515,6 +1521,7 @@ struct NativeMetalVideoPlayerView {
             needsRampRedraw = false
             commandBuffer.present(drawable)
             commandBuffer.commit()
+            if newFrame { CVMetalTextureCacheFlush(textureCache, 0) }
         }
 
         private func makeTexture(from pixelBuffer: CVPixelBuffer, cache: CVMetalTextureCache) -> MTLTexture? {
@@ -1562,12 +1569,17 @@ struct NativeMetalVideoPlayerView {
         /// right (user, 2026-11-05). In the sideload edition each 8.x scene's
         /// RPU range then becomes the layer's metadata (`DolbyVisionScenes`).
         private var wantsSystemLayer: Bool {
+            #if os(iOS)
+            if dynamicRange.isHDR && needsSystemRenderer { return true }
+            return adjustmentsAreNeutral && !wantsSmoothMotion && !upscalesPicture && !appliesAIHDR
+            #else
             dynamicRange.isHDR && needsSystemRenderer
+            #endif
         }
 
-        /// Smooth Motion is asked for and can run here (visionOS only).
+        /// Smooth Motion is asked for and can run here (visionOS and iOS).
         private var wantsSmoothMotion: Bool {
-            #if os(visionOS)
+            #if os(visionOS) || os(iOS)
             interpolatesFrames
             #else
             false
@@ -1654,10 +1666,20 @@ struct NativeMetalVideoPlayerView {
         /// same).
         private func showSystemLayer(_ show: Bool) {
             guard let host else { return }
+            #if os(iOS)
+            // Reuse `pipView` (which already holds `player` for PiP) as the
+            // single visible AVPlayerLayer and hide/pause Metal for zero-copy
+            // playback without a duplicate layer.
+            host.systemView.playerLayer.player = nil
+            host.systemView.isHidden = true
+            host.metalView.isHidden = show
+            host.metalView.isPaused = show
+            #else
             host.systemView.playerLayer.player = show ? player : nil
             host.systemView.isHidden = !show
             host.metalView.isPaused = show
             if show, let renderer { host.metalView.presentClearedFrame(commandQueue: renderer.commandQueue) }
+            #endif
         }
 
         private var aiHDRLayerConfigured = false
@@ -1916,7 +1938,7 @@ struct NativeMetalVideoPlayerView {
                     upscalingSource = upscaling
                     source = upscaling
                 }
-                #if os(visionOS)
+                #if os(visionOS) || os(iOS)
                 if interpolatesFrames {
                     source = InterpolatingFrameSource.wrappingIfSupported(
                         source, thresholds: .flat, engine: .automatic, sharedFields: sharedFields
@@ -1929,7 +1951,11 @@ struct NativeMetalVideoPlayerView {
             }
             let doubling = doublesFrames
             let upscaling = upscalingSource != nil
+            #if os(iOS)
+            doubledDrawRate = PlaybackFrameRate.maximum
+            #else
             doubledDrawRate = 96
+            #endif
             updateDrawRate()
             onSmoothMotionChanged?(doubling)
             if hadUpscaling != upscaling {

@@ -30,6 +30,7 @@ struct WindowObjectAudioStage: View {
             .allowsHitTesting(false)
         #elseif os(iOS) || os(macOS)
         FilmStageView(player: FilmSession.shared.player) { HeadphoneHeadTracker.shared.orientation }
+            .frame(width: 1, height: 1)
             .allowsHitTesting(false)
         #else
         EmptyView()

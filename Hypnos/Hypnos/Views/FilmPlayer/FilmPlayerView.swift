@@ -1179,6 +1179,7 @@ struct FilmTransport: View {
             },
             menuDismissal: menuDismissal,
             pinned: cinemaButton,
+            volumeAccessory: AnyView(FilmStableAudioToggle(player: player)),
             scrubPreview: scrubPreview
         ) {
             PlayerAccessoryLayout { room in
@@ -1445,6 +1446,38 @@ struct FilmTransport: View {
     #else
     private static var layout: RAVEPlayerControlsLayout { .strip }
     #endif
+}
+
+private struct FilmStableAudioToggle: View {
+    let player: FilmPlayer
+    @State private var isOn = StableAudioSetting.isOn
+
+    var body: some View {
+        Toggle(isOn: Binding(
+            get: { isOn },
+            set: { newValue in
+                isOn = newValue
+                StableAudioSetting.isOn = newValue
+                player.stableAudioEnabled = newValue
+                AudioEQ.shared.stableAudioEnabled = newValue
+            }
+        )) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Stable Audio")
+                Text("Clear dialogue, even volume")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        #if !os(tvOS)
+        .toggleStyle(.switch)
+        #endif
+        .onAppear {
+            let saved = StableAudioSetting.isOn
+            isOn = saved
+            player.stableAudioEnabled = saved
+        }
+        .accessibilityHint("Prefers surround when available, brings up quiet dialogue, and evens out loud scenes")
+    }
 }
 
 /// A separate visionOS window: a sheet shares the stereo picture's depth

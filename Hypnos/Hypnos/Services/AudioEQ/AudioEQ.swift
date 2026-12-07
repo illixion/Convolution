@@ -31,6 +31,7 @@ enum AudioEQ {
     /// The app's EQ. Touching it (`install()` at launch) also hands it to RAVEMedia's players.
     static let shared: RAVEAudioEQ = {
         let eq = RAVEAudioEQ(defaults: HypnosDefaults.store)
+        eq.stableAudioEnabled = StableAudioSetting.isOn
         eq.streamSource = { item, start in try await StreamEQAudio.reader(item: item, start: start) }
         RAVEMediaPolicy.audioEQ = eq
         return eq

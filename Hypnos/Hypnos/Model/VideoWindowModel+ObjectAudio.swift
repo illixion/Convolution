@@ -175,6 +175,7 @@ extension VideoWindowModel {
         state.isLoaded = true
         film.isMuted = isMuted
         film.volume = Float(volume)
+        film.stableAudioEnabled = stableAudioOn
         film.setSpeed(playbackSpeed)
         objectAudioActive = true
         refreshAudioTracks()

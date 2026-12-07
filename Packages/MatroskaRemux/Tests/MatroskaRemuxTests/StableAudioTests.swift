@@ -330,6 +330,22 @@ struct StableRenditionTests {
         #expect(reader.status == .completed)
         return samples
     }
+
+    /// A track with both a language ("en") and its own name ("Main Stereo")
+    /// keeps the exact `NAME` + `stableSuffix` pair in the HLS renditions so
+    /// the player pairs them by raw `NAME` even though `displayName` adds the
+    /// language to the track alone.
+    @Test func namedTrackKeepsExactStableSuffix() async throws {
+        var options = RemuxOptions()
+        options.audioDecoding = SystemAudioDecoding.decoding
+        options.stableAudio = .offered
+        let session = try await Fixtures.open("two-audio.mkv", options: options)
+        let renditions = session.audioRenditions
+        let main = try #require(renditions.first { !$0.isStable && $0.name == "Main Stereo" })
+        let stable = try #require(renditions.first { $0.isStable && $0.name == main.name + AudioRendition.stableSuffix })
+        #expect(main.playlistLanguage == "en")
+        #expect(stable.name == "Main Stereo (Stable)")
+    }
 }
 
 #endif

@@ -174,8 +174,8 @@ struct LoopControls: View {
     }
 }
 
-/// Stable Audio, under the volume slider: shown when what plays has the
-/// copies (`StableAudioSetting`).
+/// Stable Audio, under the volume slider: available on native, stereo, and
+/// object-audio players (`StableAudioSetting`).
 struct StableAudioToggle: View {
     @Bindable var windowModel: VideoWindowModel
 
@@ -191,6 +191,6 @@ struct StableAudioToggle: View {
         #if !os(tvOS)
         .toggleStyle(.switch)
         #endif
-        .accessibilityHint("Brings up quiet dialogue and evens out loud scenes")
+        .accessibilityHint("Prefers surround when available, brings up quiet dialogue, and evens out loud scenes")
     }
 }

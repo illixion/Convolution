@@ -36,6 +36,9 @@ struct AIFeaturesSettingsPage: View {
                 #if os(visionOS)
                 featureToggle("Smooth Motion", isOn: $appModel.smoothMotion,
                               detail: "Adds an in-between frame to 24–30 fps videos, so slow pans move in smaller steps, and to 50–60 fps videos, which then play at 100–120 fps, in 2D and AI 3D. Works up to 1080p, and in 2D for non-HDR videos; cuts and seeks are never blended.")
+                #else
+                featureToggle("Smooth Motion", isOn: $appModel.smoothMotion,
+                              detail: "Adds an in-between frame to 24–30 fps videos, so slow pans move in smaller steps, and to 50–60 fps videos, which then play at 100–120 fps. Works up to 1080p for non-HDR videos; cuts and seeks are never blended.")
                 #endif
                 featureToggle("AI Upscaling", isOn: $appModel.aiUpscaling,
                               detail: "Plays videos of 720p and below sharper, rebuilding detail up to 1080p with the device's own upscaler as each frame is shown. For non-HDR videos in 2D, not in 3D or AI 3D, and only while the window shows the video bigger than it is.")

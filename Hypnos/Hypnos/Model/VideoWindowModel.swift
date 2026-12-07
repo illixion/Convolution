@@ -240,7 +240,7 @@ final class VideoWindowModel {
 
     // MARK: - Playback State (driven by the WebVideoPlayerView JS bridge)
 
-    var currentTime: Double = 0 {
+    @ObservationIgnored var currentTime: Double = 0 {
         didSet { refreshOfferedSegment() }
     }
     var duration: Double = 0
@@ -289,7 +289,7 @@ final class VideoWindowModel {
         if now != was || hold == .captions { playbackHoldCommand?(now) }
     }
     /// End of the last buffered range (seconds).
-    var bufferedEnd: Double = 0
+    @ObservationIgnored var bufferedEnd: Double = 0
     /// The Audio menu's tracks and the one playing (see
     /// `VideoWindowModel+AudioTracks`).
     var audioTracks: [VideoAudioTrack] = []
@@ -305,6 +305,10 @@ final class VideoWindowModel {
     var stableAudioPairs: [Int: Int] = [:]
     /// The volume popover's Stable Audio switch (`StableAudioSetting`).
     var stableAudioOn = StableAudioSetting.isOn
+    /// Track index played before Stable Audio auto-switched to a surround
+    /// counterpart, so turning Stable Audio off restores it (cleared on
+    /// manual track selection or video switch).
+    @ObservationIgnored var preStableAudioTrackIndex: Int?
     /// The stereo engine's player (live 3D, AI 3D), whose audio options the
     /// Audio menu and Stable Audio pick from while it plays.
     @ObservationIgnored private(set) weak var stereoAudioPlayer: AVPlayer?
@@ -1016,13 +1020,13 @@ final class VideoWindowModel {
     }
 
     /// Asks the analysis coordinator for Smooth Motion fields only while Smooth
-    /// Motion is active on visionOS (dropping them when turned off or when
+    /// Motion is active on visionOS/iOS (dropping them when turned off or when
     /// Smart Activation disables interpolation, e.g. on 60 fps streams).
     func loadSmoothMotionTrack() {
         sharedFieldsTask?.cancel()
         sharedFields = nil
         monoSharedFields = nil
-        #if os(visionOS)
+        #if os(visionOS) || os(iOS)
         guard smoothMotion, let source = analysisSource else { return }
         let identity = video.identity, name = video.title ?? ""
         let startSeconds = max(currentTime, streamSwitchStart ?? 0)
@@ -1382,6 +1386,7 @@ final class VideoWindowModel {
         remuxRefused = false
         reindexedStreamURL = nil
         reindexRefused = false
+        preStableAudioTrackIndex = nil
         #if HYPNOS_YOUTUBE
         // YouTube's stream URLs die without warning (a sleep, a long pause):
         // retrying the same one fails the same way, so ask for a new one.
@@ -1609,6 +1614,7 @@ final class VideoWindowModel {
         remuxRefused = false
         reindexedStreamURL = nil
         reindexRefused = false
+        preStableAudioTrackIndex = nil
         isFlipped = false
         currentAdjustments = VisualAdjustments()
         loopController.reset()
@@ -1734,6 +1740,8 @@ final class VideoWindowModel {
         #if os(visionOS)
         shouldUsePseudo3D || (playbackRenderer == .nativeMetal && !showsStereoPicture)
             || (liveStereoLayout != nil && sharedFields != nil)
+        #elseif os(iOS)
+        playbackRenderer == .nativeMetal && !showsStereoPicture
         #else
         false
         #endif
@@ -2691,20 +2699,19 @@ final class VideoWindowModel {
         #else
         let live = false
         #endif
-        if live { if self.duration != .infinity { self.duration = .infinity } } else if duration > 0 { self.duration = duration }
+        if live { if self.duration != .infinity { self.duration = .infinity } } else if duration > 0, self.duration != duration { self.duration = duration }
         // Until the new player is at the carried position, the playhead (and
         // the progress reports read from it) stays where the user was.
         if resumeCarriedPosition(reportedTime: currentTime, duration: duration) { return }
         // A player whose item is gone (a scene torn down) reads NaN; the
         // playhead keeps the last real time rather than taking it.
         if currentTime.isFinite { self.currentTime = currentTime }
-        if live { if self.duration != .infinity { self.duration = .infinity } } else if duration > 0 { self.duration = duration }
         #if HYPNOS_YOUTUBE
         autoSkipYouTubeSegmentIfNeeded()
         #endif
-        self.isPaused = paused
+        if self.isPaused != paused { self.isPaused = paused }
         if !paused { pausedSince = nil } else if pausedSince == nil { pausedSince = Date() }
-        self.isMuted = muted
+        if self.isMuted != muted { self.isMuted = muted }
         self.bufferedEnd = buffered
         noteStateForRestore(paused: paused)
         noticeEndIfReached(currentTime: currentTime, duration: self.duration, paused: paused)

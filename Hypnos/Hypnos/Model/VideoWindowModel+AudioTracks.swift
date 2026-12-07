@@ -29,6 +29,7 @@ import DebugTrace
 import Foundation
 import MatroskaRemux
 import RAVEFilm
+import RAVEMedia
 
 /// One entry of the Audio menu.
 struct VideoAudioTrack: Identifiable, Hashable {
@@ -54,11 +55,13 @@ extension VideoWindowModel {
         if objectAudioActive {
             // What is heard is the objects; the player's own sound is silent.
             let film = objectAudioPlayer
+            film.stableAudioEnabled = stableAudioOn
             let tracks = film.audioTracks.map { VideoAudioTrack(id: .objects($0.index), title: $0.title) }
             stableAudioPairs = [:]
             setAudioTracks(tracks.count > 1 ? tracks : [], selected: film.audioStream.map { .objects($0) })
             return
         }
+        AudioEQ.shared.stableAudioEnabled = stableAudioOn
         let player = audioPlayer
         let itemId = libraryItemId
         // What plays, not what the window was opened with: the server's
@@ -82,6 +85,7 @@ extension VideoWindowModel {
                     self.audioTracks = tracks.map { VideoAudioTrack(id: .server($0.index), title: $0.menuTitle) }
                     self.selectedAudioTrack = playing.map { .server($0) }
                     self.stableAudioPairs = [:]
+                    if let item = player?.currentItem { AudioEQ.shared.setStableAudioBypass(false, for: item) }
                     return
                 }
             }
@@ -93,11 +97,11 @@ extension VideoWindowModel {
             // a weak reference waits: a scene the system drops never runs
             // `cleanup`.
             guard let listed = await self?.listPlayerAudioTracks(player) else { return }
-            let (item, group) = listed
+            let (item, group, rawNames, titles) = listed
             for await _ in NotificationCenter.default.notifications(
                 named: AVPlayerItem.mediaSelectionDidChangeNotification, object: item) {
                 guard !Task.isCancelled, let self, self.audioPlayer === player, player?.currentItem === item else { return }
-                self.followAudioSelection(item: item, group: group)
+                self.followAudioSelection(item: item, group: group, rawNames: rawNames, titles: titles)
             }
         }
     }
@@ -145,46 +149,75 @@ extension VideoWindowModel {
     /// Lists `player`'s audible options as the menu; returns its item and
     /// group when the menu has entries whose checkmark must follow the
     /// item's selection.
-    private func listPlayerAudioTracks(_ player: AVPlayer?) async -> (AVPlayerItem, AVMediaSelectionGroup)? {
-        guard let item = player?.currentItem,
-              let group = try? await item.asset.loadMediaSelectionGroup(for: .audible),
-              !Task.isCancelled, audioPlayer === player
-        else {
+    private func listPlayerAudioTracks(_ player: AVPlayer?) async -> (AVPlayerItem, AVMediaSelectionGroup, [String?], [String])? {
+        guard let item = player?.currentItem else {
             if !Task.isCancelled {
                 stableAudioPairs = [:]
                 setAudioTracks([], selected: nil)
             }
             return nil
         }
+        guard let group = try? await item.asset.loadMediaSelectionGroup(for: .audible),
+              !Task.isCancelled, audioPlayer === player
+        else {
+            if !Task.isCancelled {
+                stableAudioPairs = [:]
+                setAudioTracks([], selected: nil)
+                AudioEQ.shared.setStableAudioBypass(false, for: item)
+            }
+            return nil
+        }
         let options = group.options
+        var rawNames: [String?] = []
         var titles: [String] = []
         for (number, option) in options.enumerated() {
-            titles.append(await Self.title(of: option, number: number + 1))
+            let rawName = await Self.rawTitle(of: option)
+            rawNames.append(rawName)
+            titles.append(Self.title(of: option, number: number + 1, rawName: rawName))
         }
         guard !Task.isCancelled, audioPlayer === player else { return nil }
-        let pairs = Self.stablePairs(titles)
+        let pairs = Self.stablePairs(rawNames: rawNames, titles: titles)
         let copies = Set(pairs.values)
-        let tracks = options.indices.filter { !copies.contains($0) }
-            .map { VideoAudioTrack(id: .player($0), title: titles[$0]) }
+        let suffix = AudioRendition.stableSuffix
+        let tracks = options.indices.filter { idx in
+            !copies.contains(idx)
+                && rawNames[idx]?.hasSuffix(suffix) != true
+                && !titles[idx].hasSuffix(suffix)
+        }.map { VideoAudioTrack(id: .player($0), title: titles[$0]) }
         stableAudioPairs = pairs
         setAudioTracks(tracks.count > 1 ? tracks : [], selected: nil)
-        followAudioSelection(item: item, group: group)
-        return tracks.count > 1 || !pairs.isEmpty ? (item, group) : nil
+        followAudioSelection(item: item, group: group, rawNames: rawNames, titles: titles)
+        return tracks.count > 1 || !pairs.isEmpty ? (item, group, rawNames, titles) : nil
     }
 
     /// Checks the menu's row for what `item` now plays, after playing the
-    /// Stable Audio copy, or the track, the switch asks for.
-    private func followAudioSelection(item: AVPlayerItem, group: AVMediaSelectionGroup) {
+    /// Stable Audio copy (or preferred surround track), or the base track,
+    /// the switch asks for.
+    private func followAudioSelection(item: AVPlayerItem, group: AVMediaSelectionGroup,
+                                      rawNames: [String?], titles: [String]) {
         let options = group.options
         var selected = item.currentMediaSelection.selectedMediaOption(in: group)
             .flatMap { options.firstIndex(of: $0) }
-        // The switch decides between a track and its copy, whichever the
-        // player started on or chose since.
-        if let playing = selected, let wanted = stableAudioCounterpart(of: playing), wanted != playing {
+        if stableAudioOn, let playing = selected, preStableAudioTrackIndex == nil,
+           let surround = preferredSurroundOption(for: playing, options: options, rawNames: rawNames, titles: titles) {
+            preStableAudioTrackIndex = playing
+            let target = stableAudioPairs[surround] ?? surround
+            if target != playing {
+                item.select(options[target], in: group)
+                AppLogger.videoWindow.info("Stable Audio: switched to surround option \(target + 1, privacy: .public) of \(options.count, privacy: .public)")
+                selected = target
+            }
+        } else if let playing = selected, let wanted = stableAudioCounterpart(of: playing), wanted != playing {
+            // The switch decides between a track and its copy, whichever the
+            // player started on or chose since.
             item.select(options[wanted], in: group)
             AppLogger.videoWindow.info("Stable Audio \(self.stableAudioOn ? "on" : "off", privacy: .public): switched to option \(wanted + 1, privacy: .public) of \(options.count, privacy: .public)")
             selected = wanted
         }
+        let playingStableCopy = selected.map { idx in
+            stableAudioPairs.values.contains(idx) || rawNames[idx]?.hasSuffix(AudioRendition.stableSuffix) == true
+        } ?? false
+        AudioEQ.shared.setStableAudioBypass(playingStableCopy, for: item)
         guard !audioTracks.isEmpty else { return }
         let shown = selected.map { playing in stableAudioPairs.first { $0.value == playing }?.key ?? playing }
         setAudioTracks(audioTracks, selected: shown.map { .player($0) })
@@ -194,21 +227,66 @@ extension VideoWindowModel {
     /// else the stereo engine's.
     var audioPlayer: AVPlayer? { nativePlayer ?? stereoAudioPlayer }
 
-    /// Whether what plays has Stable Audio copies to switch to.
-    var offersStableAudio: Bool { !stableAudioPairs.isEmpty }
+    /// Stable Audio stands as its own feature on every native, stereo, and
+    /// object-audio player (including mono/stereo streams via real-time
+    /// dynamics compression); only WebKit cannot be processed.
+    var offersStableAudio: Bool {
+        objectAudioActive || showsStereoPicture || playbackRenderer == .nativeMetal
+    }
 
-    /// Each track's position paired with its Stable Audio copy's, by name
-    /// (a copy is its track's name and `AudioRendition.stableSuffix`).
-    static func stablePairs(_ titles: [String]) -> [Int: Int] {
+    /// Each track's position paired with its Stable Audio copy's, by raw HLS
+    /// `NAME` first (`AudioRendition.stableSuffix`), falling back to display
+    /// titles when raw names are absent.
+    static func stablePairs(rawNames: [String?], titles: [String]) -> [Int: Int] {
         let suffix = AudioRendition.stableSuffix
         var pairs: [Int: Int] = [:]
-        for (copy, title) in titles.enumerated() where title.hasSuffix(suffix) {
+        var pairedCopies = Set<Int>()
+        for (copy, raw) in rawNames.enumerated() {
+            guard let raw, raw.hasSuffix(suffix) else { continue }
+            let base = String(raw.dropLast(suffix.count))
+            if let track = rawNames.indices.first(where: { $0 != copy && rawNames[$0] == base && pairs[$0] == nil }) {
+                pairs[track] = copy
+                pairedCopies.insert(copy)
+            }
+        }
+        for (copy, title) in titles.enumerated() where !pairedCopies.contains(copy) && title.hasSuffix(suffix) {
             let name = String(title.dropLast(suffix.count))
-            if let track = titles.indices.first(where: { titles[$0] == name && pairs[$0] == nil }) {
+            if let track = titles.indices.first(where: { $0 != copy && titles[$0] == name && pairs[$0] == nil }) {
                 pairs[track] = copy
             }
         }
         return pairs
+    }
+
+    /// Returns a surround option in the same language as `option` if `option`
+    /// itself is not surround, preferring one with a pre-levelled `(Stable)` copy.
+    private func preferredSurroundOption(for option: Int, options: [AVMediaSelectionOption],
+                                         rawNames: [String?], titles: [String]) -> Int? {
+        guard options.indices.contains(option) else { return nil }
+        let baseIndex = stableAudioPairs.first { $0.value == option }?.key ?? option
+        let renditions = MatroskaRemuxService.shared.session(playing: activeStreamURL)?.audioRenditions
+        func isSurround(_ idx: Int) -> Bool {
+            if let renditions, let raw = rawNames[idx],
+               let r = renditions.first(where: { $0.name == raw }) {
+                return r.channels >= 6
+            }
+            let text = (rawNames[idx] ?? titles[idx]).lowercased()
+            return text.contains("5.1") || text.contains("7.1") || text.contains("surround")
+                || text.contains("6ch") || text.contains("8ch") || text.contains("atmos")
+        }
+        if isSurround(baseIndex) { return nil }
+        let lang = options[baseIndex].extendedLanguageTag?.lowercased()
+            ?? options[baseIndex].locale?.language.languageCode?.identifier.lowercased()
+        let candidates = options.indices.filter { idx in
+            guard idx != baseIndex, !stableAudioPairs.values.contains(idx),
+                  rawNames[idx]?.hasSuffix(AudioRendition.stableSuffix) != true,
+                  isSurround(idx) else { return false }
+            guard let lang else { return true }
+            let candLang = options[idx].extendedLanguageTag?.lowercased()
+                ?? options[idx].locale?.language.languageCode?.identifier.lowercased()
+            return candLang == nil || candLang == lang
+        }
+        return candidates.first { stableAudioPairs[$0] != nil } ?? candidates.first
     }
 
     /// The option that should play instead of `option` with the switch as
@@ -218,19 +296,62 @@ extension VideoWindowModel {
         return stableAudioPairs.first { $0.value == option }?.key
     }
 
-    /// The volume popover's switch: plays each track's Stable copy, or the
-    /// track, from here on, in every video.
+    /// The volume popover's switch: turns Stable Audio on or off across every
+    /// player, preferring a surround track (and its `(Stable)` copy when
+    /// present) and otherwise applying real-time dynamics compression.
     func setStableAudio(_ on: Bool) {
         stableAudioOn = on
         StableAudioSetting.isOn = on
-        guard let item = audioPlayer?.currentItem else { return }
+        AudioEQ.shared.stableAudioEnabled = on
+        objectAudioPlayer.stableAudioEnabled = on
+        guard !objectAudioActive, let item = audioPlayer?.currentItem else { return }
         Task {
-            guard let group = try? await item.asset.loadMediaSelectionGroup(for: .audible),
-                  let playing = item.currentMediaSelection.selectedMediaOption(in: group)
-                    .flatMap({ group.options.firstIndex(of: $0) }),
-                  let wanted = stableAudioCounterpart(of: playing) else { return }
-            item.select(group.options[wanted], in: group)
-            AppLogger.videoWindow.info("Stable Audio \(on ? "on" : "off", privacy: .public): option \(wanted + 1, privacy: .public) of \(group.options.count, privacy: .public)")
+            guard let group = try? await item.asset.loadMediaSelectionGroup(for: .audible) else {
+                AudioEQ.shared.setStableAudioBypass(false, for: item)
+                return
+            }
+            let options = group.options
+            var rawNames: [String?] = []
+            var titles: [String] = []
+            for (number, opt) in options.enumerated() {
+                let raw = await Self.rawTitle(of: opt)
+                rawNames.append(raw)
+                titles.append(Self.title(of: opt, number: number + 1, rawName: raw))
+            }
+            guard !Task.isCancelled, audioPlayer?.currentItem === item else { return }
+            let playing = item.currentMediaSelection.selectedMediaOption(in: group)
+                .flatMap { options.firstIndex(of: $0) }
+            if on {
+                guard let playing else {
+                    AudioEQ.shared.setStableAudioBypass(false, for: item)
+                    return
+                }
+                var target = playing
+                if let surround = preferredSurroundOption(for: playing, options: options, rawNames: rawNames, titles: titles) {
+                    preStableAudioTrackIndex = stableAudioPairs.first { $0.value == playing }?.key ?? playing
+                    target = surround
+                }
+                let finalOption = stableAudioPairs[target] ?? target
+                if finalOption != playing {
+                    item.select(options[finalOption], in: group)
+                    AppLogger.videoWindow.info("Stable Audio on: option \(finalOption + 1, privacy: .public) of \(options.count, privacy: .public)")
+                }
+                let isPrelevelled = stableAudioPairs[target] != nil
+                    || rawNames[finalOption]?.hasSuffix(AudioRendition.stableSuffix) == true
+                AudioEQ.shared.setStableAudioBypass(isPrelevelled, for: item)
+            } else {
+                AudioEQ.shared.setStableAudioBypass(false, for: item)
+                let restore = preStableAudioTrackIndex
+                preStableAudioTrackIndex = nil
+                if let playing {
+                    let base = stableAudioPairs.first { $0.value == playing }?.key ?? playing
+                    let target = (restore.flatMap { options.indices.contains($0) ? $0 : nil }) ?? base
+                    if target != playing {
+                        item.select(options[target], in: group)
+                        AppLogger.videoWindow.info("Stable Audio off: option \(target + 1, privacy: .public) of \(options.count, privacy: .public)")
+                    }
+                }
+            }
         }
     }
 
@@ -242,12 +363,15 @@ extension VideoWindowModel {
     /// The viewer picked `track` from the Audio menu.
     func selectAudioTrack(_ track: VideoAudioTrack) {
         guard track.id != selectedAudioTrack else { return }
+        preStableAudioTrackIndex = nil
         switch track.id {
         case .player(let number):
             guard let item = audioPlayer?.currentItem else { return }
             selectedAudioTrack = track.id
-            // With Stable Audio on, the track's copy plays.
+            // With Stable Audio on, the track's copy plays when it has one.
+            let hasCopy = stableAudioPairs[number] != nil
             let option = stableAudioOn ? stableAudioPairs[number] ?? number : number
+            AudioEQ.shared.setStableAudioBypass(stableAudioOn && hasCopy, for: item)
             Task {
                 guard let group = try? await item.asset.loadMediaSelectionGroup(for: .audible),
                       group.options.indices.contains(option) else { return }
@@ -273,18 +397,21 @@ extension VideoWindowModel {
         return chosen.index
     }
 
+    static func rawTitle(of option: AVMediaSelectionOption) async -> String? {
+        let titleItem = AVMetadataItem.metadataItems(from: option.commonMetadata, filteredByIdentifier: .commonIdentifierTitle)
+            .first
+        return try? await titleItem?.load(.stringValue)
+    }
+
     /// "English", "Commentary", "English, Commentary", "Track 2": the
     /// option's language and its own name, when it has them. AVFoundation's
     /// display name says "Unknown language" for an option without one.
-    static func title(of option: AVMediaSelectionOption, number: Int) async -> String {
+    static func title(of option: AVMediaSelectionOption, number: Int, rawName: String? = nil) -> String {
         let language = option.locale != nil || option.extendedLanguageTag != nil ? option.displayName : nil
-        let titleItem = AVMetadataItem.metadataItems(from: option.commonMetadata, filteredByIdentifier: .commonIdentifierTitle)
-            .first
-        let name = try? await titleItem?.load(.stringValue)
         // A name that already starts with the language ("English (Stable)")
         // stands alone.
-        if let language, let name, !language.isEmpty, name.hasPrefix(language) { return name }
-        let named = [language, name == language ? nil : name].compactMap { $0 }.filter { !$0.isEmpty }
+        if let language, let name = rawName, !language.isEmpty, name.hasPrefix(language) { return name }
+        let named = [language, rawName == language ? nil : rawName].compactMap { $0 }.filter { !$0.isEmpty }
         return named.isEmpty ? String(localized: "Track \(number)", comment: "An audio track with no name or language") : named.joined(separator: ", ")
     }
 }

@@ -683,59 +683,65 @@ struct VideoOrnamentsView: View {
                     windowModel.requestPreprocessedPseudo3D()
                 }
                 .disabled(!windowModel.pseudo3DAvailable)
+            }
 
-                // Smooth Motion for this video: the AI Features default, then Smart Activation.
-                if windowModel.smoothMotionApplies {
-                    Button {
-                        close()
-                        windowModel.smoothMotionOverride = !windowModel.smoothMotion
-                    } label: {
-                        PlayerChoiceRow(isChecked: windowModel.smoothMotion) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Smooth Motion")
-                                Text(windowModel.smoothMotionIsAutomatic
-                                     ? (windowModel.smoothMotion ? "On automatically for this video" : "Off automatically for this video")
-                                     : "In-between frames, twice the frame rate")
-                                    .font(.caption).foregroundStyle(.secondary)
-                            }
+            if windowModel.smoothMotionApplies || windowModel.upscalingApplies || windowModel.aiHDRApplies {
+                Divider()
+            }
+
+            // Smooth Motion for this video: the AI Features default, then Smart Activation.
+            if windowModel.smoothMotionApplies {
+                Button {
+                    close()
+                    windowModel.smoothMotionOverride = !windowModel.smoothMotion
+                } label: {
+                    PlayerChoiceRow(isChecked: windowModel.smoothMotion) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Smooth Motion")
+                            Text(windowModel.smoothMotionIsAutomatic
+                                 ? (windowModel.smoothMotion ? "On automatically for this video" : "Off automatically for this video")
+                                 : "In-between frames, twice the frame rate")
+                                .font(.caption).foregroundStyle(.secondary)
                         }
                     }
                 }
+            }
 
-                // AI Upscaling for this video: the AI Features default, then Smart Activation.
-                if windowModel.upscalingApplies {
-                    Button {
-                        close()
-                        windowModel.aiUpscalingOverride = !windowModel.aiUpscaling
-                    } label: {
-                        PlayerChoiceRow(isChecked: windowModel.aiUpscaling) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("AI Upscaling")
-                                Text(windowModel.upscalingIsAutomatic
-                                     ? (windowModel.aiUpscaling ? "On automatically for this video" : "Off automatically for this video")
-                                     : "A sharper picture, up to 1080p")
-                                    .font(.caption).foregroundStyle(.secondary)
-                            }
+            // AI Upscaling for this video: the AI Features default, then Smart Activation.
+            if windowModel.upscalingApplies {
+                Button {
+                    close()
+                    windowModel.aiUpscalingOverride = !windowModel.aiUpscaling
+                } label: {
+                    PlayerChoiceRow(isChecked: windowModel.aiUpscaling) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("AI Upscaling")
+                            Text(windowModel.upscalingIsAutomatic
+                                 ? (windowModel.aiUpscaling ? "On automatically for this video" : "Off automatically for this video")
+                                 : "A sharper picture, up to 1080p")
+                                .font(.caption).foregroundStyle(.secondary)
                         }
                     }
                 }
+            }
 
-                // AI HDR for this SDR video (via Compute Assist): per-window override of Settings → AI Features.
-                if windowModel.aiHDRApplies {
-                    Button {
-                        close()
-                        windowModel.aiHDROverride = !windowModel.aiHDREnabled
-                    } label: {
-                        PlayerChoiceRow(isChecked: windowModel.aiHDREnabled) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("AI HDR")
-                                Text("Expanded highlights via Compute Assist")
-                                    .font(.caption).foregroundStyle(.secondary)
-                            }
+            // AI HDR for this SDR video (via Compute Assist): per-window override of Settings → AI Features.
+            if windowModel.aiHDRApplies {
+                Button {
+                    close()
+                    windowModel.aiHDROverride = !windowModel.aiHDREnabled
+                } label: {
+                    PlayerChoiceRow(isChecked: windowModel.aiHDREnabled) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("AI HDR")
+                            Text("Expanded highlights via Compute Assist")
+                                .font(.caption).foregroundStyle(.secondary)
                         }
                     }
                 }
+            }
 
+            if PlatformCapabilities.supportsStereoVideo {
                 // Background depth conversion for THIS video: status + cancel.
                 // Isolated in its own view so its observation of the (continuously
                 // updating) DepthConversionManager doesn't re-run this menu's body.

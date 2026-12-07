@@ -18,7 +18,7 @@ struct SmartActivationSettingsPage: View {
     /// For the row that opens this page.
     @MainActor static func statusLabel(_ appModel: AppModel) -> String {
         var on: [String] = []
-        #if os(visionOS)
+        #if os(visionOS) || os(iOS)
         if appModel.smartSmoothMotion { on.append(String(localized: "Smooth Motion")) }
         #endif
         if appModel.smartUpscaling { on.append(String(localized: "Upscaling", comment: "Short name of AI Upscaling, in a list of the features Smart Activation decides.")) }
@@ -61,7 +61,7 @@ struct SmartActivationSettingsPage: View {
                     .foregroundStyle(.secondary)
             }
 
-            #if os(visionOS)
+            #if os(visionOS) || os(iOS)
             featureSection(
                 String(localized: "Smooth Motion"), isOn: $appModel.smartSmoothMotion, rules: $appModel.smartRules.smoothMotion,
                 boosts: true, defaultOn: appModel.smoothMotion,
