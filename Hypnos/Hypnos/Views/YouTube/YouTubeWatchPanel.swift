@@ -89,9 +89,19 @@ struct YouTubeUpNextList: View {
                 ForEach(related.prefix(20)) { video in
                     HStack(spacing: 4) {
                         Button { play(video) } label: { row(video, isUpNext: video.id == upNextID) }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .layoutPriority(1)
                         Button { hide(video) } label: {
-                            Image(systemName: "eye.slash").frame(width: 28, height: 28)
+                            Image(systemName: "eye.slash")
+                                .frame(width: 36, height: 36)
+                                .contentShape(.rect(cornerRadius: 8))
+                                #if os(visionOS) || os(iOS)
+                                .contentShape(.hoverEffect, .rect(cornerRadius: 8))
+                                .hoverEffect(.highlight)
+                                #endif
                         }
+                        .buttonStyle(.borderless)
+                        .fixedSize()
                         .accessibilityLabel("Don't recommend this channel")
                         .help("Don't recommend \(video.author ?? "this channel")")
                     }
@@ -144,7 +154,6 @@ struct YouTubeUpNextList: View {
                 .lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Spacer(minLength: 0)
         }
         .contentShape(.rect)
     }

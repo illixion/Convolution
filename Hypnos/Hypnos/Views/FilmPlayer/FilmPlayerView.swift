@@ -261,7 +261,7 @@ struct FilmPlayerView: View {
             .onChange(of: hudPromptKey, initial: true) { _, key in
                 cinema.setHUDPrompt(key.inHUD ? prompt(controlsVisible: chromeVisible) : nil, for: .film)
             }
-            .onChange(of: menuDismissals) { _, _ in
+            .onChange(of: hudRefreshToken) { _, _ in
                 if cinema.mode(for: .film) == .hud { installHUDControls() }
             }
             .onChange(of: cinema.screenTaps) {
@@ -785,6 +785,10 @@ struct FilmPlayerView: View {
                         notices: [audioNotice, pictureNotice].compactMap { $0 },
                         segment: skipper.offered(at: player.currentTime, controlsVisible: chromeVisible),
                         undo: skipper.undo?.id)
+    }
+
+    private var hudRefreshToken: Int {
+        menuDismissals + (skipper.scrubPreview != nil ? 10_000 : 0)
     }
 
     private func installHUDControls() {

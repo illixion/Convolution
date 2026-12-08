@@ -1393,11 +1393,20 @@ actor JellyfinLibrary: MediaServerLibrary {
     /// nil when the server made none or the title is a download. Takes the
     /// largest resolution up to 400 pixels wide, else the smallest.
     func scrubSprites(itemId: String) async -> RAVEScrubSprites? {
-        guard LibraryOfflineStore.shared.record(for: itemId) == nil,
-              let userId = try? await resolveUserId(),
-              let dto: JFItem = try? await get("Users/\(userId)/Items/\(itemId)"),
-              let (sourceId, widths) = dto.Trickplay?.first(where: { !$0.value.isEmpty })
-        else { return nil }
+        guard LibraryOfflineStore.shared.record(for: itemId) == nil else { return nil }
+        let userId: String
+        let dto: JFItem
+        do {
+            userId = try await resolveUserId()
+            dto = try await get("Users/\(userId)/Items/\(itemId)")
+        } catch {
+            AppLogger.library.warning("Trickplay item fetch failed for \(itemId, privacy: .private(mask: .hash)): \(error.logCode, privacy: .public)")
+            return nil
+        }
+        guard let (sourceId, widths) = dto.Trickplay?.first(where: { !$0.value.isEmpty }) else {
+            AppLogger.library.info("Trickplay unavailable for item \(itemId, privacy: .private(mask: .hash))")
+            return nil
+        }
         let options = widths.compactMap { key, info -> (Int, JFTrickplayInfo)? in
             Int(key).map { ($0, info) }
         }.sorted { $0.0 < $1.0 }
@@ -1405,15 +1414,23 @@ actor JellyfinLibrary: MediaServerLibrary {
               let tileWidth = info.Width, let tileHeight = info.Height,
               let columns = info.TileWidth, let rows = info.TileHeight,
               let count = info.ThumbnailCount, let interval = info.Interval, interval > 0
-        else { return nil }
-        let base = baseURL, header = JellyfinClientIdentity.authorizationHeader(token: authHeaderToken)
+        else {
+            AppLogger.library.warning("Trickplay metadata incomplete for item \(itemId, privacy: .private(mask: .hash))")
+            return nil
+        }
+        AppLogger.library.info("Trickplay \(tileWidth, privacy: .public)x\(tileHeight, privacy: .public) (\(columns, privacy: .public)x\(rows, privacy: .public), \(count, privacy: .public) frames @ \(interval, privacy: .public) ms)")
+        let base = baseURL, token = authHeaderToken
+        let header = JellyfinClientIdentity.authorizationHeader(token: token)
         return RAVEScrubSprites(
             tileWidth: tileWidth, tileHeight: tileHeight, columns: columns, rows: rows,
             frameCount: count, interval: Double(interval) / 1000,
             headers: ["Authorization": header]
         ) { index in
             base.appending(path: "Videos/\(itemId)/Trickplay/\(width)/\(index).jpg")
-                .appending(queryItems: [.init(name: "mediaSourceId", value: sourceId)])
+                .appending(queryItems: [
+                    .init(name: "mediaSourceId", value: sourceId),
+                    .init(name: "api_key", value: token),
+                ])
         }
     }
 
