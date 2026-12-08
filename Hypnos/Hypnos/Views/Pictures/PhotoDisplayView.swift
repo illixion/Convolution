@@ -980,6 +980,7 @@ struct PhotoDisplayView: View {
                 RAVEPlatePhotoView(
                     plates: plates.plates,
                     contentID: windowModel.imageURL,
+                    cornerRadius: appModel.photoCornerRadius,
                     onReady: { windowModel.aiDepthPresentationReady = true }
                 )
                 .aspectRatio(windowModel.imageAspectRatio, contentMode: .fit)

@@ -26,6 +26,22 @@ struct HypnosWindows: Scene {
         // Main gallery window — WindowGroup allows multiple instances.
         // UUID identity ensures each openWindow call creates a new window.
         WindowGroup("Convolution", id: HypnosSceneID.main, for: UUID.self) { $windowId in
+            #if DEBUG
+            if CommandLine.arguments.contains("-PlateDepthHarness") {
+                PlateDepthHarnessView()
+            } else {
+                // Main windows are managed too (inside `MainWindowView`): the app
+                // opens several, and one parked in another room is exactly what the
+                // Windows tab is for. Each tab lists every main window but its own.
+                MainWindowView(appModel: appModel, windowId: windowId)
+                    .handleIncomingMediaURLs(appModel: appModel)
+                    .raveSupportWelcome(RAVESupportConfig(appName: "Convolution", appID: "com.illixion.hypnos"))
+                    .debugApprovalPrompts()
+                    #if HYPNOS_GEN3D
+                    .restoreGen3DModels()
+                    #endif
+            }
+            #else
             // Main windows are managed too (inside `MainWindowView`): the app
             // opens several, and one parked in another room is exactly what the
             // Windows tab is for. Each tab lists every main window but its own.
@@ -36,6 +52,7 @@ struct HypnosWindows: Scene {
                 #if HYPNOS_GEN3D
                 .restoreGen3DModels()
                 #endif
+            #endif
         } defaultValue: {
             UUID()
     }
