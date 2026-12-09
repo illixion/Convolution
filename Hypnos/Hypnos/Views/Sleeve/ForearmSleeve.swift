@@ -139,7 +139,6 @@ final class ForearmSleeve {
         self.remote = remote
         spaceHeadPose = headPose
         let wearer = wearers[remote.kind] ?? RAVESleeveWearer(layout: remote.layout)
-        wearer.host.sleeve.tuning.maxInputSpeed = 0.45
         // Tile poses are expressed relative to the tracked wrist. RealityKit
         // places the wrist even when a room change rebases ARKit's world origin.
         // Keep the sleeve's smoothing, including when the arm is at rest.
@@ -297,12 +296,13 @@ final class ForearmSleeve {
             let forward = device.map { -$0.columns.2.xyz } ?? SIMD3(0, 0, -1)
             events = wearer.update(simulated: RAVESleeveWearer.simulatedArm(head: head, forward: forward, side: arm,
                                                                             angle: simulatedAngle),
-                                   head: head, showAllowed: allowed)
+                                   head: head, headForward: forward, showAllowed: allowed)
         } else if let device {
             let anchors = hostHands?() ?? handFeed?.anchors()
             let worn = arm == .left ? anchors?.left : anchors?.right
             let other = arm == .left ? anchors?.right : anchors?.left
-            events = wearer.update(worn: worn, other: other, head: device.columns.3.xyz, showAllowed: allowed)
+            events = wearer.update(worn: worn, other: other, head: device.columns.3.xyz,
+                                   headForward: -device.columns.2.xyz, showAllowed: allowed)
         } else {
             // No head yet: nothing to turn a face toward.
             events = wearer.update(worn: nil, other: nil, head: SIMD3(0, 1.5, 0), showAllowed: false)
