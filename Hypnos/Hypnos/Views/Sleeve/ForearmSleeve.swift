@@ -289,6 +289,19 @@ final class ForearmSleeve {
         let allowed = remote.isActive
         remote.refresh(wearer)
 
+        let showDegrees = DebugTunables.number("sleeve.headShowDegrees", Float(25), range: 5...90, step: 1,
+                                               label: "Sleeve: headset show angle (deg)")
+        let hideDegrees = max(showDegrees, DebugTunables.number("sleeve.headHideDegrees", Float(35), range: 5...90,
+                                                                step: 1, label: "Sleeve: headset hide angle (deg)"))
+        let headShow = cos(showDegrees * .pi / 180)
+        let headHide = cos(hideDegrees * .pi / 180)
+        if abs(wearer.host.sleeve.tuning.headShow - headShow) > 1e-5 {
+            wearer.host.sleeve.tuning.headShow = headShow
+        }
+        if abs(wearer.host.sleeve.tuning.headHide - headHide) > 1e-5 {
+            wearer.host.sleeve.tuning.headHide = headHide
+        }
+
         let device = headPose()
         let events: [RAVESleeveEvent]
         if let simulatedAngle {
@@ -326,6 +339,10 @@ final class ForearmSleeve {
         out["active"] = remote?.isActive ?? false
         out["hands"] = handsStatus ?? (hostHands != nil ? "host" : (handFeed != nil ? "running" : "off"))
         out["head"] = spaceHeadPose != nil ? "space" : (worldTracking != nil ? "own" : "none")
+        if let wearer {
+            out["headShowDegrees"] = Double(acos(max(-1, min(1, wearer.host.sleeve.tuning.headShow))) * 180 / .pi)
+            out["headHideDegrees"] = Double(acos(max(-1, min(1, wearer.host.sleeve.tuning.headHide))) * 180 / .pi)
+        }
         if let simulatedAngle { out["simulatedAngleDegrees"] = Double(simulatedAngle * 180 / .pi) }
         return out
     }
