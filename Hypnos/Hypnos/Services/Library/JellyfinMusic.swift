@@ -4,12 +4,12 @@ import MediaPlayer
 import RAVEMedia
 import RAVEWatch
 
-struct JellyfinMusicNameID: Decodable, Hashable, Sendable {
+struct JellyfinMusicNameID: Codable, Hashable, Sendable {
     let Name: String
     let Id: String?
 }
 
-struct JellyfinMusicUserData: Decodable, Hashable, Sendable {
+struct JellyfinMusicUserData: Codable, Hashable, Sendable {
     let IsFavorite: Bool?
     /// 0-10; the Jellyfin web UI ignores it, so stars are Hypnos's own view of it.
     let Rating: Double?
@@ -18,7 +18,7 @@ struct JellyfinMusicUserData: Decodable, Hashable, Sendable {
     let LastPlayedDate: String?
 }
 
-struct JellyfinMusicStream: Decodable, Hashable, Sendable {
+struct JellyfinMusicStream: Codable, Hashable, Sendable {
     let `Type`: String?
     let Codec: String?
     let BitDepth: Int?
@@ -27,7 +27,7 @@ struct JellyfinMusicStream: Decodable, Hashable, Sendable {
     let Channels: Int?
 }
 
-struct JellyfinMusicItem: Decodable, Identifiable, Hashable, Sendable {
+struct JellyfinMusicItem: Codable, Identifiable, Hashable, Sendable {
     let Id: String
     let Name: String
     let `Type`: String?
@@ -150,9 +150,71 @@ struct MusicPlayState: Sendable {
 }
 
 /// What happens when a song ends: stop at the end of the queue, wrap around it, or play the same song again.
-enum MusicRepeatMode: String, Sendable {
+enum MusicRepeatMode: String, Codable, Sendable {
     case off, all, one
     var next: MusicRepeatMode { self == .off ? .all : self == .all ? .one : .off }
+}
+
+/// Complete observable state of a music player, mirrored onto remote controllers.
+struct PeerMusicSnapshot: Codable, Equatable, Sendable {
+    var queue: [JellyfinMusicItem]
+    var currentIndex: Int?
+    var isPlaying: Bool
+    var isMuted: Bool
+    var volume: Double
+    var currentTime: Double
+    var duration: Double
+    var isShuffled: Bool
+    var repeatMode: MusicRepeatMode
+    var autoplayEnabled: Bool
+    var error: String?
+    /// Wall-clock timestamp when `currentTime` was sampled, for smooth local interpolation.
+    var sampledAt: Date
+
+    var current: JellyfinMusicItem? {
+        guard let currentIndex, queue.indices.contains(currentIndex) else { return nil }
+        return queue[currentIndex]
+    }
+
+    static let empty = PeerMusicSnapshot(
+        queue: [],
+        currentIndex: nil,
+        isPlaying: false,
+        isMuted: false,
+        volume: 1,
+        currentTime: 0,
+        duration: 0,
+        isShuffled: false,
+        repeatMode: .off,
+        autoplayEnabled: false,
+        error: nil,
+        sampledAt: Date()
+    )
+}
+
+/// Commands a remote controller sends to a target device's music player.
+enum PeerMusicCommand: Codable, Equatable, Sendable {
+    case play(tracks: [JellyfinMusicItem], startIndex: Int, startPosition: Double?)
+    case playShuffled(tracks: [JellyfinMusicItem])
+    case playNext(items: [JellyfinMusicItem])
+    case addToQueue(items: [JellyfinMusicItem])
+    case removeFromQueue(index: Int)
+    case moveInQueue(from: Int, to: Int)
+    case jump(index: Int)
+    case clearUpNext
+    case pause
+    case resume
+    case toggle
+    case next
+    case previous
+    case skipBack
+    case seek(seconds: Double)
+    case setVolume(Double)
+    case toggleMute
+    case toggleShuffle
+    case toggleRepeat
+    case toggleAutoplay
+    case stop
 }
 
 enum JellyfinMusicAudioMode: String, CaseIterable, Identifiable {
@@ -197,6 +259,18 @@ final class JellyfinMusicSession {
     private(set) var albumCrossfade = MusicAlbumCrossfade(rawValue: HypnosDefaults.store.string(forKey: "jellyfinMusic.crossfadeAlbums") ?? "") ?? .unlessSeamless
     /// How the playing song will give way to the next one, once that is planned.
     private(set) var upcomingTransition: MusicTimeline.Transition?
+    /// Non-nil when this session is remotely controlling another paired Convolution instance.
+    private(set) var remoteTargetID: String?
+    private(set) var remoteTargetName: String?
+    private(set) var remoteTargetSymbol: String?
+    var isRemote: Bool { remoteTargetID != nil }
+    /// Hooked by `PeerDeviceManager` to broadcast local state changes to subscribed controllers.
+    @ObservationIgnored var onLocalStateChanged: ((PeerMusicSnapshot) -> Void)?
+    /// Hooked by `PeerDeviceManager` to send playback commands to the active remote target.
+    @ObservationIgnored var remoteCommandSender: ((PeerMusicCommand) -> Void)?
+    @ObservationIgnored private var savedLocalSnapshot: PeerMusicSnapshot?
+    @ObservationIgnored private var remoteClockTask: Task<Void, Never>?
+    @ObservationIgnored private var lastStateBroadcast = Date.distantPast
     @ObservationIgnored private var orderedQueue: [JellyfinMusicItem] = []
     @ObservationIgnored private var randomSource: MusicRequest?
     @ObservationIgnored private var randomLibrary: (any MusicBackend)?
@@ -231,10 +305,178 @@ final class JellyfinMusicSession {
         }
     }
 
+    // MARK: - Remote Control Bridge
+
+    func enterRemoteMode(targetID: String, targetName: String, platformSymbol: String) {
+        if !isRemote {
+            savedLocalSnapshot = localSnapshot()
+        }
+        remoteTargetID = targetID
+        remoteTargetName = targetName
+        remoteTargetSymbol = platformSymbol
+        applyRemoteSnapshot(.empty)
+        startRemoteClockIfNeeded()
+    }
+
+    func exitRemoteMode() {
+        remoteClockTask?.cancel()
+        remoteClockTask = nil
+        remoteTargetID = nil
+        remoteTargetName = nil
+        remoteTargetSymbol = nil
+        if let saved = savedLocalSnapshot {
+            savedLocalSnapshot = nil
+            queue = saved.queue
+            currentIndex = saved.currentIndex
+            current = saved.current
+            isPlaying = saved.isPlaying
+            isMuted = saved.isMuted
+            volume = saved.volume
+            currentTime = saved.currentTime
+            duration = saved.duration
+            isShuffled = saved.isShuffled
+            repeatMode = saved.repeatMode
+            autoplayEnabled = saved.autoplayEnabled
+            error = saved.error
+        }
+    }
+
+    func applyRemoteSnapshot(_ snapshot: PeerMusicSnapshot) {
+        guard isRemote else { return }
+        queue = snapshot.queue
+        currentIndex = snapshot.currentIndex
+        current = snapshot.current
+        isPlaying = snapshot.isPlaying
+        isMuted = snapshot.isMuted
+        volume = snapshot.volume
+        duration = snapshot.duration
+        let elapsed = snapshot.isPlaying ? max(0, Date().timeIntervalSince(snapshot.sampledAt)) : 0
+        let adjusted = snapshot.currentTime + elapsed
+        currentTime = snapshot.duration > 0 ? min(adjusted, snapshot.duration) : adjusted
+        isShuffled = snapshot.isShuffled
+        repeatMode = snapshot.repeatMode
+        autoplayEnabled = snapshot.autoplayEnabled
+        error = snapshot.error
+        startRemoteClockIfNeeded()
+    }
+
+    func setRemoteError(_ message: String) {
+        guard isRemote else { return }
+        error = message
+    }
+
+    func localSnapshot() -> PeerMusicSnapshot {
+        if isRemote, let saved = savedLocalSnapshot {
+            return saved
+        }
+        return PeerMusicSnapshot(
+            queue: queue,
+            currentIndex: currentIndex,
+            isPlaying: isPlaying,
+            isMuted: isMuted,
+            volume: volume,
+            currentTime: currentTime,
+            duration: duration,
+            isShuffled: isShuffled,
+            repeatMode: repeatMode,
+            autoplayEnabled: autoplayEnabled,
+            error: error,
+            sampledAt: Date()
+        )
+    }
+
+    /// Executes a playback command received from a paired remote controller.
+    func applyRemoteCommand(_ command: PeerMusicCommand) {
+        switch command {
+        case .play(let tracks, let startIndex, let startPosition):
+            guard !tracks.isEmpty else { return }
+            let idx = tracks.indices.contains(startIndex) ? startIndex : 0
+            if let pos = startPosition, pos > 0, let backend = activeBackend() {
+                resetRandomSource()
+                isShuffled = false
+                queue = tracks
+                orderedQueue = tracks
+                start(at: idx, backend: backend, from: pos)
+            } else {
+                play(tracks[idx], from: tracks, at: idx)
+            }
+        case .playShuffled(let tracks):
+            playShuffled(tracks)
+        case .playNext(let items):
+            playNext(items)
+        case .addToQueue(let items):
+            addToQueue(items)
+        case .removeFromQueue(let index):
+            removeFromQueue(at: index)
+        case .moveInQueue(let from, let to):
+            moveInQueue(from: from, to: to)
+        case .jump(let index):
+            jump(to: index)
+        case .clearUpNext:
+            clearUpNext()
+        case .pause:
+            pause()
+        case .resume:
+            resume()
+        case .toggle:
+            toggle()
+        case .next:
+            next()
+        case .previous:
+            previous()
+        case .skipBack:
+            skipBack()
+        case .seek(let seconds):
+            seek(to: seconds)
+        case .setVolume(let value):
+            setVolume(value)
+        case .toggleMute:
+            toggleMute()
+        case .toggleShuffle:
+            toggleShuffle()
+        case .toggleRepeat:
+            toggleRepeat()
+        case .toggleAutoplay:
+            toggleAutoplay()
+        case .stop:
+            stop()
+        }
+    }
+
+    private func broadcastLocalState(throttled: Bool = false) {
+        guard !isRemote, let onLocalStateChanged else { return }
+        if throttled, Date().timeIntervalSince(lastStateBroadcast) < 5 { return }
+        lastStateBroadcast = Date()
+        onLocalStateChanged(localSnapshot())
+    }
+
+    private func startRemoteClockIfNeeded() {
+        remoteClockTask?.cancel()
+        remoteClockTask = nil
+        guard isRemote, isPlaying else { return }
+        remoteClockTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                guard let self, self.isRemote, self.isPlaying else { return }
+                let next = self.currentTime + 1
+                self.currentTime = self.duration > 0 ? min(next, self.duration) : next
+            }
+        }
+    }
+
     // MARK: - Starting playback
 
     /// Play `track` as part of `tracks`. `index` names the entry when the same song is in the list twice.
     func play(_ track: JellyfinMusicItem, from tracks: [JellyfinMusicItem]? = nil, at index: Int? = nil) {
+        if isRemote {
+            let list = tracks ?? [track]
+            let idx: Int
+            if let index, list.indices.contains(index) { idx = index }
+            else if let found = list.firstIndex(of: track) { idx = found }
+            else { idx = 0 }
+            remoteCommandSender?(.play(tracks: list, startIndex: idx, startPosition: nil))
+            return
+        }
         guard let backend = activeBackend() else { error = String(localized: "Configure a music library in Settings first.", comment: "Music error"); return }
         resetRandomSource()
         isShuffled = false
@@ -253,7 +495,12 @@ final class JellyfinMusicSession {
     /// Shuffle a concrete album/playlist once, then walk it without repeating
     /// tracks until the queue has completed (or Repeat wraps it).
     func playShuffled(_ tracks: [JellyfinMusicItem]) {
-        guard !tracks.isEmpty, let backend = activeBackend() else { return }
+        guard !tracks.isEmpty else { return }
+        if isRemote {
+            remoteCommandSender?(.playShuffled(tracks: tracks))
+            return
+        }
+        guard let backend = activeBackend() else { return }
         resetRandomSource()
         orderedQueue = tracks
         queue = tracks.shuffled()
@@ -263,6 +510,10 @@ final class JellyfinMusicSession {
 
     func playRandomPage(_ tracks: [JellyfinMusicItem], source: MusicRequest, library: any MusicBackend) {
         guard !tracks.isEmpty else { return }
+        if isRemote {
+            remoteCommandSender?(.playShuffled(tracks: tracks))
+            return
+        }
         playShuffled(tracks)
         randomSource = source
         randomLibrary = library
@@ -270,6 +521,7 @@ final class JellyfinMusicSession {
     }
 
     func next() {
+        if isRemote { remoteCommandSender?(.next); return }
         guard let currentIndex, let backend = activeBackend() else { return }
         if currentIndex + 1 < queue.count {
             start(at: currentIndex + 1, backend: backend)
@@ -283,6 +535,7 @@ final class JellyfinMusicSession {
     }
 
     func previous() {
+        if isRemote { remoteCommandSender?(.previous); return }
         guard let currentIndex, let backend = activeBackend() else { return }
         if currentTime > 3 { seek(to: 0); return }
         let previous = currentIndex > 0 ? currentIndex - 1 : (repeats ? queue.count - 1 : -1)
@@ -309,12 +562,14 @@ final class JellyfinMusicSession {
 
     /// Go to the song before this one, whatever the clock says. Does nothing at the start of a queue that stops there.
     func skipBack() {
+        if isRemote { remoteCommandSender?(.skipBack); return }
         guard let currentIndex, previousItem != nil, let backend = activeBackend() else { return }
         start(at: currentIndex > 0 ? currentIndex - 1 : queue.count - 1, backend: backend)
     }
 
     /// Jump to an entry of the queue (a tap in Up Next).
     func jump(to index: Int) {
+        if isRemote { remoteCommandSender?(.jump(index: index)); return }
         guard queue.indices.contains(index), let backend = activeBackend() else { return }
         start(at: index, backend: backend)
     }
@@ -322,10 +577,19 @@ final class JellyfinMusicSession {
     // MARK: - Editing the queue
 
     /// Put `item` right behind the playing song. With nothing playing it simply starts.
-    func playNext(_ item: JellyfinMusicItem) { insert([item], at: (currentIndex ?? -1) + 1) }
-    func playNext(_ items: [JellyfinMusicItem]) { insert(items, at: (currentIndex ?? -1) + 1) }
+    func playNext(_ item: JellyfinMusicItem) {
+        if isRemote { remoteCommandSender?(.playNext(items: [item])); return }
+        insert([item], at: (currentIndex ?? -1) + 1)
+    }
+    func playNext(_ items: [JellyfinMusicItem]) {
+        if isRemote { remoteCommandSender?(.playNext(items: items)); return }
+        insert(items, at: (currentIndex ?? -1) + 1)
+    }
     /// Put `items` at the end of the queue.
-    func addToQueue(_ items: [JellyfinMusicItem]) { insert(items, at: queue.count) }
+    func addToQueue(_ items: [JellyfinMusicItem]) {
+        if isRemote { remoteCommandSender?(.addToQueue(items: items)); return }
+        insert(items, at: queue.count)
+    }
 
     private func insert(_ items: [JellyfinMusicItem], at position: Int) {
         guard !items.isEmpty else { return }
@@ -336,19 +600,23 @@ final class JellyfinMusicSession {
         // A random-refill queue is finished once the listener adds to it by hand.
         syncOrderedQueueAfterEdit(adding: items)
         refreshPreload()
+        broadcastLocalState()
     }
 
     /// Remove an entry. The playing song can't be removed (Next skips past it).
     func removeFromQueue(at index: Int) {
+        if isRemote { remoteCommandSender?(.removeFromQueue(index: index)); return }
         guard queue.indices.contains(index), index != currentIndex else { return }
         queue.remove(at: index)
         if let currentIndex, index < currentIndex { self.currentIndex = currentIndex - 1 }
         if !isShuffled { orderedQueue = queue }
         refreshPreload()
+        broadcastLocalState()
     }
 
     /// Move an entry so it ends up at `destination` in the new order.
     func moveInQueue(from source: Int, to destination: Int) {
+        if isRemote { remoteCommandSender?(.moveInQueue(from: source, to: destination)); return }
         guard queue.indices.contains(source), queue.indices.contains(destination), source != destination else { return }
         let entry = queue.remove(at: source)
         queue.insert(entry, at: destination)
@@ -359,6 +627,7 @@ final class JellyfinMusicSession {
         }
         if !isShuffled { orderedQueue = queue }
         refreshPreload()
+        broadcastLocalState()
     }
 
     private func syncOrderedQueueAfterEdit(adding items: [JellyfinMusicItem]) {
@@ -447,6 +716,7 @@ final class JellyfinMusicSession {
     }
 
     func pause() {
+        if isRemote { remoteCommandSender?(.pause); return }
         // A queued network result must not restart music after an explicit pause.
         queueGeneration = UUID()
         refillTask?.cancel()
@@ -454,25 +724,40 @@ final class JellyfinMusicSession {
         engine?.setPlaying(false)
         isPlaying = false
         publishNowPlaying()
+        broadcastLocalState()
     }
     func toggle() {
+        if isRemote { remoteCommandSender?(.toggle); return }
         guard currentToken != nil else { return }
         if isPlaying { pause() } else { resume() }
     }
     private func resume() {
+        if isRemote { remoteCommandSender?(.resume); return }
         guard let engine, currentToken != nil else { return }
         if audioMode == .music { AudioSessionConfig.configureExclusiveMusicPlayback() }
         else { AudioSessionConfig.configureMixedPlayback() }
         engine.setPlaying(true)
         isPlaying = true
         publishNowPlaying()
+        broadcastLocalState()
     }
-    func toggleMute() { isMuted.toggle(); engine?.setMuted(isMuted) }
+    func toggleMute() {
+        if isRemote { remoteCommandSender?(.toggleMute); return }
+        isMuted.toggle(); engine?.setMuted(isMuted)
+        broadcastLocalState()
+    }
     func setVolume(_ value: Double) {
         guard value.isFinite else { return }
-        volume = min(1, max(0, value))
+        let clamped = min(1, max(0, value))
+        if isRemote {
+            volume = clamped
+            remoteCommandSender?(.setVolume(clamped))
+            return
+        }
+        volume = clamped
         applyVolume()
         HypnosDefaults.store.set(volume, forKey: "jellyfinMusic.volume")
+        broadcastLocalState()
     }
 
     // MARK: - Sound Check
@@ -506,11 +791,17 @@ final class JellyfinMusicSession {
     }
 
     func seek(to seconds: Double) {
-        guard let engine, let currentToken else { return }
         let target = max(0, duration > 0 ? min(seconds, duration) : seconds)
+        if isRemote {
+            currentTime = target
+            remoteCommandSender?(.seek(seconds: target))
+            return
+        }
+        guard let engine, let currentToken else { return }
         engine.seek(currentToken, to: target)
         currentTime = target
         publishNowPlaying()
+        broadcastLocalState()
         // The engine drops what it had planned after the song; plan it again.
         preloaded = nil
         refreshPreload()
@@ -522,6 +813,7 @@ final class JellyfinMusicSession {
         return nil
     }
     func toggleShuffle() {
+        if isRemote { remoteCommandSender?(.toggleShuffle); return }
         guard let current, let currentIndex else { isShuffled.toggle(); return }
         isShuffled.toggle()
         if isShuffled {
@@ -536,18 +828,23 @@ final class JellyfinMusicSession {
             resetRandomSource()
         }
         refreshPreload()
+        broadcastLocalState()
     }
     /// Off, then Repeat All, then Repeat One.
     func toggleRepeat() {
+        if isRemote { remoteCommandSender?(.toggleRepeat); return }
         repeatMode = repeatMode.next
         HypnosDefaults.store.set(repeatMode.rawValue, forKey: "jellyfinMusic.repeatMode")
         refreshPreload()
+        broadcastLocalState()
     }
 
     func toggleAutoplay() {
+        if isRemote { remoteCommandSender?(.toggleAutoplay); return }
         autoplayEnabled.toggle()
         HypnosDefaults.store.set(autoplayEnabled, forKey: "music.autoplayEnabled")
         refreshPreload()
+        broadcastLocalState()
     }
 
     // MARK: - Crossfade
@@ -567,11 +864,13 @@ final class JellyfinMusicSession {
     /// Everything after the playing song leaves the queue, and a random queue stops refilling: the song plays out
     /// and that is the end (iTunes's Clear Up Next).
     func clearUpNext() {
+        if isRemote { remoteCommandSender?(.clearUpNext); return }
         guard let currentIndex else { return }
         resetRandomSource()
         queue.removeSubrange((currentIndex + 1)...)
         orderedQueue = queue
         refreshPreload()
+        broadcastLocalState()
     }
 
     func setAudioMode(_ mode: JellyfinMusicAudioMode) {
@@ -607,7 +906,16 @@ final class JellyfinMusicSession {
 
     /// `item` as the engine's song: its file (fetched once, shared by every entry of it) and its gain.
     private func engineSong(_ item: JellyfinMusicItem, token: UUID, backend: any MusicBackend) -> MusicTimeline.Song? {
-        guard let location = backend.streamLocation(for: item, fallback: transcodeIDs.contains(item.Id)) else { return nil }
+        let fallback = transcodeIDs.contains(item.Id)
+        let resolvedLocation: MusicStreamLocation?
+        if let loc = backend.streamLocation(for: item, fallback: fallback) {
+            resolvedLocation = loc
+        } else if backend.isLocal, let jf = jellyfinFallbackBackend() {
+            resolvedLocation = jf.streamLocation(for: item, fallback: fallback)
+        } else {
+            resolvedLocation = nil
+        }
+        guard let location = resolvedLocation else { return nil }
         let file = MusicSongFiles.shared.file(for: item, location: location)
         return MusicTimeline.Song(token: token, file: file, gain: gain(for: item), estimatedSeconds: item.seconds)
     }
@@ -702,6 +1010,7 @@ final class JellyfinMusicSession {
         reportStarted()
         publishNowPlaying()
         refreshPreload()
+        broadcastLocalState()
     }
 
     private func start(at index: Int, backend: any MusicBackend, from seconds: Double = 0) {
@@ -731,6 +1040,7 @@ final class JellyfinMusicSession {
         reportStarted()
         publishNowPlaying()
         refreshPreload()
+        broadcastLocalState()
     }
 
     // MARK: - What the engine reports
@@ -746,6 +1056,7 @@ final class JellyfinMusicSession {
         if seconds > 1, !downloadRetries.isEmpty { downloadRetries = [:] }
         currentTime = max(0, duration > 0 ? min(seconds, duration) : seconds)
         reportProgress()
+        broadcastLocalState(throttled: true)
     }
 
     /// The last planned song has been heard to its end: what Next does from here (a random refill, or the end).
@@ -812,6 +1123,7 @@ final class JellyfinMusicSession {
 
     /// End playback before hiding its controls, including a manual Next on the last song.
     func stop() {
+        if isRemote { remoteCommandSender?(.stop); return }
         resetRandomSource()
         orderedQueue = []
         finishReporting()
@@ -825,6 +1137,7 @@ final class JellyfinMusicSession {
         publishNowPlaying()
         keepFiles()
         AudioSessionConfig.configureMixedPlayback()
+        broadcastLocalState()
     }
 
     private func releasePlayer() {
@@ -987,6 +1300,10 @@ final class JellyfinMusicSession {
         if let current = MusicService.shared.current {
             return current
         }
+        return jellyfinFallbackBackend()
+    }
+
+    private func jellyfinFallbackBackend() -> (any MusicBackend)? {
         guard let (base, token) = connection() else { return nil }
         let s = FilmSession.shared
         let library = JellyfinLibrary(baseURL: base, accessToken: token, userId: JellyfinAuth.shared.session?.userId)

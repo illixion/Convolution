@@ -12,6 +12,7 @@
  */
 
 import DebugTrace
+import RAVECompanion
 import RAVEDeviceSetup
 import SwiftUI
 
@@ -78,6 +79,12 @@ struct IncomingURLHandler: ViewModifier {
                     return
                 }
                 DeviceSetup.shared.pending = code
+            case "pair":
+                guard let link = RAVECompanionPairLink(HypnosPeerConfig.namespace, url: url) else {
+                    AppLogger.streamURL.error("Unreadable hypnos://pair link")
+                    return
+                }
+                PeerDeviceManager.shared.locator.pendingPairLink = link
             case "play", nil, "":
                 // hypnos://play?url=<percent-encoded URL>
                 guard let target = Self.playTargetURL(from: url) else {

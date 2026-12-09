@@ -1,0 +1,853 @@
+/*
+ Hypnos - Central coordinator for paired devices, mutual trust, remote music control, and stateless handoff.
+
+ Replaces `ServerHandoff` (and the Jellyfin plugin's Handoff backend) with direct peer-to-peer
+ TLS-PSK communication between paired Convolution instances.
+ */
+
+import DebugTrace
+import Foundation
+import Network
+import Observation
+import RAVECompanion
+#if canImport(UIKit)
+import UIKit
+#endif
+
+/// An incoming pairing request awaiting the user's six-digit confirmation on this device.
+@MainActor
+@Observable
+final class IncomingPairingApproval: Identifiable {
+    let id = UUID()
+    let code: String
+    let deviceName: String
+    let requested: Set<PeerGrant>
+    /// Whether this device grants remote control privileges to the requesting device.
+    var allowControl: Bool
+    private let resolve: (RAVEPairingServer<PeerGrant>.Decision) -> Void
+    private var resolved = false
+
+    init(
+        code: String,
+        deviceName: String,
+        requested: Set<PeerGrant>,
+        resolve: @escaping (RAVEPairingServer<PeerGrant>.Decision) -> Void
+    ) {
+        self.code = code
+        self.deviceName = deviceName
+        self.requested = requested
+        self.allowControl = requested.contains(.control)
+        self.resolve = resolve
+    }
+
+    func approve() {
+        guard !resolved else { return }
+        resolved = true
+        var grants: Set<PeerGrant> = [.handoff]
+        if allowControl { grants.insert(.control) }
+        resolve(.pair(grants))
+    }
+
+    func decline() {
+        guard !resolved else { return }
+        resolved = true
+        resolve(.decline)
+    }
+
+    func abandon() {
+        guard !resolved else { return }
+        resolved = true
+        resolve(.abandon)
+    }
+}
+
+/// Active outgoing pairing attempt initiated from this device.
+@MainActor
+@Observable
+final class OutgoingPairingSession: Identifiable {
+    let id = UUID()
+    let targetName: String
+    /// Chosen by the user on the origin device: whether the target device should also receive
+    /// remote control privileges over *this* device once mutual trust is established.
+    let allowReverseControl: Bool
+    let client: RAVEPairingClient<PeerGrant>
+    var statusMessage: String?
+    var didReciprocate = false
+    var completedPeer: PairedPeer?
+
+    init(targetName: String, allowReverseControl: Bool, client: RAVEPairingClient<PeerGrant>) {
+        self.targetName = targetName
+        self.allowReverseControl = allowReverseControl
+        self.client = client
+    }
+}
+
+/// Represents a local active video/film/link player for stateless handoff queries.
+struct LocalHandoffEntry: Equatable, Sendable {
+    var target: LibraryHandoff.Target
+    var positionSeconds: Double
+    var updatedAt: Date
+}
+
+@MainActor
+@Observable
+final class PeerDeviceManager {
+    static let shared = PeerDeviceManager()
+
+    /// All paired Convolution devices.
+    private(set) var peers: [PairedPeer] = []
+    /// Live playback statuses queried on demand from paired peers (for "Continue on This Device").
+    private(set) var peerStatuses: [PeerPlaybackStatus] = []
+    /// Nearby unpaired or paired Convolution instances discovered via Bonjour.
+    let locator: RAVECompanionLocator
+    /// Incoming pairing approval prompt (presented at the app root).
+    var pendingApproval: IncomingPairingApproval?
+    /// Outgoing pairing flow currently in progress (if any).
+    var outgoingPairing: OutgoingPairingSession?
+    /// Human-readable banner/error message for the last handoff or remote control action.
+    var lastActionMessage: String?
+
+    /// Remote music control target currently selected (nil = play on this device).
+    private(set) var activeMusicTargetID: String?
+    private(set) var isConnectingRemoteMusic = false
+    private(set) var remoteMusicConnected = false
+
+    @ObservationIgnored private let store = PeerDeviceStore.shared
+    @ObservationIgnored private var presence: PeerBonjourPresence?
+    @ObservationIgnored private var directPairing: RAVEDirectPairingListener?
+    @ObservationIgnored private var apiServer: PeerAPIServer?
+    @ObservationIgnored private var activePairingServer: RAVEPairingServer<PeerGrant>?
+    @ObservationIgnored private var started = false
+    @ObservationIgnored private var refreshingStatuses = false
+    @ObservationIgnored private var localHandoffs: [UUID: LocalHandoffEntry] = [:]
+    @ObservationIgnored private var remoteMusicClient: PeerClientSession?
+    @ObservationIgnored private var outgoingObserverTask: Task<Void, Never>?
+
+    static var localDeviceName: String {
+        #if canImport(UIKit)
+        UIDevice.current.name
+        #else
+        Host.current().localizedName ?? "Mac"
+        #endif
+    }
+
+    var localDeviceID: String { store.localDeviceID }
+
+    var activeMusicTarget: PairedPeer? {
+        guard let id = activeMusicTargetID else { return nil }
+        return peers.first { $0.id == id }
+    }
+
+    /// Paired peers that granted us `.control` (can be chosen as a remote music playback output).
+    var controllablePeers: [PairedPeer] {
+        peers.filter(\.canControlRemote)
+    }
+
+    /// Paired peers that accept direct handoff from us.
+    var handoffPeers: [PairedPeer] {
+        peers.filter(\.canHandoffRemote)
+    }
+
+    private init() {
+        self.locator = RAVECompanionLocator(
+            namespace: HypnosPeerConfig.namespace,
+            deviceID: PeerDeviceStore.shared.localDeviceID,
+            deviceName: { PeerDeviceManager.localDeviceName }
+        )
+        self.peers = store.peers()
+    }
+
+    // MARK: - Lifecycle
+
+    func start() {
+        guard !started else { return }
+        started = true
+        peers = store.peers()
+
+        let presence = PeerBonjourPresence(
+            namespace: HypnosPeerConfig.namespace,
+            hostID: localDeviceID,
+            hostName: { PeerDeviceManager.localDeviceName }
+        )
+        presence.onPairKnock = { [weak self] knock in
+            self?.handleIncomingPairKnock(knock)
+        }
+        presence.start()
+        self.presence = presence
+
+        let direct = RAVEDirectPairingListener(namespace: HypnosPeerConfig.namespace)
+        direct.onConnection = { [weak self] connection in
+            self?.handleIncomingDirectPairing(connection)
+        }
+        direct.setListening(true)
+        self.directPairing = direct
+
+        let server = PeerAPIServer(store: store, port: HypnosPeerConfig.defaultAPIPort) { [weak self] peerID, grants, request, connID in
+            guard let self else {
+                return .error(code: "unavailable", message: "Peer service stopped.")
+            }
+            return await self.handleIncomingRequest(peerID: peerID, grants: grants, request: request, connectionID: connID)
+        }
+        server.start()
+        self.apiServer = server
+
+        // Wire JellyfinMusicSession's remote control hooks.
+        JellyfinMusicSession.shared.onLocalStateChanged = { [weak self] snapshot in
+            self?.apiServer?.broadcastMusicSnapshot(snapshot)
+        }
+        JellyfinMusicSession.shared.remoteCommandSender = { [weak self] command in
+            guard let self else { return }
+            Task { await self.sendRemoteMusicCommand(command) }
+        }
+
+        AppLogger.app.info("PeerDeviceManager started (\(self.peers.count, privacy: .public) paired peers)")
+    }
+
+    /// Shareable link (`hypnos://pair?mac=...&name=...&port=4879&addr=...`) for pairing over Tailscale or across subnets.
+    var directPairLink: URL? {
+        RAVECompanionPairLink(
+            HypnosPeerConfig.namespace,
+            macID: localDeviceID,
+            name: Self.localDeviceName,
+            port: HypnosPeerConfig.namespace.defaultPairPort,
+            addresses: PeerLocalAddresses.reachableIPv4()
+        ).url
+    }
+
+    // MARK: - Outgoing Pairing (Origin Device)
+
+    /// Start pairing with a nearby Convolution instance discovered over Bonjour.
+    func beginPairing(nearby host: RAVECompanionLocator.NearbyHost, allowReverseControl: Bool) {
+        cancelOutgoingPairing()
+        let client: RAVEPairingClient<PeerGrant>
+        if let pairPort = host.pairPort, !host.addresses.isEmpty {
+            let link = RAVECompanionPairLink(
+                HypnosPeerConfig.namespace,
+                macID: host.macID,
+                name: host.name,
+                port: pairPort,
+                addresses: host.addresses
+            )
+            client = RAVEPairingClient(
+                locator: locator,
+                link: link,
+                deviceName: Self.localDeviceName,
+                requested: [.handoff, .control]
+            )
+        } else {
+            client = RAVEPairingClient(
+                locator: locator,
+                host: host,
+                deviceName: Self.localDeviceName,
+                requested: [.handoff, .control]
+            )
+        }
+        startOutgoingClient(client, targetName: host.name, allowReverseControl: allowReverseControl)
+    }
+
+    /// Start pairing with a Convolution instance by IP/hostname (e.g. Servo's Tailscale IP) or `hypnos://pair?...` link.
+    func beginPairing(addressText: String, allowReverseControl: Bool) -> Bool {
+        guard let link = Self.pairLink(from: addressText) else { return false }
+        cancelOutgoingPairing()
+        let client = RAVEPairingClient<PeerGrant>(
+            locator: locator,
+            link: link,
+            deviceName: Self.localDeviceName,
+            requested: [.handoff, .control]
+        )
+        let name = link.name.isEmpty ? (link.addresses.first ?? "Device") : link.name
+        startOutgoingClient(client, targetName: name, allowReverseControl: allowReverseControl)
+        return true
+    }
+
+    func beginPairing(link: RAVECompanionPairLink, allowReverseControl: Bool) {
+        cancelOutgoingPairing()
+        let client = RAVEPairingClient<PeerGrant>(
+            locator: locator,
+            link: link,
+            deviceName: Self.localDeviceName,
+            requested: [.handoff, .control]
+        )
+        let name = link.name.isEmpty ? (link.addresses.first ?? "Device") : link.name
+        startOutgoingClient(client, targetName: name, allowReverseControl: allowReverseControl)
+    }
+
+    func cancelOutgoingPairing() {
+        outgoingObserverTask?.cancel()
+        outgoingObserverTask = nil
+        outgoingPairing?.client.cancel()
+        outgoingPairing = nil
+    }
+
+    private func startOutgoingClient(_ client: RAVEPairingClient<PeerGrant>, targetName: String, allowReverseControl: Bool) {
+        let session = OutgoingPairingSession(targetName: targetName, allowReverseControl: allowReverseControl, client: client)
+        outgoingPairing = session
+        client.start()
+        outgoingObserverTask = Task { [weak self, weak session] in
+            while !Task.isCancelled {
+                guard let self, let session else { return }
+                switch session.client.state {
+                case .paired(let grant):
+                    await self.completeOutgoingPairing(session: session, grant: grant)
+                    return
+                case .failed, .idle:
+                    return
+                case .waitingForHost, .confirming:
+                    try? await Task.sleep(for: .milliseconds(150))
+                }
+            }
+        }
+    }
+
+    /// Saves the paired target, mints a reverse token with the origin's chosen privileges,
+    /// and immediately reciprocates over the newly paired TLS-PSK channel so both devices trust each other.
+    private func completeOutgoingPairing(session: OutgoingPairingSession, grant: RAVEPairingGrant) async {
+        let peerID = grant.macID.isEmpty ? UUID().uuidString : grant.macID
+        let outboundGrants = Set((grant.grants ?? []).compactMap(PeerGrant.init(rawValue:)))
+        var inboundGrants: Set<PeerGrant> = [.handoff]
+        if session.allowReverseControl { inboundGrants.insert(.control) }
+
+        guard let inboundToken = try? RAVECompanionCredential.generateToken() else {
+            session.statusMessage = String(localized: "Paired, but couldn't generate a mutual trust token.", comment: "Pairing error")
+            return
+        }
+
+        var addresses = [session.client.connectedAddress].compactMap { $0 } + grant.addresses
+        var seen = Set<String>()
+        addresses = addresses.filter { seen.insert($0).inserted }
+
+        let existing = store.peer(id: peerID)
+        var peer = existing ?? PairedPeer(
+            id: peerID,
+            name: grant.macName.isEmpty ? session.targetName : grant.macName,
+            platform: .unknown,
+            apiPort: HypnosPeerConfig.defaultAPIPort,
+            lanAddresses: [],
+            tailscaleAddresses: [],
+            otherAddresses: [],
+            outboundGrants: outboundGrants,
+            inboundGrants: inboundGrants,
+            pairedAt: Date()
+        )
+        if !grant.macName.isEmpty { peer.name = grant.macName }
+        peer.outboundGrants = outboundGrants
+        peer.inboundGrants = inboundGrants
+        peer.mergeAddresses(addresses)
+
+        peers = store.upsert(peer, outboundToken: grant.token, inboundToken: inboundToken)
+        apiServer?.reloadKeys()
+
+        // Immediately send reverse trust over the authenticated TLS-PSK channel.
+        let reciprocation = PeerReciprocation(
+            peerID: localDeviceID,
+            peerName: Self.localDeviceName,
+            platform: .current,
+            apiPort: HypnosPeerConfig.defaultAPIPort,
+            addresses: PeerLocalAddresses.reachableIPv4(),
+            token: inboundToken,
+            grants: inboundGrants
+        )
+        let client = PeerClientSession(
+            peerID: peer.id,
+            addresses: resolvedAddresses(for: peer),
+            port: peer.apiPort,
+            credential: RAVECompanionCredential(token: grant.token, deviceID: localDeviceID)
+        )
+        do {
+            let reply = try await client.send(.reciprocate(reciprocation), timeout: .seconds(8))
+            await client.close()
+            if case .reciprocated(_, let peerName, let platform, let apiPort, let remoteAddrs) = reply {
+                peers = store.update(id: peer.id) { updated in
+                    if !peerName.isEmpty { updated.name = peerName }
+                    updated.platform = platform
+                    updated.apiPort = apiPort
+                    updated.mergeAddresses(remoteAddrs)
+                }
+                session.didReciprocate = true
+                session.completedPeer = store.peer(id: peer.id)
+                session.statusMessage = String(localized: "Paired mutually with \(peer.name).", comment: "Pairing success")
+            } else {
+                session.completedPeer = peer
+                session.statusMessage = String(localized: "Paired with \(peer.name).", comment: "Pairing success")
+            }
+        } catch {
+            await client.close()
+            session.completedPeer = peer
+            session.statusMessage = String(localized: "Paired with \(peer.name) (reverse trust will sync on next connect).", comment: "Pairing partial success")
+            AppLogger.app.warning("Reciprocation after pairing failed: \(error.localizedDescription)")
+        }
+    }
+
+    // MARK: - Incoming Pairing (Target Device)
+
+    private func handleIncomingPairKnock(_ knock: PeerBonjourPresence.PairKnock) {
+        guard activePairingServer == nil, knock.deviceID != localDeviceID else { return }
+        let server = makePairingServer(deviceID: knock.deviceID, deviceName: knock.deviceName)
+        activePairingServer = server
+        do {
+            try server.start()
+        } catch {
+            activePairingServer = nil
+            AppLogger.app.error("Failed to start pairing server for knock: \(error.localizedDescription)")
+        }
+    }
+
+    private func handleIncomingDirectPairing(_ connection: NWConnection) {
+        guard activePairingServer == nil else {
+            connection.cancel()
+            return
+        }
+        let server = makePairingServer(deviceID: nil, deviceName: "Convolution")
+        activePairingServer = server
+        server.start(accepting: connection)
+    }
+
+    private func makePairingServer(deviceID: String?, deviceName: String) -> RAVEPairingServer<PeerGrant> {
+        let context = RAVEPairingServer<PeerGrant>.Context(
+            namespace: HypnosPeerConfig.namespace,
+            deviceID: deviceID,
+            deviceName: deviceName,
+            hostID: localDeviceID,
+            hostName: Self.localDeviceName,
+            defaultGrants: [.handoff, .control],
+            addresses: { PeerLocalAddresses.reachableIPv4() },
+            enroll: { [weak self] id, name, grants, _ in
+                self?.enrollInboundPeer(id: id, name: name, grants: grants)
+            }
+        )
+        let server = RAVEPairingServer<PeerGrant>(context: context)
+        server.approve = { [weak self] request in
+            guard let self else { return .abandon }
+            return await withCheckedContinuation { continuation in
+                self.pendingApproval = IncomingPairingApproval(
+                    code: request.code,
+                    deviceName: request.deviceName,
+                    requested: request.requested
+                ) { [weak self] decision in
+                    self?.pendingApproval = nil
+                    continuation.resume(returning: decision)
+                }
+            }
+        }
+        server.onApprovalCancelled = { [weak self] in
+            self?.pendingApproval?.abandon()
+            self?.pendingApproval = nil
+        }
+        server.onFinish = { [weak self] outcome, _ in
+            self?.activePairingServer = nil
+            AppLogger.app.info("Incoming pairing finished: \(String(describing: outcome), privacy: .public)")
+        }
+        return server
+    }
+
+    private func enrollInboundPeer(id: String, name: String, grants: Set<PeerGrant>) -> String? {
+        guard let token = try? RAVECompanionCredential.generateToken() else { return nil }
+        let existing = store.peer(id: id)
+        var peer = existing ?? PairedPeer(
+            id: id,
+            name: name.isEmpty ? "Convolution" : name,
+            platform: .unknown,
+            apiPort: HypnosPeerConfig.defaultAPIPort,
+            lanAddresses: [],
+            tailscaleAddresses: [],
+            otherAddresses: [],
+            outboundGrants: [],
+            inboundGrants: grants,
+            pairedAt: Date()
+        )
+        if !name.isEmpty { peer.name = name }
+        peer.inboundGrants = grants
+        peers = store.upsert(peer, inboundToken: token)
+        apiServer?.reloadKeys()
+        return token
+    }
+
+    // MARK: - Managing Paired Peers
+
+    func setInboundControlAllowed(_ allowed: Bool, for peerID: String) {
+        peers = store.update(id: peerID) { peer in
+            if allowed { peer.inboundGrants.insert(.control) }
+            else { peer.inboundGrants.remove(.control) }
+        }
+        if !allowed {
+            // Re-check active connections; if the peer tries control commands they are now rejected.
+            apiServer?.reloadKeys()
+        }
+    }
+
+    func unpair(peerID: String) {
+        if activeMusicTargetID == peerID {
+            selectLocalMusicPlayback()
+        }
+        apiServer?.disconnect(peerID: peerID)
+        peers = store.remove(id: peerID)
+        peerStatuses.removeAll { $0.peerID == peerID }
+        apiServer?.reloadKeys()
+    }
+
+    // MARK: - Incoming Authenticated Requests (Server Side)
+
+    private func handleIncomingRequest(
+        peerID: String,
+        grants: Set<PeerGrant>,
+        request: PeerRequest,
+        connectionID: UUID
+    ) async -> PeerResponse {
+        switch request {
+        case .reciprocate(let info):
+            guard info.peerID == peerID else {
+                return .error(code: "mismatch", message: "Peer ID does not match authenticated identity.")
+            }
+            let existing = store.peer(id: peerID)
+            var peer = existing ?? PairedPeer(
+                id: peerID,
+                name: info.peerName,
+                platform: info.platform,
+                apiPort: info.apiPort,
+                lanAddresses: [],
+                tailscaleAddresses: [],
+                otherAddresses: [],
+                outboundGrants: info.grants,
+                inboundGrants: grants,
+                pairedAt: Date()
+            )
+            if !info.peerName.isEmpty { peer.name = info.peerName }
+            peer.platform = info.platform
+            peer.apiPort = info.apiPort
+            peer.outboundGrants = info.grants
+            peer.mergeAddresses(info.addresses)
+            peers = store.upsert(peer, outboundToken: info.token)
+            return .reciprocated(
+                peerID: localDeviceID,
+                peerName: Self.localDeviceName,
+                platform: .current,
+                apiPort: HypnosPeerConfig.defaultAPIPort,
+                addresses: PeerLocalAddresses.reachableIPv4()
+            )
+
+        case .status:
+            guard grants.contains(.handoff) || grants.contains(.control) else {
+                return .error(code: "forbidden", message: "Handoff access not granted.")
+            }
+            return .status(currentLocalStatus())
+
+        case .handoff(let payload):
+            guard grants.contains(.handoff) || grants.contains(.control) else {
+                return .error(code: "forbidden", message: "Handoff access not granted.")
+            }
+            receiveDirectHandoff(payload)
+            return .ok
+
+        case .subscribeMusic:
+            guard grants.contains(.control) || grants.contains(.handoff) else {
+                return .error(code: "forbidden", message: "Remote control not granted.")
+            }
+            apiServer?.setMusicSubscribed(true, connectionID: connectionID)
+            return .musicSnapshot(JellyfinMusicSession.shared.localSnapshot())
+
+        case .unsubscribeMusic:
+            apiServer?.setMusicSubscribed(false, connectionID: connectionID)
+            return .ok
+
+        case .music(let command):
+            guard grants.contains(.control) else {
+                return .error(code: "forbidden", message: "Remote control privilege is not enabled for this device.")
+            }
+            // If this device was itself controlling a remote target, switch back to local playback when controlled.
+            if activeMusicTargetID != nil {
+                selectLocalMusicPlayback()
+            }
+            JellyfinMusicSession.shared.applyRemoteCommand(command)
+            return .musicSnapshot(JellyfinMusicSession.shared.localSnapshot())
+        }
+    }
+
+    // MARK: - Stateless Handoff
+
+    func registerLocalHandoff(player: UUID, target: LibraryHandoff.Target, position: Double) {
+        localHandoffs[player] = LocalHandoffEntry(target: target, positionSeconds: position, updatedAt: Date())
+    }
+
+    func clearLocalHandoff(player: UUID) {
+        localHandoffs.removeValue(forKey: player)
+    }
+
+    private func currentLocalStatus() -> PeerPlaybackStatus {
+        let newestVideo = localHandoffs.values.max(by: { $0.updatedAt < $1.updatedAt })
+        var activeHandoff: PeerHandoffPayload?
+        if let newestVideo {
+            switch newestVideo.target {
+            case .libraryItem(let id, let title, _):
+                activeHandoff = .libraryItem(id: id, title: title, positionSeconds: newestVideo.positionSeconds)
+            case .link(let url, let title):
+                activeHandoff = .link(url: url, title: title, positionSeconds: newestVideo.positionSeconds)
+            }
+        }
+        let musicSnap: PeerMusicSnapshot? = JellyfinMusicSession.shared.isRemote ? nil : (
+            JellyfinMusicSession.shared.current != nil ? JellyfinMusicSession.shared.localSnapshot() : nil
+        )
+        if activeHandoff == nil, let musicSnap, let idx = musicSnap.currentIndex {
+            activeHandoff = .music(
+                queue: musicSnap.queue,
+                currentIndex: idx,
+                positionSeconds: musicSnap.currentTime,
+                isPlaying: musicSnap.isPlaying
+            )
+        }
+        return PeerPlaybackStatus(
+            peerID: localDeviceID,
+            peerName: Self.localDeviceName,
+            platform: .current,
+            activeHandoff: activeHandoff,
+            music: musicSnap,
+            updatedAt: Date()
+        )
+    }
+
+    /// Queries all paired peers in parallel for their current stateless playback status.
+    func refreshPeerStatuses() async {
+        guard !refreshingStatuses else { return }
+        let candidates = handoffPeers
+        guard !candidates.isEmpty else {
+            if !peerStatuses.isEmpty { peerStatuses = [] }
+            return
+        }
+        refreshingStatuses = true
+        defer { refreshingStatuses = false }
+
+        let localID = localDeviceID
+        var results: [PeerPlaybackStatus] = []
+        await withTaskGroup(of: PeerPlaybackStatus?.self) { group in
+            for peer in candidates {
+                guard let token = store.outboundToken(for: peer), !token.isEmpty else { continue }
+                let addrs = resolvedAddresses(for: peer)
+                let port = peer.apiPort
+                group.addTask {
+                    let client = PeerClientSession(
+                        peerID: peer.id,
+                        addresses: addrs,
+                        port: port,
+                        credential: RAVECompanionCredential(token: token, deviceID: localID)
+                    )
+                    defer { Task { await client.close() } }
+                    guard let reply = try? await client.send(.status, timeout: .seconds(3)),
+                          case .status(let status) = reply,
+                          status.activeHandoff != nil else { return nil }
+                    return status
+                }
+            }
+            for await status in group {
+                if let status { results.append(status) }
+            }
+        }
+        results.sort { $0.updatedAt > $1.updatedAt }
+        if results != peerStatuses {
+            peerStatuses = results
+        }
+    }
+
+    /// Directly pushes media playback to a paired peer without additional prompts.
+    @discardableResult
+    func sendHandoff(_ payload: PeerHandoffPayload, to peer: PairedPeer) async -> Bool {
+        guard let token = store.outboundToken(for: peer), !token.isEmpty else {
+            lastActionMessage = String(localized: "Missing pairing credentials for \(peer.name).", comment: "Handoff error")
+            return false
+        }
+        let client = PeerClientSession(
+            peerID: peer.id,
+            addresses: resolvedAddresses(for: peer),
+            port: peer.apiPort,
+            credential: RAVECompanionCredential(token: token, deviceID: localDeviceID)
+        )
+        defer { Task { await client.close() } }
+        do {
+            let reply = try await client.send(.handoff(payload), timeout: .seconds(5))
+            switch reply {
+            case .ok:
+                lastActionMessage = String(localized: "Sent to \(peer.name).", comment: "Handoff success")
+                return true
+            case .error(_, let msg):
+                lastActionMessage = msg
+                return false
+            default:
+                return true
+            }
+        } catch {
+            lastActionMessage = String(localized: "Couldn't reach \(peer.name).", comment: "Handoff error")
+            return false
+        }
+    }
+
+    private func receiveDirectHandoff(_ payload: PeerHandoffPayload) {
+        switch payload {
+        case .libraryItem(let id, _, _):
+            LibraryHandoff.receiveDirect(itemId: id, play: true)
+        case .link(let url, _, _):
+            NotificationCenter.default.post(name: SceneDelegate.sharedURLNotification, object: url)
+        case .music(let queue, let currentIndex, let positionSeconds, let isPlaying):
+            if activeMusicTargetID != nil {
+                selectLocalMusicPlayback()
+            }
+            JellyfinMusicSession.shared.applyRemoteCommand(
+                .play(tracks: queue, startIndex: currentIndex, startPosition: positionSeconds)
+            )
+            if !isPlaying {
+                JellyfinMusicSession.shared.pause()
+            }
+        }
+    }
+
+    // MARK: - Remote Music Control
+
+    /// Switch the Music library's playback output to a paired peer (e.g. AVP or Servo).
+    /// - Parameter handoffCurrentQueue: if true and local music is playing, transfers the queue & pauses locally.
+    func selectRemoteMusicTarget(_ peer: PairedPeer, handoffCurrentQueue: Bool = false) {
+        guard peer.canControlRemote else {
+            lastActionMessage = String(localized: "\(peer.name) hasn't granted remote control privileges.", comment: "Remote music error")
+            return
+        }
+        guard let token = store.outboundToken(for: peer), !token.isEmpty else {
+            lastActionMessage = String(localized: "Missing credentials for \(peer.name).", comment: "Remote music error")
+            return
+        }
+
+        let transferPayload: PeerMusicCommand?
+        if handoffCurrentQueue, !JellyfinMusicSession.shared.isRemote,
+           let idx = JellyfinMusicSession.shared.currentIndex, !JellyfinMusicSession.shared.queue.isEmpty {
+            let pos = JellyfinMusicSession.shared.currentTime
+            let queue = JellyfinMusicSession.shared.queue
+            JellyfinMusicSession.shared.pause()
+            transferPayload = .play(tracks: queue, startIndex: idx, startPosition: pos)
+        } else {
+            transferPayload = nil
+        }
+
+        disconnectRemoteMusicClient()
+        activeMusicTargetID = peer.id
+        isConnectingRemoteMusic = true
+        remoteMusicConnected = false
+        JellyfinMusicSession.shared.enterRemoteMode(targetID: peer.id, targetName: peer.name, platformSymbol: peer.platform.symbolName)
+
+        let session = PeerClientSession(
+            peerID: peer.id,
+            addresses: resolvedAddresses(for: peer),
+            port: peer.apiPort,
+            credential: RAVECompanionCredential(token: token, deviceID: localDeviceID),
+            onPush: { [weak self] event in
+                if case .musicState(let snapshot) = event {
+                    Task { @MainActor [weak self] in
+                        guard let self, self.activeMusicTargetID == peer.id else { return }
+                        JellyfinMusicSession.shared.applyRemoteSnapshot(snapshot)
+                    }
+                }
+            },
+            onDisconnect: { [weak self] in
+                Task { @MainActor [weak self] in
+                    guard let self, self.activeMusicTargetID == peer.id else { return }
+                    self.remoteMusicConnected = false
+                    self.isConnectingRemoteMusic = false
+                }
+            }
+        )
+        remoteMusicClient = session
+
+        Task { [weak self] in
+            guard let self else { return }
+            do {
+                let reply = try await session.send(.subscribeMusic, timeout: .seconds(6))
+                guard self.activeMusicTargetID == peer.id else { return }
+                self.isConnectingRemoteMusic = false
+                self.remoteMusicConnected = true
+                if case .musicSnapshot(let snapshot) = reply {
+                    JellyfinMusicSession.shared.applyRemoteSnapshot(snapshot)
+                }
+                if let transferPayload {
+                    await self.sendRemoteMusicCommand(transferPayload)
+                }
+            } catch {
+                guard self.activeMusicTargetID == peer.id else { return }
+                self.isConnectingRemoteMusic = false
+                self.remoteMusicConnected = false
+                JellyfinMusicSession.shared.setRemoteError(
+                    String(localized: "Couldn't connect to \(peer.name).", comment: "Remote music error")
+                )
+            }
+        }
+    }
+
+    /// Return music playback to this device (leaves any remote target playing uninterrupted).
+    func selectLocalMusicPlayback() {
+        disconnectRemoteMusicClient()
+        activeMusicTargetID = nil
+        isConnectingRemoteMusic = false
+        remoteMusicConnected = false
+        JellyfinMusicSession.shared.exitRemoteMode()
+    }
+
+    private func disconnectRemoteMusicClient() {
+        if let client = remoteMusicClient {
+            remoteMusicClient = nil
+            Task {
+                _ = try? await client.send(.unsubscribeMusic, timeout: .seconds(1))
+                await client.close()
+            }
+        }
+    }
+
+    private func sendRemoteMusicCommand(_ command: PeerMusicCommand) async {
+        guard let target = activeMusicTarget else { return }
+        if remoteMusicClient == nil {
+            selectRemoteMusicTarget(target)
+        }
+        guard let client = remoteMusicClient else { return }
+        do {
+            let reply = try await client.send(.music(command), timeout: .seconds(6))
+            switch reply {
+            case .musicSnapshot(let snapshot):
+                remoteMusicConnected = true
+                JellyfinMusicSession.shared.applyRemoteSnapshot(snapshot)
+            case .error(_, let message):
+                JellyfinMusicSession.shared.setRemoteError(message)
+            default:
+                break
+            }
+        } catch {
+            remoteMusicConnected = false
+            JellyfinMusicSession.shared.setRemoteError(
+                String(localized: "Lost connection to \(target.name).", comment: "Remote music error")
+            )
+        }
+    }
+
+    // MARK: - Helpers
+
+    /// Returns the best addresses to dial for `peer`: live Bonjour LAN addresses first, then saved LAN/Tailscale/other.
+    func resolvedAddresses(for peer: PairedPeer) -> [String] {
+        var result: [String] = []
+        var seen = Set<String>()
+        if let live = locator.nearby.first(where: { $0.macID == peer.id }) {
+            for addr in live.addresses where !addr.isEmpty {
+                if seen.insert(addr).inserted { result.append(addr) }
+            }
+        }
+        for addr in peer.allAddresses where !addr.isEmpty {
+            if seen.insert(addr).inserted { result.append(addr) }
+        }
+        return result
+    }
+
+    /// Parses either a `hypnos://pair?...` URL or a raw IP/hostname (e.g. `100.103.115.47`, `servo.local`).
+    static func pairLink(from text: String) -> RAVECompanionPairLink? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        if let url = URL(string: trimmed), let link = RAVECompanionPairLink(HypnosPeerConfig.namespace, url: url) {
+            return link
+        }
+        var host = trimmed
+        if let url = URL(string: trimmed), url.scheme != nil, let urlHost = url.host() { host = urlHost }
+        if host.hasPrefix("[") { host = String(host.dropFirst().prefix { $0 != "]" }) }
+        else if host.filter({ $0 == ":" }).count == 1, let colon = host.firstIndex(of: ":") { host = String(host[..<colon]) }
+        guard !host.isEmpty, !host.contains("/"), !host.contains(" ") else { return nil }
+        return RAVECompanionPairLink(HypnosPeerConfig.namespace, macID: "", name: "", addresses: [host])
+    }
+}

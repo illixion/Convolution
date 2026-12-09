@@ -1,13 +1,10 @@
 /*
- Hypnos - "Continue on This Device": what the user's other devices are playing
+ Hypnos - "Continue on This Device": what paired Convolution devices are playing
 
- The receiving end of `ServerHandoff`, at the top of the Library home on every
- platform. Appears only while another device is playing (the plugin's entries
- last 90 s past their last renewal), refreshes when the app comes to the
- foreground and every 15 s while it is on screen. A Library title resumes from
- the server's position; anything else opens as the link it was published as,
- through the shared-link route. tvOS has no Apple Handoff, so this row is how
- an Apple TV picks up what an iPhone was playing.
+ Stateless peer-to-peer replacement for `ServerHandoff`, at the top of the Library home
+ on every platform (macOS, visionOS, iOS, tvOS). Queries paired devices directly over
+ RAVECompanion TLS-PSK channels — no server backend, no polling tables. Supports Library
+ films/shows, links (YouTube/Stash/streams), and music queues.
  */
 
 import SwiftUI
@@ -15,41 +12,42 @@ import SwiftUI
 struct ContinueElsewhereRow: View {
     let playback: LibraryPlayback
     @Environment(\.scenePhase) private var scenePhase
+    private let peerManager = PeerDeviceManager.shared
 
     var body: some View {
-        let peers = ServerHandoff.isEnabled ? ServerHandoff.shared.peers : []
+        let statuses = peerManager.peerStatuses.filter { $0.activeHandoff != nil }
         VStack(alignment: .leading, spacing: 0) {
-            if !peers.isEmpty {
-                content(peers)
+            if !statuses.isEmpty {
+                content(statuses)
                     .transition(.opacity)
             }
         }
-        .animation(.smooth(duration: 0.25), value: peers)
-        .task(id: LibraryService.configurationKey) {
+        .animation(.smooth(duration: 0.25), value: statuses)
+        .task(id: peerManager.peers.map(\.id)) {
             while !Task.isCancelled {
-                await ServerHandoff.shared.refresh()
+                await peerManager.refreshPeerStatuses()
                 try? await Task.sleep(for: .seconds(15))
             }
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { Task { await ServerHandoff.shared.refresh() } }
+            if phase == .active { Task { await peerManager.refreshPeerStatuses() } }
         }
     }
 
-    private func content(_ peers: [HandoffPeer]) -> some View {
+    private func content(_ statuses: [PeerPlaybackStatus]) -> some View {
         #if os(tvOS)
         let inset: CGFloat = 90
         #else
         let inset: CGFloat = 20
         #endif
         return VStack(alignment: .leading, spacing: 14) {
-            Text("Continue on This Device", comment: "Library home row: media another of the user's devices is playing")
+            Text("Continue on This Device", comment: "Library home row: media another paired device is playing")
                 .font(.title3.weight(.semibold))
                 .padding(.horizontal, inset)
             ScrollView(.horizontal) {
                 HStack(spacing: 24) {
-                    ForEach(peers) { peer in
-                        Button { open(peer) } label: { card(peer) }
+                    ForEach(statuses, id: \.peerID) { status in
+                        Button { open(status) } label: { card(status) }
                             #if os(tvOS)
                             .buttonStyle(.card)
                             #else
@@ -68,15 +66,21 @@ struct ContinueElsewhereRow: View {
         }
     }
 
-    private func card(_ peer: HandoffPeer) -> some View {
-        HStack(spacing: 14) {
-            Image(systemName: "play.circle.fill")
+    private func card(_ status: PeerPlaybackStatus) -> some View {
+        let handoff = status.activeHandoff
+        let isMusic: Bool = {
+            if case .music = handoff { return true }
+            return false
+        }()
+        let title = handoff?.title ?? ""
+        return HStack(spacing: 14) {
+            Image(systemName: isMusic ? "music.note" : "play.circle.fill")
                 .font(.title)
             VStack(alignment: .leading, spacing: 4) {
-                Text(peer.title.isEmpty ? String(localized: "Playing now", comment: "A device is playing, title unknown") : peer.title)
+                Text(title.isEmpty ? String(localized: "Playing now", comment: "A device is playing, title unknown") : title)
                     .font(.headline)
                     .lineLimit(1)
-                Text(Self.subtitle(peer))
+                Text(Self.subtitle(status))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -87,24 +91,36 @@ struct ContinueElsewhereRow: View {
         .frame(minWidth: 280, alignment: .leading)
     }
 
-    static func subtitle(_ peer: HandoffPeer) -> String {
-        let device = peer.deviceName.isEmpty ? String(localized: "Another device", comment: "Handoff: a device with no name") : peer.deviceName
-        guard peer.positionSeconds >= 5 else { return device }
-        let total = Int(peer.positionSeconds)
+    static func subtitle(_ status: PeerPlaybackStatus) -> String {
+        let device = status.peerName.isEmpty
+            ? String(localized: "Another device", comment: "Handoff: a device with no name")
+            : status.peerName
+        let pos = status.activeHandoff?.positionSeconds ?? 0
+        guard pos >= 5 else { return device }
+        let total = Int(pos)
         let clock = total >= 3600
             ? String(format: "%d:%02d:%02d", total / 3600, total % 3600 / 60, total % 60)
             : String(format: "%d:%02d", total / 60, total % 60)
         return "\(device) · \(clock)"
     }
 
-    private func open(_ peer: HandoffPeer) {
+    private func open(_ status: PeerPlaybackStatus) {
+        guard let handoff = status.activeHandoff else { return }
         Task {
-            switch peer.target {
-            case .item(let id):
+            switch handoff {
+            case .libraryItem(let id, _, _):
                 guard let library = LibraryService.current(), let item = try? await library.item(id: id) else { return }
                 await playback.play(item)
-            case .link(let url):
+            case .link(let url, _, _):
                 NotificationCenter.default.post(name: SceneDelegate.sharedURLNotification, object: url)
+            case .music(let queue, let currentIndex, let positionSeconds, _):
+                // If we have control privilege on the peer, let the user pull music locally directly.
+                if PeerDeviceManager.shared.activeMusicTargetID != nil {
+                    PeerDeviceManager.shared.selectLocalMusicPlayback()
+                }
+                JellyfinMusicSession.shared.applyRemoteCommand(
+                    .play(tracks: queue, startIndex: currentIndex, startPosition: positionSeconds)
+                )
             }
         }
     }

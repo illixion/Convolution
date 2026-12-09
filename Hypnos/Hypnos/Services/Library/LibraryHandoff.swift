@@ -69,9 +69,15 @@ enum LibraryHandoff {
             return .open(url)
         }
         guard let id = activity.userInfo?[itemKey] as? String, !id.isEmpty else { return .ignored }
-        pending = Request(itemId: id, play: (activity.userInfo?[playingKey] as? Bool) ?? false)
-        NotificationCenter.default.post(name: .libraryHandoffArrived, object: nil)
+        receiveDirect(itemId: id, play: (activity.userInfo?[playingKey] as? Bool) ?? false)
         return .library
+    }
+
+    /// Direct peer-to-peer handoff of a Library title (no prompt, immediately opens and plays).
+    @MainActor
+    static func receiveDirect(itemId: String, play: Bool) {
+        pending = Request(itemId: itemId, play: play)
+        NotificationCenter.default.post(name: .libraryHandoffArrived, object: nil)
     }
 
     @MainActor
@@ -188,8 +194,9 @@ private struct LibraryForegroundRefresh: ViewModifier {
 /// target is.
 ///
 /// Two channels from one target: Apple's Handoff (`handoff(_:)`, a no-op on
-/// tvOS) and the user's own server (`ServerHandoff`, every platform), which
-/// is renewed every 10 s while the player is open and cleared when it closes.
+/// tvOS) and stateless peer-to-peer presence (`PeerDeviceManager`, every
+/// platform), which holds the active playback locally in memory and answers
+/// paired devices' queries directly with zero backend state.
 struct PlayerHandoff: ViewModifier {
     let target: (_ position: Double) -> LibraryHandoff.Target?
     let playhead: () -> Double
@@ -204,17 +211,19 @@ struct PlayerHandoff: ViewModifier {
             .task {
                 var first = true
                 while !Task.isCancelled {
-                    try? await Task.sleep(for: .seconds(first ? 3 : 10))
+                    try? await Task.sleep(for: .seconds(first ? 2 : 5))
                     first = false
                     let now = playhead()
                     position = (now / 5).rounded(.down) * 5
                     if let target = target(now) {
-                        await ServerHandoff.shared.publish(target, position: now, by: player)
+                        PeerDeviceManager.shared.registerLocalHandoff(player: player, target: target, position: now)
                     }
                 }
             }
             .onDisappear { [player] in
-                Task { await ServerHandoff.shared.stop(player: player) }
+                Task { @MainActor in
+                    PeerDeviceManager.shared.clearLocalHandoff(player: player)
+                }
             }
     }
 }

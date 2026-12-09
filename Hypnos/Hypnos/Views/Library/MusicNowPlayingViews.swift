@@ -136,6 +136,7 @@ struct MusicNowPlayingView: View {
                     .accessibilityLabel("Visualizer")
             }
             #endif
+            ToolbarItem(placement: .primaryAction) { MusicOutputPickerButton(compact: true) }
             ToolbarItem(placement: .primaryAction) { MusicAudioOptionsMenu(music: music) }
             ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
         }

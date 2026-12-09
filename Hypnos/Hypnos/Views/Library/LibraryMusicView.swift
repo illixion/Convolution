@@ -81,6 +81,9 @@ struct LibraryMusicView: View {
                     Divider()
                 }
                 VStack(alignment: .leading, spacing: 0) {
+                    RemoteMusicTargetBanner()
+                        .padding(.horizontal, geometry.size.width < 700 ? 16 : 20)
+                        .padding(.top, JellyfinMusicSession.shared.isRemote ? 10 : 0)
                     header(compact: geometry.size.width < 700)
                     // The lists under it are swapped for each section and order; they cross-fade in place.
                     MusicCollectionView(request: request, onSort: columnSort)
@@ -170,6 +173,7 @@ struct LibraryMusicView: View {
                 HStack(spacing: 12) {
                     sectionTitle
                     Spacer(minLength: 0)
+                    MusicOutputPickerButton(compact: true)
                     if request.search.isEmpty { sortControl }
                 }
                 HStack(spacing: 8) { searchField(maxWidth: .infinity) }
@@ -203,6 +207,8 @@ struct LibraryMusicView: View {
                     }
                 }
                 #endif
+                MusicOutputPickerButton()
+                    .buttonStyle(.bordered)
                 if request.search.isEmpty { sortControl }
                 searchField(maxWidth: 260)
             }

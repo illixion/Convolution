@@ -114,6 +114,5 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<SubtitleStreamService>();
         serviceCollection.AddSingleton<SmoothMotionService>();
         serviceCollection.AddSingleton<SmoothMotionCoordinator>();
-        serviceCollection.AddSingleton<HandoffService>();
     }
 }

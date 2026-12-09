@@ -68,6 +68,7 @@ struct MusicMiniPlayerWindowView: View {
                     MusicUpNextList(music: music, actions: actions)
                         .frame(width: 340, height: 420)
                 }
+            MusicOutputPickerButton(compact: true)
             Menu { MusicItemMenu(item: current) } label: { Image(systemName: "ellipsis.circle") }
                 .accessibilityLabel("More")
         }

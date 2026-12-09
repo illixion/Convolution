@@ -63,7 +63,7 @@ struct SettingsTabView: View {
     }()
 
     enum Page: Hashable {
-        case jellyfin, musicLibrary, stash, nextcloud, photoLibrary, localFiles, deviceSetup
+        case jellyfin, musicLibrary, stash, nextcloud, photoLibrary, localFiles, deviceSetup, pairedDevices
         case general, gallery, photos, videos, subtitles, slideshows, windowGroups, sleepTimer, equalizer
         case aiFeatures, ai3D, aiCaptions, onScreenText, smartActivation, compute
         case cache, backup, developer
@@ -95,9 +95,13 @@ struct SettingsTabView: View {
                 }
 
                 Section {
+                    row(.pairedDevices, "Paired Devices", systemImage: "hifispeaker.2",
+                        value: PeerDeviceManager.shared.peers.isEmpty
+                            ? String(localized: "None", comment: "Settings row value: no paired devices")
+                            : "\(PeerDeviceManager.shared.peers.count)")
                     row(.deviceSetup, "Device Setup", systemImage: "qrcode")
                 } footer: {
-                    Text("Send your servers and sign-ins to another device, or set this one up from another.")
+                    Text("Pair devices for remote music control and direct handoff, or send your servers and sign-ins to another device.")
                 }
 
                 #if os(iOS)
@@ -202,6 +206,8 @@ struct SettingsTabView: View {
         #if HYPNOS_YOUTUBE
         case .youtube: SettingsPage("YouTube") { YouTubeSettingsSection() }
         #endif
+        case .pairedDevices:
+            PairedDevicesSettingsPage()
         case .deviceSetup:
             // Never shown on tvOS (`TVSettingsView`), which can't send.
             #if os(tvOS)

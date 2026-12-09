@@ -1352,6 +1352,12 @@ struct FilmTransport: View {
             AudioEQMenu(onOpenChanged: { menuChanged("Equalizer", $0) })
             #endif
             SleepTimerMenu(onOpenChanged: { menuChanged("Sleep Timer", $0) })
+            DirectHandoffMenu(makePayload: {
+                guard let item = session.loadedItem, !item.id.hasPrefix("local:") else { return nil }
+                return .libraryItem(id: item.id, title: item.name, positionSeconds: player.currentTime)
+            }, onSent: {
+                player.pause()
+            })
         }
         if shows(2) {
             recenterButton

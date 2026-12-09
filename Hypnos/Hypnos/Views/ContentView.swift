@@ -53,6 +53,10 @@ struct ContentView: View {
         }
         .animation(.smooth(duration: 0.25), value: windowModel.selectedTab)
         .continuesHandoff { windowModel.selectedTab = .library }
+        .peerPairingApprovalHost()
+        .onReceive(NotificationCenter.default.publisher(for: .libraryHandoffArrived)) { _ in
+            MainTabCatalog.select(.library, in: windowModel)
+        }
         // Keep the depth model warm where AI 3D opens by default. Hopping
         // between tabs only changes the declared roles; the warmer's dwell and
         // grace times decide whether anything loads or unloads.

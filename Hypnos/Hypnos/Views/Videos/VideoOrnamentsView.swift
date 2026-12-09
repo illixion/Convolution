@@ -131,6 +131,7 @@ struct VideoOrnamentsView: View {
             audioEQMenu
             #endif
             sleepTimerMenu
+            directHandoffMenu
             // Depth-conversion status for THIS video — visible at a glance
             // without keeping the ViewMode menu open. Isolated in its own view
             // so its continuous observation of DepthConversionManager doesn't
@@ -170,6 +171,7 @@ struct VideoOrnamentsView: View {
             audioEQMenu
             #endif
             sleepTimerMenu
+            directHandoffMenu
             ConversionStatusRow(videoIdentity: video.identity)
             LoopControls(windowModel: windowModel)
             Divider()
@@ -396,6 +398,21 @@ struct VideoOrnamentsView: View {
 
     private var sleepTimerMenu: some View {
         SleepTimerMenu(onOpenChanged: { chromeMenu("Sleep Timer", opened: $0) })
+    }
+
+    private var directHandoffMenu: some View {
+        DirectHandoffMenu(makePayload: {
+            let pos = windowModel.currentTime
+            guard let target = LibraryHandoff.target(forVideo: video, position: pos) else { return nil }
+            switch target {
+            case .libraryItem(let id, let title, _):
+                return .libraryItem(id: id, title: title, positionSeconds: pos)
+            case .link(let url, let title):
+                return .link(url: url, title: title, positionSeconds: pos)
+            }
+        }, onSent: {
+            _ = windowModel.pauseForSleepTimer()
+        })
     }
 
     private var flipButton: some View {

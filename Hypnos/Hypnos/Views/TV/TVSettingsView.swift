@@ -29,7 +29,7 @@ import RAVEUI
 import SwiftUI
 
 enum TVSettingsPage: String, Hashable {
-    case deviceSetup, librarySource, jellyfin, stash, nextcloud, cache, developer, aiCaptions, onScreenText, subtitles, sleepTimer, equalizer
+    case deviceSetup, pairedDevices, librarySource, jellyfin, stash, nextcloud, cache, developer, aiCaptions, onScreenText, subtitles, sleepTimer, equalizer
     #if HYPNOS_YOUTUBE
     case youtube
     #endif
@@ -85,6 +85,8 @@ struct TVSettingsView: View {
                 // tvOS pins the bar's large title over a scrolled list; this scrolls with it.
                 RAVEScreenHeading("Settings")
                 Section {
+                    row(.pairedDevices, "Paired Devices", systemImage: "hifispeaker.2",
+                        value: PeerDeviceManager.shared.peers.isEmpty ? "" : "\(PeerDeviceManager.shared.peers.count)")
                     row(.deviceSetup, "Device Setup", systemImage: "qrcode", value: "")
                 }
                 Section {
@@ -164,6 +166,7 @@ struct TVSettingsView: View {
     private func title(for page: Page) -> String {
         switch page {
         case .deviceSetup: String(localized: "Device Setup", comment: "Settings page title")
+        case .pairedDevices: String(localized: "Paired Devices", comment: "Settings page title")
         case .librarySource: String(localized: "Library Source", comment: "Settings page title")
         case .jellyfin: "Jellyfin"
         case .stash: "Stash"
@@ -185,6 +188,7 @@ struct TVSettingsView: View {
     private func content(for page: Page) -> some View {
         switch page {
         case .deviceSetup: EmptyView()
+        case .pairedDevices: PairedDevicesSection()
         case .librarySource: TVLibrarySourceSection { state.path.removeLast() }
         case .jellyfin: JellyfinServerSection()
         case .stash: StashServerSection()

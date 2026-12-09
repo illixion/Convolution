@@ -165,7 +165,8 @@ struct TVVideoPlayerView: View {
                                                       onProgress: { position, duration, paused in
                                                           handoffPosition.value = position
                                                           onProgress(position, duration, paused)
-                                                      }, onPlayedToEnd: onPlayedToEnd) {
+                                                      }, onPlayedToEnd: onPlayedToEnd,
+                                                      handoffTarget: { LibraryHandoff.target(forVideo: video, position: $0) }) {
                     playbackFailed()
                 }
                 .ignoresSafeArea()
@@ -412,6 +413,7 @@ private struct TVAVPlayerViewControllerRepresentable: UIViewControllerRepresenta
     var displayCriteria: AVDisplayCriteria?
     var onProgress: (Double, Double, Bool) -> Void = { _, _, _ in }
     var onPlayedToEnd: (() -> Void)?
+    var handoffTarget: (@MainActor (Double) -> LibraryHandoff.Target?)? = nil
     var onPlaybackFailed: () -> Void = {}
 
     func makeUIViewController(context: Context) -> AVPlayerViewController {
@@ -426,6 +428,7 @@ private struct TVAVPlayerViewControllerRepresentable: UIViewControllerRepresenta
         coordinator.startSeconds = startSeconds
         coordinator.maximumResolution = maximumResolution
         coordinator.url = url
+        coordinator.handoffTarget = handoffTarget
         let item = coordinator.makeItem(url)
         // An AVQueuePlayer so a looping clip can run through AVPlayerLooper,
         // which queues the next pass ahead of the end: no pause, no gap and
@@ -748,6 +751,7 @@ private struct TVAVPlayerViewControllerRepresentable: UIViewControllerRepresenta
         var subtitles: SubtitleController?
         var quality: TVPlayerQuality?
         var rating: TVSceneRating?
+        var handoffTarget: (@MainActor (Double) -> LibraryHandoff.Target?)?
         var timeControlObservation: NSKeyValueObservation?
         var displayObservation: NSKeyValueObservation?
         var jumpObserver: NSObjectProtocol?
@@ -968,9 +972,30 @@ private struct TVAVPlayerViewControllerRepresentable: UIViewControllerRepresenta
 
         @MainActor private func refreshTransportBar() {
             guard let controller else { return }
-            controller.transportBarCustomMenuItems = [qualityMenu(), subtitleMenu(), ratingMenu(), loopItem(), AudioEQTVMenu.make(coverage: audioEQResult), SleepTimerTVMenu.make()]
+            controller.transportBarCustomMenuItems = [qualityMenu(), subtitleMenu(), ratingMenu(), loopItem(), AudioEQTVMenu.make(coverage: audioEQResult), SleepTimerTVMenu.make(), handoffMenu()]
                 .compactMap { $0 }
             if subtitles?.selected != nil { silenceSystemSubtitles() }
+        }
+
+        @MainActor private func handoffMenu() -> UIMenu? {
+            let peers = PeerDeviceManager.shared.handoffPeers
+            guard !peers.isEmpty, let makeTarget = handoffTarget else { return nil }
+            let currentTime = controller?.player?.currentTime().seconds ?? 0
+            let safeTime = currentTime.isFinite ? currentTime : 0
+            guard let target = makeTarget(safeTime) else { return nil }
+            let payload: PeerHandoffPayload = switch target {
+            case .libraryItem(let id, let title, _): .libraryItem(id: id, title: title, positionSeconds: safeTime)
+            case .link(let url, let title): .link(url: url, title: title, positionSeconds: safeTime)
+            }
+            let actions = peers.map { peer in
+                UIAction(title: "Send to \(peer.name)", image: UIImage(systemName: peer.platform.symbolName)) { [weak self] _ in
+                    Task { @MainActor in
+                        let ok = await PeerDeviceManager.shared.sendHandoff(payload, to: peer)
+                        if ok { self?.controller?.player?.pause() }
+                    }
+                }
+            }
+            return UIMenu(title: "Send to Device", image: UIImage(systemName: "airplayvideo"), children: actions)
         }
 
         /// Off and each track, then the timing offset while one shows.

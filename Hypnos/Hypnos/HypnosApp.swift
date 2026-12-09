@@ -81,6 +81,7 @@ struct HypnosApp: App {
         LibraryDownloads.shared.start()
         MusicService.shared.jellyfinBackendProvider = { LibraryService.makeMusicBackend() }
         LocalMusicLibraryManager.shared.start()
+        PeerDeviceManager.shared.start()
         #if DEBUG && os(macOS)
         LibraryDownloadHarness.runIfRequested()
         #endif

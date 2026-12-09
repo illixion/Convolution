@@ -78,6 +78,10 @@ struct TVRootView: View {
             }
         }
         .environment(appModel)
+        .peerPairingApprovalHost()
+        .onReceive(NotificationCenter.default.publisher(for: .libraryHandoffArrived)) { _ in
+            if LibraryService.isAvailable { selectedTab = .library }
+        }
         .handleIncomingMediaURLs(appModel: appModel)
         .task {
             if appModel.galleryImages.isEmpty {
