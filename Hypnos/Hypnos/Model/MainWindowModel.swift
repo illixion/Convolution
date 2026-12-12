@@ -22,11 +22,12 @@ class MainWindowModel {
             return tab
         }
         #endif
-        return .pictures
+        // The tab the app was last left on (`RememberedTab`), Pictures on a first run.
+        return Tab.launchTab
     }()
 
     /// Tracks the last content tab (pictures or videos) for filter context
-    var lastContentTab: Tab = .pictures
+    var lastContentTab: Tab = Tab.launchTab == .videos ? .videos : .pictures
 
     /// Incremented when the Albums tab is tapped while already on Albums —
     /// its local-folder browser (`LocalFolderBrowserView`) treats that as

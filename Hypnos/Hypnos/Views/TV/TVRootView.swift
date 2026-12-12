@@ -48,11 +48,19 @@ struct TVRootView: View {
            let tab = TVTab(rawValue: raw) {
             _selectedTab = State(initialValue: tab)
         } else {
-            _selectedTab = State(initialValue: .pictures)
+            _selectedTab = State(initialValue: Self.launchTab())
         }
         #else
-        _selectedTab = State(initialValue: .pictures)
+        _selectedTab = State(initialValue: Self.launchTab())
         #endif
+    }
+
+    /// The tab the Apple TV app was last left on, so someone who only uses the Library doesn't start on Photos
+    /// every time. Only content tabs are remembered (`Tab.isRememberedAtLaunch` names them on the other platforms).
+    private static func launchTab() -> TVTab {
+        guard let raw = RememberedTab.raw, let tab = TVTab(rawValue: raw), tab.isRememberedAtLaunch else { return .pictures }
+        if tab == .library, !LibraryService.isAvailable { return .pictures }
+        return tab
     }
 
     /// Hidden until a Jellyfin server is configured — see the Library
@@ -105,6 +113,7 @@ struct TVRootView: View {
         }
         .onChange(of: selectedTab, initial: true) { old, new in
             if new == .pictures || new == .videos { lastContentTab = new }
+            RememberedTab.save(new.rawValue, isContentTab: new.isRememberedAtLaunch)
             if new == .filters {
                 filtersOnOpen = (appModel.currentFilter, appModel.currentVideoFilter)
             } else if old == .filters, let opened = filtersOnOpen {

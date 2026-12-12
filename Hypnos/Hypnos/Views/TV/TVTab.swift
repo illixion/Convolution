@@ -29,6 +29,17 @@ enum TVTab: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
+    /// A tab the app opens on again (`RememberedTab`): where content lives, not Settings, Console or Filters.
+    var isRememberedAtLaunch: Bool {
+        switch self {
+        case .pictures, .videos, .albums, .library: true
+        #if HYPNOS_YOUTUBE
+        case .youtube: true
+        #endif
+        case .filters, .settings, .console: false
+        }
+    }
+
     var title: String {
         switch self {
         case .pictures: String(localized: "Pictures", comment: "Media library tab")

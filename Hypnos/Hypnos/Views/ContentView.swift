@@ -52,6 +52,9 @@ struct ContentView: View {
             }
         }
         .animation(.smooth(duration: 0.25), value: windowModel.selectedTab)
+        .onChange(of: windowModel.selectedTab) { _, tab in
+            RememberedTab.save(tab.rawValue, isContentTab: tab.isRememberedAtLaunch)
+        }
         .continuesHandoff { windowModel.selectedTab = .library }
         .peerPairingApprovalHost()
         .onReceive(NotificationCenter.default.publisher(for: .libraryHandoffArrived)) { _ in
@@ -76,7 +79,7 @@ struct ContentView: View {
         // changed, hiding the button alone would strand this window on a
         // screen with no way back to it. Redirected here, in one place,
         // regardless of which of several controls changed the library.
-        .onChange(of: appModel.effectiveLibrarySource) { _, newSource in
+        .onChange(of: appModel.effectiveLibrarySource, initial: true) { _, newSource in
             let stranded = windowModel.selectedTab == .albums && !newSource.offersAlbums
             if stranded {
                 windowModel.selectedTab = windowModel.lastContentTab
