@@ -29,6 +29,8 @@ struct LibraryMusicView: View {
     @OpenWindowProxy private var openWindow
     #endif
     @Environment(\.musicOpen) private var open
+    @AppStorage(MusicColumnPreference.key, store: HypnosDefaults.store) private var showsColumns = false
+    @State private var columns = MusicColumnSelection()
 
     private var request: MusicRequest {
         MusicRequest(section: section, sort: sort, descending: descending, search: search.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -86,8 +88,12 @@ struct LibraryMusicView: View {
                         .padding(.top, JellyfinMusicSession.shared.isRemote ? 10 : 0)
                     header(compact: geometry.size.width < 700)
                     // The lists under it are swapped for each section and order; they cross-fade in place.
-                    MusicCollectionView(request: request, onSort: columnSort)
+                    // The Column Browser (a wide window, the Songs section): Genre / Artist / Album narrowing the songs.
+                    let browsing = showsColumns && section == .songs && request.search.isEmpty && geometry.size.width >= 900
+                    if browsing { MusicColumnBrowser(selection: $columns).transition(.opacity) }
+                    MusicCollectionView(request: browsing ? columns.songsRequest(from: request) : request, onSort: columnSort)
                 }
+                .animation(.smooth(duration: 0.25), value: showsColumns)
             }
         }
         .navigationTitle("Music")
@@ -209,6 +215,15 @@ struct LibraryMusicView: View {
                 #endif
                 MusicOutputPickerButton()
                     .buttonStyle(.bordered)
+                if section == .songs, request.search.isEmpty {
+                    Button { showsColumns.toggle() } label: { Label("Columns", systemImage: "rectangle.split.3x1") }
+                        .buttonStyle(.bordered)
+                        .tint(showsColumns ? .accentColor : nil)
+                        .accessibilityAddTraits(showsColumns ? .isSelected : [])
+                        #if !os(tvOS)
+                        .help("Column Browser: narrow the songs by genre, artist and album")
+                        #endif
+                }
                 if request.search.isEmpty { sortControl }
                 searchField(maxWidth: 260)
             }

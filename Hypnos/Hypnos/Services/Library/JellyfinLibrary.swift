@@ -332,6 +332,25 @@ actor JellyfinLibrary: MediaServerLibrary {
     /// All DTO decoding stays on this actor, away from SwiftUI's main actor.
     func musicPage(_ request: MusicRequest, start: Int, limit: Int = 60) async throws -> JellyfinMusicPage {
         let userID = try await resolveUserId()
+        // The Columns browser's Artist pane: the artists who have an album in this genre. Jellyfin's artist
+        // endpoint can't filter by genre (an artist carries none of its own), so they come from the albums.
+        if request.section == .artists, let genreID = request.genreID, request.search.isEmpty, !request.playbackSongs {
+            let page: JellyfinMusicPage = try await get("Users/\(userID)/Items", query: [
+                .init(name: "UserId", value: userID), .init(name: "Recursive", value: "true"),
+                .init(name: "IncludeItemTypes", value: "MusicAlbum"), .init(name: "GenreIds", value: genreID),
+                .init(name: "Fields", value: "AlbumArtists"), .init(name: "Limit", value: "2000"),
+            ])
+            var seen = Set<String>()
+            var artists: [JellyfinMusicItem] = []
+            for album in page.Items {
+                guard let ref = album.AlbumArtists?.first, let id = ref.Id, seen.insert(id).inserted,
+                      let artist = JellyfinMusicItem.reference(id: id, name: ref.Name, type: "MusicArtist") else { continue }
+                artists.append(artist)
+            }
+            let direction: ComparisonResult = request.isDescending ? .orderedDescending : .orderedAscending
+            let ordered = artists.sorted { $0.Name.localizedStandardCompare($1.Name) == direction }
+            return JellyfinMusicPage(Items: Array(ordered.dropFirst(start).prefix(limit)), TotalRecordCount: ordered.count)
+        }
         var path = "Users/\(userID)/Items"
         var query: [URLQueryItem] = [
             .init(name: "UserId", value: userID),

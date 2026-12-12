@@ -976,6 +976,14 @@ actor LocalMusicStore {
         // Genre detail (albums or songs).
         if let genreID = request.genreID {
             let genreTracks = all.filter { !$0.genre.isEmpty && Self.genreID(name: $0.genre) == genreID }
+            if request.section == .artists {
+                let artists = Dictionary(grouping: genreTracks, by: \.artistID).values.compactMap { list -> JellyfinMusicItem? in
+                    guard let first = list.first else { return nil }
+                    return Self.toArtistItem(tracks: list, representative: first)
+                }
+                let ordered = request.sorted(artists)
+                return JellyfinMusicPage(Items: Array(ordered.dropFirst(start).prefix(limit)), TotalRecordCount: ordered.count)
+            }
             if request.section == .songs || request.playbackSongs {
                 let songs = genreTracks.map { Self.toSongItem($0) }
                 let ordered = request.randomOrder ? songs.shuffled() : request.sorted(songs)

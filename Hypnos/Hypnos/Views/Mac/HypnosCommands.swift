@@ -32,6 +32,7 @@ struct HypnosCommands: Commands {
     @Environment(\.openWindow) private var openWindow
     @FocusedValue(\.videoWindowModel) private var video
     private let music = JellyfinMusicSession.shared
+    @AppStorage(MusicColumnPreference.key, store: HypnosDefaults.store) private var showsColumns = false
     @AppStorage(MusicMenuBarExtraPreference.key, store: HypnosDefaults.store) private var showsMenuBarExtra = true
 
     private var repeatTitle: String {
@@ -94,6 +95,8 @@ struct HypnosCommands: Commands {
             Button("Volume Down") { music.setVolume(music.volume - 0.1) }
                 .keyboardShortcut(.downArrow, modifiers: [.command, .option])
             Divider()
+            Toggle("Show Column Browser", isOn: $showsColumns)
+                .keyboardShortcut("b", modifiers: [.command, .option])
             Toggle("Show in Menu Bar", isOn: $showsMenuBarExtra)
             Button("Mini Player") { openWindow(id: MusicMiniPlayerWindowView.windowID) }
                 .keyboardShortcut("m", modifiers: [.command, .shift])

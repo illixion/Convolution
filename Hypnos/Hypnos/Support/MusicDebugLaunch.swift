@@ -13,6 +13,7 @@
    musicOpenAlbum=<name>     push the first album whose name contains this
    musicOpenArtist=<name>    push the first artist whose name contains this (wins over musicOpenAlbum)
    musicCoverFlowStart=<n>   Cover Flow scrolls to cover n a moment after it appears (checks the scroll-to-card mapping)
+   musicColumnGenre=<name>   the Column Browser picks the first genre whose name contains this
    musicChrome=1             keep the visualizer's controls up (they hide after a few seconds)
    musicNowPlaying=1         open Now Playing once something plays (iOS, visionOS; musicAutoVisualizer then covers it on iOS)
  */
@@ -32,6 +33,7 @@ enum MusicDebugLaunch {
     static var opensVisualizer: Bool { defaults.bool(forKey: "musicAutoVisualizer") }
     static var opensNowPlaying: Bool { defaults.bool(forKey: "musicNowPlaying") }
     static var coverFlowStart: Int? { defaults.object(forKey: "musicCoverFlowStart") == nil ? nil : defaults.integer(forKey: "musicCoverFlowStart") }
+    static var columnGenre: String? { defaults.string(forKey: "musicColumnGenre").flatMap { $0.isEmpty ? nil : $0 } }
     static var keepsChromeUp: Bool { defaults.bool(forKey: "musicChrome") }
 
     private static var played = false
