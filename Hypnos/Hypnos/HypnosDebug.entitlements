@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- macOS Debug configuration only (see CODE_SIGN_ENTITLEMENTS[config=Debug][sdk=macosx*] in project.pbxproj):
+	     Hypnos.entitlements plus the one exception that lets DebugTrace's server make its Unix socket in
+	     ~/.local/state/debugtrace/sockets, where the `apps` MCP finds the running Mac app. Keep the rest in step
+	     with Hypnos.entitlements. -->
+	<key>com.apple.security.app-sandbox</key>
+	<true/>
+	<key>com.apple.security.network.client</key>
+	<true/>
+	<key>com.apple.security.network.server</key>
+	<true/>
+	<key>com.apple.security.files.user-selected.read-write</key>
+	<true/>
+	<key>com.apple.security.files.bookmarks.app-scope</key>
+	<true/>
+	<key>com.apple.security.temporary-exception.files.home-relative-path.read-write</key>
+	<array>
+		<string>/.local/state/debugtrace/sockets/</string>
+	</array>
+</dict>
+</plist>
