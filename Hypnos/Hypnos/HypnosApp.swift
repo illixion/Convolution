@@ -341,6 +341,9 @@ struct HypnosApp: App {
         .restorationBehavior(.disabled)
         .handlesExternalEvents(matching: [])
 
+        // The menu-bar remote for music: there while something plays or is being controlled on another device.
+        MusicMenuBarExtraScene()
+
         Window("Console", id: HypnosSceneID.console) {
             ConsoleWindowView()
                 .environment(appModel)
@@ -362,3 +365,20 @@ struct HypnosApp: App {
     #endif
 }
 
+
+#if os(macOS)
+/// The music menu-bar item. A scene of its own so it can watch the session and the "Show in Menu Bar" choice.
+struct MusicMenuBarExtraScene: Scene {
+    @AppStorage(MusicMenuBarExtraPreference.key, store: HypnosDefaults.store) private var enabled = true
+    @State private var music = JellyfinMusicSession.shared
+
+    var body: some Scene {
+        MenuBarExtra(isInserted: .constant(enabled && (music.current != nil || music.isRemote))) {
+            MusicMenuBarExtraContent()
+        } label: {
+            MusicMenuBarExtraLabel()
+        }
+        .menuBarExtraStyle(.window)
+    }
+}
+#endif
