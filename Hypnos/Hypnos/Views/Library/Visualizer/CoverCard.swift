@@ -15,6 +15,9 @@ struct CoverCard: View {
     let music: JellyfinMusicSession
     /// The width of the artwork in points; the card is a little wider and a good deal taller.
     let side: CGFloat
+    /// How much of the album and artist caption shows: only the cover in front is captioned, or the labels of
+    /// covers fanned over each other would overprint.
+    var captionOpacity: Double = 1
 
     /// The card's size for artwork `side` points wide, which is what lays it out before it is drawn.
     static func size(side: CGFloat) -> CGSize { CGSize(width: side * 1.12, height: side * 1.42) }
@@ -38,6 +41,7 @@ struct CoverCard: View {
                     .minimumScaleFactor(0.7)
             }
             .frame(maxWidth: .infinity)
+            .opacity(captionOpacity)
             Spacer(minLength: 0)
         }
         .padding(side * 0.06)

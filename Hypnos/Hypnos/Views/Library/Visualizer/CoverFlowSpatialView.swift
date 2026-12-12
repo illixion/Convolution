@@ -56,6 +56,13 @@ final class CoverFlowSpatialScene {
             return
         }
         for index in Array(cards.keys) where !range.contains(index) { drop(index) }
+        let focus = min(max(0, Int(position.rounded())), max(0, entries.count - 1))
+        if focus != lastFocus {
+            // Only the card in front is captioned, so the labels of cards fanned over each other never overprint.
+            for index in [lastFocus, focus] { if let entity = cards[index] { setCard(entity, index: index, focus: focus) } }
+            lastFocus = focus
+            onFocus?(focus)
+        }
         let width = Self.cardWidth
         for index in range {
             let entity = cards[index] ?? makeCard(index)
@@ -65,8 +72,6 @@ final class CoverFlowSpatialScene {
                                          translation: [Float(slot.x) * width, 0, -Float(slot.depth) * width])
             entity.components.set(OpacityComponent(opacity: Float(slot.opacity)))
         }
-        let focus = min(max(0, Int(position.rounded())), max(0, entries.count - 1))
-        if focus != lastFocus { lastFocus = focus; onFocus?(focus) }
     }
 
     private func drop(_ index: Int) {
@@ -83,7 +88,7 @@ final class CoverFlowSpatialScene {
     private func makeCard(_ index: Int) -> Entity {
         let entity = Entity()
         entity.name = "cover-\(index)"
-        entity.components.set(ViewAttachmentComponent(rootView: CoverCard(item: entries[index].item, music: music, side: Self.side)))
+        setCard(entity, index: index, focus: lastFocus)
         // The card takes pinches and taps as a block.
         let shape = ShapeResource.generateBox(width: Self.cardWidth, height: Self.cardHeight, depth: 0.02)
         entity.components.set(CollisionComponent(shapes: [shape]))
@@ -91,6 +96,11 @@ final class CoverFlowSpatialScene {
         root.addChild(entity)
         cards[index] = entity
         return entity
+    }
+
+    private func setCard(_ entity: Entity, index: Int, focus: Int) {
+        entity.components.set(ViewAttachmentComponent(rootView: CoverCard(item: entries[index].item, music: music, side: Self.side,
+                                                                           captionOpacity: index == focus ? 1 : 0)))
     }
 
     /// Which card an entity is.

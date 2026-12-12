@@ -11,6 +11,7 @@
    musicAutoPlay=<n>         play up to n songs, in album order, muted, once
    musicAutoVisualizer=1     open the visualizer window after that (macOS)
    musicOpenAlbum=<name>     push the first album whose name contains this
+   musicCoverFlowStart=<n>   Cover Flow scrolls to cover n a moment after it appears (checks the scroll-to-card mapping)
    musicChrome=1             keep the visualizer's controls up (they hide after a few seconds)
    musicNowPlaying=1         open Now Playing once something plays (iOS, visionOS; musicAutoVisualizer then covers it on iOS)
  */
@@ -29,6 +30,7 @@ enum MusicDebugLaunch {
     static var sort: MusicSort? { defaults.string(forKey: "musicSort").flatMap(MusicSort.init(rawValue:)) }
     static var opensVisualizer: Bool { defaults.bool(forKey: "musicAutoVisualizer") }
     static var opensNowPlaying: Bool { defaults.bool(forKey: "musicNowPlaying") }
+    static var coverFlowStart: Int? { defaults.object(forKey: "musicCoverFlowStart") == nil ? nil : defaults.integer(forKey: "musicCoverFlowStart") }
     static var keepsChromeUp: Bool { defaults.bool(forKey: "musicChrome") }
 
     private static var played = false
