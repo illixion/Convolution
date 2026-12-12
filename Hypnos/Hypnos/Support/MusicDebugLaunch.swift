@@ -11,6 +11,7 @@
    musicAutoPlay=<n>         play up to n songs, in album order, muted, once
    musicAutoVisualizer=1     open the visualizer window after that (macOS)
    musicOpenAlbum=<name>     push the first album whose name contains this
+   musicOpenArtist=<name>    push the first artist whose name contains this (wins over musicOpenAlbum)
    musicCoverFlowStart=<n>   Cover Flow scrolls to cover n a moment after it appears (checks the scroll-to-card mapping)
    musicChrome=1             keep the visualizer's controls up (they hide after a few seconds)
    musicNowPlaying=1         open Now Playing once something plays (iOS, visionOS; musicAutoVisualizer then covers it on iOS)
@@ -68,6 +69,12 @@ enum MusicDebugLaunch {
 
     /// The album named by `musicOpenAlbum`, to push.
     static func albumToOpen() async -> JellyfinMusicItem? {
+        if let artist = defaults.string(forKey: "musicOpenArtist"), !artist.isEmpty {
+            await waitForDevSignIn()
+            guard let library = LibraryService.current(),
+                  let page = try? await library.musicPage(MusicRequest(section: .artists), start: 0, limit: 200) else { return nil }
+            return page.Items.first { $0.Name.localizedCaseInsensitiveContains(artist) }
+        }
         guard let name = defaults.string(forKey: "musicOpenAlbum"), !name.isEmpty else { return nil }
         await waitForDevSignIn()
         guard let library = LibraryService.current() else { return nil }

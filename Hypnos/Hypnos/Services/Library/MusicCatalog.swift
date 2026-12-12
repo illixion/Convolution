@@ -144,7 +144,8 @@ struct MusicRequest: Hashable, Sendable {
         if playbackSongs { return [] }
         if albumID != nil { return [.listOrder, .title, .artist, .time, .plays, .random] }
         if playlistID != nil { return [.listOrder, .title, .artist, .album, .year, .time, .plays, .dateAdded, .random] }
-        if artistID != nil { return section == .songs ? [] : [.year, .title, .dateAdded, .random] }
+        // An artist's songs have no sort of their own, but the page's Top Songs asks for them by plays.
+        if artistID != nil { return section == .songs ? [.plays] : [.year, .title, .dateAdded, .random] }
         if genreID != nil { return section == .songs ? [] : [.title, .artist, .year, .dateAdded, .random] }
         return section.sorts
     }

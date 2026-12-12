@@ -436,6 +436,7 @@ private struct MusicCollectionView: View {
                                               canArrange: request.effectiveSort == .listOrder && !request.isDescending,
                                               play: { startPlayback(shuffled: false) },
                                               shuffle: { startPlayback(shuffled: true) })
+                        if container.Type == "MusicArtist" { MusicArtistTopSongs(artist: container) }
                     }
                     ZStack(alignment: .top) {
                         content
