@@ -3,6 +3,11 @@ import Foundation
 import MediaPlayer
 import RAVEMedia
 import RAVEWatch
+#if os(macOS)
+import AppKit
+#else
+import UIKit
+#endif
 
 struct JellyfinMusicNameID: Codable, Hashable, Sendable {
     let Name: String
@@ -316,6 +321,7 @@ final class JellyfinMusicSession {
         remoteTargetSymbol = platformSymbol
         applyRemoteSnapshot(.empty)
         startRemoteClockIfNeeded()
+        configureRemoteCommands()
     }
 
     func exitRemoteMode() {
@@ -339,6 +345,7 @@ final class JellyfinMusicSession {
             autoplayEnabled = saved.autoplayEnabled
             error = saved.error
         }
+        publishNowPlaying()
     }
 
     func applyRemoteSnapshot(_ snapshot: PeerMusicSnapshot) {
@@ -358,6 +365,7 @@ final class JellyfinMusicSession {
         autoplayEnabled = snapshot.autoplayEnabled
         error = snapshot.error
         startRemoteClockIfNeeded()
+        publishNowPlaying()
     }
 
     func setRemoteError(_ message: String) {
@@ -1221,21 +1229,27 @@ final class JellyfinMusicSession {
         write.httpBody = try? JSONSerialization.data(withJSONObject: restore)
         _ = try? await URLSession.shared.data(for: write)
     }
+    /// Whether this session owns the system's Now Playing: local music mode, or a remote controller (a Mac driving a
+    /// headset still has to answer the media keys, Control Center and AirPods).
+    private var ownsNowPlaying: Bool { isRemote || audioMode == .music }
+
+    @ObservationIgnored private var nowPlayingArtworkKey: String?
+    @ObservationIgnored private var nowPlayingArtwork: MPMediaItemArtwork?
+    @ObservationIgnored private var nowPlayingArtworkTask: Task<Void, Never>?
+
     private func publishNowPlaying() {
-        guard audioMode == .music else {
-            MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
-            MPNowPlayingInfoCenter.default().playbackState = .stopped
-            HypnosWatchSync.shared.clearNowPlaying()
-            return
-        }
-        guard let current else {
-            MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
-            MPNowPlayingInfoCenter.default().playbackState = .stopped
-            HypnosWatchSync.shared.clearNowPlaying()
+        let center = MPNowPlayingInfoCenter.default()
+        guard ownsNowPlaying, let current else {
+            center.nowPlayingInfo = nil
+            center.playbackState = .stopped
+            nowPlayingArtworkKey = nil
+            nowPlayingArtwork = nil
+            nowPlayingArtworkTask?.cancel()
+            if !isRemote { HypnosWatchSync.shared.clearNowPlaying() }
             updateRemoteCommandsEnabled()
             return
         }
-        MPNowPlayingInfoCenter.default().nowPlayingInfo = [
+        var info: [String: Any] = [
             MPMediaItemPropertyTitle: current.Name,
             MPMediaItemPropertyArtist: current.artist,
             MPMediaItemPropertyAlbumTitle: current.Album ?? "",
@@ -1244,7 +1258,15 @@ final class JellyfinMusicSession {
             MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? 1.0 : 0.0,
             MPNowPlayingInfoPropertyDefaultPlaybackRate: 1.0,
             MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.audio.rawValue,
+            MPNowPlayingInfoPropertyPlaybackQueueCount: queue.count,
         ]
+        if let currentIndex { info[MPNowPlayingInfoPropertyPlaybackQueueIndex] = currentIndex }
+        if let nowPlayingArtwork, nowPlayingArtworkKey == current.Id { info[MPMediaItemPropertyArtwork] = nowPlayingArtwork }
+        center.nowPlayingInfo = info
+        center.playbackState = isPlaying ? .playing : .paused
+        loadNowPlayingArtwork(for: current)
+        updateRemoteCommandsEnabled()
+        guard !isRemote else { return }
         HypnosWatchSync.shared.publishNowPlaying(
             RAVEWatchNowPlaying(
                 itemId: current.Id,
@@ -1256,6 +1278,32 @@ final class JellyfinMusicSession {
             )
         )
     }
+
+    /// The cover for the system's Now Playing, fetched once per song (through the shared artwork store).
+    private func loadNowPlayingArtwork(for item: JellyfinMusicItem) {
+        guard nowPlayingArtworkKey != item.Id else { return }
+        nowPlayingArtworkKey = item.Id
+        nowPlayingArtwork = nil
+        nowPlayingArtworkTask?.cancel()
+        guard let url = artworkURL(for: item, maxWidth: 600) else { return }
+        nowPlayingArtworkTask = Task { [weak self] in
+            guard let image = await MusicArtworkStore.shared.image(for: url), !Task.isCancelled else { return }
+            guard let self, self.nowPlayingArtworkKey == item.Id else { return }
+            let size = CGSize(width: image.cgImage.width, height: image.cgImage.height)
+            let artwork = MPMediaItemArtwork(boundsSize: size) { _ in
+                #if os(macOS)
+                NSImage(cgImage: image.cgImage, size: size)
+                #else
+                UIImage(cgImage: image.cgImage)
+                #endif
+            }
+            self.nowPlayingArtwork = artwork
+            var info = MPNowPlayingInfoCenter.default().nowPlayingInfo ?? [:]
+            info[MPMediaItemPropertyArtwork] = artwork
+            MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+        }
+    }
+
     private func configureRemoteCommands() {
         let center = MPRemoteCommandCenter.shared()
         if !remoteCommandsConfigured {
@@ -1270,6 +1318,28 @@ final class JellyfinMusicSession {
                 MainActor.assumeIsolated { self?.seek(to: event.positionTime) }
                 return .success
             }
+            center.changeShuffleModeCommand.addTarget { [weak self] event in
+                guard let event = event as? MPChangeShuffleModeCommandEvent else { return .commandFailed }
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    if (event.shuffleType != .off) != self.isShuffled { self.toggleShuffle() }
+                }
+                return .success
+            }
+            center.changeRepeatModeCommand.addTarget { [weak self] event in
+                guard let event = event as? MPChangeRepeatModeCommandEvent else { return .commandFailed }
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    let wanted: MusicRepeatMode = event.repeatType == .one ? .one : (event.repeatType == .all ? .all : .off)
+                    // Off -> All -> One is the cycle. Count the steps first: a remote session's mode only
+                    // changes when the target's next snapshot arrives, so it can't be polled in a loop.
+                    var steps = 0
+                    var mode = self.repeatMode
+                    while mode != wanted, steps < 3 { mode = mode.next; steps += 1 }
+                    for _ in 0..<steps { self.toggleRepeat() }
+                }
+                return .success
+            }
         }
         updateRemoteCommandsEnabled()
     }
@@ -1278,10 +1348,11 @@ final class JellyfinMusicSession {
 
     private func updateRemoteCommandsEnabled() {
         let center = MPRemoteCommandCenter.shared()
-        let enabled = audioMode == .music && current != nil
+        let enabled = ownsNowPlaying && current != nil
         for command in [center.playCommand, center.pauseCommand, center.togglePlayPauseCommand,
                         center.nextTrackCommand, center.previousTrackCommand,
-                        center.changePlaybackPositionCommand] {
+                        center.changePlaybackPositionCommand, center.changeShuffleModeCommand,
+                        center.changeRepeatModeCommand] {
             command.isEnabled = enabled
         }
     }

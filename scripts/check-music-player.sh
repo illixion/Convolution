@@ -12,6 +12,7 @@ swiftc -swift-version 6 -parse-as-library \
     "$repo_root/Hypnos/Hypnos/Services/Library/LocalMusic/MusicSmartPlaylist.swift" \
     "$checks_dir/JellyfinMusic.swift" \
     "$repo_root/Hypnos/Hypnos/Services/Library/MusicFlick.swift" \
+    "$repo_root/Hypnos/Hypnos/Services/Library/MusicArtworkStore.swift" \
     "$repo_root/Hypnos/Hypnos/Services/Library/MusicCrossfade.swift" \
     "$repo_root/Hypnos/Hypnos/Services/Library/MusicEngine/MusicSongFile.swift" \
     "$repo_root/Hypnos/Hypnos/Services/Library/MusicEngine/MusicDecoders.swift" \

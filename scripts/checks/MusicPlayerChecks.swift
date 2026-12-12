@@ -546,6 +546,41 @@ actor JellyfinLibrary {
         precondition(!reopened.isReady && reopened.state == .idle)
         print("The search index is built in pages, saved, reused without a download and dropped with the account: PASS")
 
+        // A Mac driving another device owns the system's Now Playing, so media keys and Control Center reach it.
+        do {
+            func item(_ id: String) throws -> JellyfinMusicItem {
+                try JSONDecoder().decode(JellyfinMusicItem.self, from: Data("{\"Id\":\"\(id)\",\"Name\":\"Title \(id)\",\"Type\":\"Audio\",\"Album\":\"Rec\"}".utf8))
+            }
+            let session = JellyfinMusicSession.shared
+            session.stop()
+            var sent: [PeerMusicCommand] = []
+            session.remoteCommandSender = { sent.append($0) }
+            session.enterRemoteMode(targetID: "t", targetName: "Vision Pro", platformSymbol: "visionpro")
+            var snapshot = PeerMusicSnapshot.empty
+            snapshot.queue = [try item("r1"), try item("r2")]
+            snapshot.currentIndex = 1
+            snapshot.isPlaying = true
+            snapshot.duration = 200
+            snapshot.currentTime = 12
+            session.applyRemoteSnapshot(snapshot)
+            let info = MPNowPlayingInfoCenter.default().nowPlayingInfo
+            precondition(info?[MPMediaItemPropertyTitle] as? String == "Title r2", "Remote state is published to Now Playing")
+            precondition(info?[MPNowPlayingInfoPropertyPlaybackQueueIndex] as? Int == 1)
+            precondition(MPNowPlayingInfoCenter.default().playbackState == .playing)
+            precondition(MPRemoteCommandCenter.shared().nextTrackCommand.isEnabled, "Media keys are live while controlling")
+            precondition(MPRemoteCommandCenter.shared().changeRepeatModeCommand.isEnabled)
+            session.toggle()
+            precondition(sent == [.toggle], "A media key goes to the target, not the local engine")
+            snapshot.isPlaying = false
+            session.applyRemoteSnapshot(snapshot)
+            precondition(MPNowPlayingInfoCenter.default().playbackState == .paused)
+            session.exitRemoteMode()
+            session.remoteCommandSender = nil
+            precondition(MPNowPlayingInfoCenter.default().nowPlayingInfo == nil && !MPRemoteCommandCenter.shared().nextTrackCommand.isEnabled,
+                         "Leaving remote mode gives the system back")
+        }
+        print("A remote controller publishes Now Playing and answers media keys: PASS")
+
         // A search in a listing goes through the index and keeps its ranking.
         LibraryService.configurationKey = "search-config"
         LibraryService.backend = JellyfinLibrary(prefix: "s3")
