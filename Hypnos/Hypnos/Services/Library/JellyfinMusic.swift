@@ -1289,18 +1289,25 @@ final class JellyfinMusicSession {
         nowPlayingArtworkTask = Task { [weak self] in
             guard let image = await MusicArtworkStore.shared.image(for: url), !Task.isCancelled else { return }
             guard let self, self.nowPlayingArtworkKey == item.Id else { return }
-            let size = CGSize(width: image.cgImage.width, height: image.cgImage.height)
-            let artwork = MPMediaItemArtwork(boundsSize: size) { _ in
-                #if os(macOS)
-                NSImage(cgImage: image.cgImage, size: size)
-                #else
-                UIImage(cgImage: image.cgImage)
-                #endif
-            }
+            let artwork = Self.makeArtwork(image)
             self.nowPlayingArtwork = artwork
             var info = MPNowPlayingInfoCenter.default().nowPlayingInfo ?? [:]
             info[MPMediaItemPropertyArtwork] = artwork
             MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+        }
+    }
+
+    /// Built outside the main actor on purpose: MediaPlayer calls the image closure from its own queue, and a
+    /// closure made inside this main-actor class would trap on that call (Swift 6 isolation check), killing the app
+    /// the moment the system reads the cover.
+    nonisolated private static func makeArtwork(_ image: MusicImage) -> MPMediaItemArtwork {
+        let size = CGSize(width: image.cgImage.width, height: image.cgImage.height)
+        return MPMediaItemArtwork(boundsSize: size) { @Sendable _ in
+            #if os(macOS)
+            NSImage(cgImage: image.cgImage, size: size)
+            #else
+            UIImage(cgImage: image.cgImage)
+            #endif
         }
     }
 
