@@ -85,6 +85,8 @@ struct MusicVisualizerView: View {
     }
 
     static let windowID = HypnosSceneID.id("music-visualizer")
+    /// The depth of the window's slab in points, as measured by `GeometryReader3D` on the headset.
+    static let slabDepthPoints: CGFloat = 540
 
     #if os(macOS) || os(visionOS)
     static func open(using openWindow: WindowOpenAction) {
@@ -99,6 +101,8 @@ struct MusicVisualizerView: View {
     @State private var effect = MusicVisualizerEffect.saved
     @State private var focus = 0
     @State private var chromeVisible = true
+    /// A popover of the controls (Up Next, volume) is open: the controls stay until it closes.
+    @State private var popoverOpen = false
     @State private var hideTask: Task<Void, Never>?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     #if os(macOS) || os(visionOS)
@@ -139,6 +143,9 @@ struct MusicVisualizerView: View {
         .musicNamesOpenLibrary(dismiss: presentation == .cover ? close : nil, reveal: revealLibrary)
         .onAppear { revealChrome() }
         .onChange(of: music.isPlaying) { _, playing in if !playing { chromeVisible = true } }
+        .onChange(of: popoverOpen) { _, open in
+            if open { hideTask?.cancel(); chromeVisible = true } else { revealChrome() }
+        }
         .onDisappear { hideTask?.cancel() }
     }
 
@@ -167,35 +174,23 @@ struct MusicVisualizerView: View {
                     Button("Done", action: close).buttonStyle(.bordered)
                 }
                 Spacer(minLength: 0)
-                effectPicker
             }
             .padding(.horizontal, 20).padding(.top, presentation == .cover ? 8 : 16)
             Spacer(minLength: 0)
             if music.current != nil {
-                MusicVisualizerTransport(music: music)
+                MusicVisualizerTransport(music: music, popoverOpen: $popoverOpen)
                     .padding(.horizontal, 20).padding(.bottom, 18)
             }
         }
         #if os(visionOS)
-        // In front of the cards, which stand in depth in front of the window's plane (`CoverFlowSpatialScene.fit`).
-        .offset(z: CoverFlowSpatialScene.chromeLift)
+        // A visionOS stack lays its children out in depth too, centred: flat controls land in the middle of the cards'
+        // slab (measured 540 pt deep), about 20 cm in front of the window, and an offset moves their content but not their
+        // glass. Given the slab's own depth and aligned to its back, the whole block sits on the window's plane.
+        .frame(depth: Self.slabDepthPoints, alignment: .back)
         #endif
         .opacity(chromeVisible ? 1 : 0)
         .allowsHitTesting(chromeVisible)
         .animation(.easeInOut(duration: 0.3), value: chromeVisible)
-    }
-
-    private var effectPicker: some View {
-        Menu {
-            Picker("Visualizer", selection: Binding(get: { effect }, set: { effect = $0; $0.save() })) {
-                ForEach(MusicVisualizerEffect.allCases) { Label($0.title, systemImage: $0.symbol).tag($0) }
-            }
-        } label: {
-            Label(effect.title, systemImage: effect.symbol)
-        }
-        .menuStyle(.button)
-        .buttonStyle(.bordered)
-        .accessibilityLabel("Visualizer effect: \(effect.title)")
     }
 
     private func toggleChrome() {
@@ -215,7 +210,7 @@ struct MusicVisualizerView: View {
         #endif
         hideTask = Task {
             try? await Task.sleep(for: .seconds(4.5))
-            guard !Task.isCancelled, music.isPlaying else { return }
+            guard !Task.isCancelled, music.isPlaying, !popoverOpen else { return }
             chromeVisible = false
         }
     }
@@ -229,9 +224,10 @@ struct MusicVisualizerView: View {
 
 // MARK: - The transport
 
-/// The bar under the cards: previous, play or pause, next, the song (flick it to skip), the queue and the volume.
+/// The bar under the cards: previous, play or pause, next, shuffle and repeat, the song (flick it to skip), the queue and the volume.
 private struct MusicVisualizerTransport: View {
     let music: JellyfinMusicSession
+    @Binding var popoverOpen: Bool
     @State private var showsQueue = false
     @State private var showsVolume = false
 
@@ -242,6 +238,7 @@ private struct MusicVisualizerTransport: View {
         }
         .padding(.horizontal, 26).padding(.vertical, 12)
         .background { capsule }
+        .onChange(of: showsQueue || showsVolume) { _, open in popoverOpen = open }
     }
 
     private func bar(showsSong: Bool) -> some View {
@@ -256,6 +253,15 @@ private struct MusicVisualizerTransport: View {
             .accessibilityLabel(music.isPlaying ? "Pause" : "Play")
             Button { music.next() } label: { Image(systemName: "forward.fill") }
                 .accessibilityLabel("Next")
+            Button { music.toggleShuffle() } label: {
+                Image(systemName: "shuffle").foregroundStyle(music.isShuffled ? Color.accentColor : .primary)
+            }
+            .accessibilityLabel(music.isShuffled ? "Turn Shuffle Off" : "Turn Shuffle On")
+            Button { music.toggleRepeat() } label: {
+                Image(systemName: music.repeatMode == .one ? "repeat.1" : "repeat").foregroundStyle(music.repeats ? Color.accentColor : .primary)
+            }
+            .accessibilityLabel("Repeat")
+            .accessibilityValue(music.repeatMode == .off ? "Off" : music.repeatMode == .all ? "All" : "One")
             if showsSong { song }
             Button { showsQueue.toggle() } label: { Image(systemName: "list.bullet") }
                 .accessibilityLabel("Up Next")

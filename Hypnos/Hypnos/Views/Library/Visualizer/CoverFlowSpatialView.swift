@@ -20,6 +20,9 @@ import SwiftUI
 
 @MainActor
 final class CoverFlowSpatialScene {
+    /// The scene on screen, for checking placement in a running app (`inject` with `run`).
+    static let live = LiveHandle()
+    final class LiveHandle { weak var scene: CoverFlowSpatialScene?; var planeZ: Float = 0; var width: Float = 0 }
     let root = Entity()
     var entries: [MusicCoverFlowEntry] = []
     var music = JellyfinMusicSession.shared
@@ -52,15 +55,26 @@ final class CoverFlowSpatialScene {
     /// in the middle of a 0.4 m deep slab, the window's flat content is on the slab's back face (scene z = -0.1985
     /// here, the view's local z = 0) and the slab runs toward the viewer. Nothing is drawn behind that face, so the
     /// "negative depth" the cards have is toward it: the row is anchored so the farthest card sits just in front of
-    /// the plane and the playing card stands a little forward of the rest. The window's controls are lifted in front of
-    /// the whole row (`chromeLift`), so no card hides them from any angle.
+    /// the plane and the playing card stands a little forward of the rest. The window's controls stay on the plane, behind
+    /// the playing card's forward step, so the cards are what stand out.
     /// The view also cuts content at its edges, so the row is scaled down to leave the outermost card inside them
     /// (a card cut in half was the fifth, with the window at its default size).
+    /// `width` and `depth` are the view's, in points. The window's plane is half the slab's depth behind the scene's
+    /// origin (measured: the origin is in the middle of the slab, and a conversion of the view's own local origin
+    /// gives a different answer in `make` than in `update`, so the slab's size is what is trusted).
+    func fit(in content: RealityViewContent, width: CGFloat, depth: CGFloat) {
+        let size = content.convert(Size3D(width: width, height: 1, depth: depth), from: .local, to: .scene)
+        fit(widthInMetres: Float(size.x), planeZ: -Float(size.z) / 2)
+    }
+
     func fit(widthInMetres width: Float, planeZ: Float) {
         let halfSpan = Float(layout.firstOffset + layout.spacing * Double(Self.reach - 1)) + 0.5 * Float(cos(layout.sideAngle * .pi / 180)) + 0.1
         let scale = min(1, 0.96 * (width / 2) / (halfSpan * Self.cardWidth))
         root.scale = .init(repeating: scale)
         root.position.z = planeZ + Self.planeMargin + Float(CoverFlowLayout.maxDepth) * Self.cardWidth * scale
+        Self.live.scene = self
+        Self.live.planeZ = planeZ
+        Self.live.width = width
     }
 
     func advance(deltaTime: Double) {
@@ -134,10 +148,6 @@ final class CoverFlowSpatialScene {
         return nil
     }
 
-    /// How far the window's controls stand in front of its plane, in points (1360 to the metre): past the playing card's
-    /// forward step (about 0.14 m), so they are never behind a card.
-    static let chromeLift: CGFloat = 230
-
     /// Metres to cards, for a drag.
     static var metresPerCard: Double { Double(cardWidth) * 0.6 }
 }
@@ -162,8 +172,7 @@ struct CoverFlowSpatialView: View {
 
     private func realityView(width: CGFloat, frame f: Rect3D) -> some View {
         RealityView { content in
-            scene.fit(widthInMetres: Float(content.convert(Size3D(width: width, height: 1, depth: 1), from: .local, to: .scene).x),
-                      planeZ: content.convert(Point3D(x: f.origin.x, y: f.origin.y, z: f.origin.z), from: .local, to: .scene).z)
+            scene.fit(in: content, width: width, depth: f.size.depth)
             scene.entries = entries
             scene.music = music
             scene.position = Double(current ?? 0)
@@ -174,8 +183,7 @@ struct CoverFlowSpatialView: View {
                 MainActor.assumeIsolated { scene.advance(deltaTime: event.deltaTime) }
             }
         } update: { content in
-            scene.fit(widthInMetres: Float(content.convert(Size3D(width: width, height: 1, depth: 1), from: .local, to: .scene).x),
-                      planeZ: content.convert(Point3D(x: f.origin.x, y: f.origin.y, z: f.origin.z), from: .local, to: .scene).z)
+            scene.fit(in: content, width: width, depth: f.size.depth)
             // What the playing queue is now: keep the scene's copy.
             if scene.entries != entries { scene.entries = entries; scene.reset() }
             scene.music = music
