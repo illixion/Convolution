@@ -176,6 +176,10 @@ struct MusicVisualizerView: View {
                     .padding(.horizontal, 20).padding(.bottom, 18)
             }
         }
+        #if os(visionOS)
+        // In front of the cards, which stand in depth in front of the window's plane (`CoverFlowSpatialScene.fit`).
+        .offset(z: CoverFlowSpatialScene.chromeLift)
+        #endif
         .opacity(chromeVisible ? 1 : 0)
         .allowsHitTesting(chromeVisible)
         .animation(.easeInOut(duration: 0.3), value: chromeVisible)
