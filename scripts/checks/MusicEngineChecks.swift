@@ -12,6 +12,8 @@ struct JellyfinMusicItem {
     var AlbumId: String? = nil
     var IndexNumber: Int? = nil
     var ParentIndexNumber: Int? = nil
+    var RunTimeTicks: Int64? = nil
+    var seconds: Double { Double(RunTimeTicks ?? 0) / 10_000_000 }
 }
 
 let fixtures = URL(fileURLWithPath: CommandLine.arguments[1])
@@ -99,6 +101,40 @@ func rms(_ s: ArraySlice<Float>) -> Double {
         _ = slow.read(maxFrames: 4096, output: &fslow)
         check(slow.needsWholeFile, "An MPEG-4 file indexed at its end should need the whole file")
         pass("Every container decodes to its exact frames, streamed or from the file, and both agree")
+
+        // A transcode the server stopped sending early (it was still converting) must fail as truncated, never end
+        // quietly or hit the converter with a half frame; the same bytes whole, or as an original, play on.
+        let wholeData = try! Data(contentsOf: fixtures.appendingPathComponent("whole.flac"))
+        let cutURL = fixtures.appendingPathComponent("cut.flac")
+        try! wholeData.prefix(wholeData.count * 6 / 10).write(to: cutURL)
+        func transcode(_ url: URL, expected: Double) -> MusicSongFile {
+            let file = MusicSongFile(itemID: "tx" + UUID().uuidString, source: .flacTranscode, remoteURL: url, typeHint: kAudioFileFLACType, directory: work)
+            file.expectedSeconds = expected
+            file.start()
+            for _ in 0 ..< 500 where !file.progress.complete { usleep(10_000) }
+            check(file.progress.complete, "transcode fixture never arrived")
+            return file
+        }
+        func outcome(_ decoder: MusicDecoding) -> String? {
+            var fmt: MusicOutputFormat?
+            for _ in 0 ..< 100_000 {
+                switch decoder.read(maxFrames: 4096, output: &fmt) {
+                case .audio: continue
+                case .waiting: usleep(1000)
+                case .end: return nil
+                case .failed(let m): return m
+                }
+            }
+            return "never ended"
+        }
+        let seconds = Double(reference.count / 2) / rate
+        let cutFile = transcode(cutURL, expected: seconds)
+        check(outcome(MusicStreamDecoder(file: cutFile)) == MusicStreamDecoder.truncatedMessage, "a streamed transcode that ends early should fail as truncated")
+        check(outcome(MusicFileDecoder(url: cutURL, song: cutFile)!) == MusicStreamDecoder.truncatedMessage, "a whole-file read of a short transcode should fail as truncated")
+        let wholeFile = transcode(fixtures.appendingPathComponent("whole.flac"), expected: seconds)
+        check(outcome(MusicStreamDecoder(file: wholeFile)) == nil, "a whole transcode should play to its end")
+        check(outcome(MusicFileDecoder(url: fixtures.appendingPathComponent("whole.flac"), song: wholeFile)!) == nil, "a whole transcode read as a file should play")
+        pass("A transcode that ends before the song's running time fails as truncated, a whole one plays")
 
         // When an ALAC track starts before its file arrives, it must play before the next track.
         let alacFile = songFile("t1-alac.m4a", download: false)

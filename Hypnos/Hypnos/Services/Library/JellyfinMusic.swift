@@ -1110,8 +1110,10 @@ final class JellyfinMusicSession {
             let attempt = decodeRetries[item.Id, default: 0] + 1
             decodeRetries[item.Id] = attempt
             MusicSongFiles.shared.discard(item.Id)
+            let isTranscode = transcodeIDs.contains(item.Id)
             Task { [weak self] in
-                try? await Task.sleep(for: .seconds(Double(attempt) * 0.5))
+                // A transcode the server is still making needs time to finish, not a quick second ask.
+                try? await Task.sleep(for: .seconds(Double(attempt) * (isTranscode ? 2.0 : 0.5)))
                 guard let self, self.currentToken == token, self.currentIndex == index,
                       let backend = self.activeBackend() else { return }
                 self.start(at: index, backend: backend, from: resumeAt)

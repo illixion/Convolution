@@ -48,6 +48,9 @@ nonisolated final class MusicSongFile: NSObject, URLSessionDataDelegate, @unchec
     let fileURL: URL
     /// The parser's hint for this file's container.
     let typeHint: AudioFileTypeID
+    /// The server's running time for this song (0 when unknown), set before `start()`. A live transcode
+    /// carries no length of its own, so this is how a response that ended early is told from a finished one.
+    nonisolated(unsafe) var expectedSeconds: Double = 0
     private let remoteURL: URL
     private let ownsFile: Bool
     private let state = OSAllocatedUnfairLock(initialState: Progress())
@@ -81,6 +84,14 @@ nonisolated final class MusicSongFile: NSObject, URLSessionDataDelegate, @unchec
     }
 
     var progress: Progress { state.withLock { $0 } }
+
+    /// Whether `decodedSeconds` of audio is clearly less than the song holds. Only a transcode is judged: Jellyfin
+    /// answers a stream request for a file it is still converting with what exists so far and closes the response,
+    /// which reads as a complete download ending mid-frame. An original has its length in its own headers.
+    func endsShort(decodedSeconds: Double) -> Bool {
+        guard source == .flacTranscode, expectedSeconds > 0 else { return false }
+        return decodedSeconds < expectedSeconds - max(3, expectedSeconds * 0.03)
+    }
 
     func start() {
         if !ownsFile {
@@ -247,6 +258,7 @@ final class MusicSongFiles {
         let file = MusicSongFile(itemID: item.Id, source: source, remoteURL: url,
                                  typeHint: source == .original ? MusicContainer.typeHint(item.Container) : kAudioFileFLACType,
                                  directory: directory)
+        file.expectedSeconds = item.seconds
         files[key]?.cancel()
         files[key] = file
         file.start()
@@ -266,6 +278,7 @@ final class MusicSongFiles {
             let key = item.Id + (source == .original ? "" : "-flac")
             if let file = files[key], file.progress.failure == nil { return file }
             let file = MusicSongFile(itemID: item.Id, source: source, remoteURL: url, typeHint: hint, directory: directory)
+            file.expectedSeconds = item.seconds
             files[key]?.cancel()
             files[key] = file
             file.start()

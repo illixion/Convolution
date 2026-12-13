@@ -149,10 +149,14 @@ nonisolated final class MusicFileDecoder: MusicDecoding {
     private var resampler: MusicResampler?
     private var output: MusicOutputFormat?
     private var ended = false
+    private var checkedLength = false
     private let sourceRate: Double
+    /// The song's file, to tell a transcode that ended early from a whole one.
+    private let song: MusicSongFile?
 
     /// Opens `url` at `startSeconds`. Nil when AVAudioFile can't read it.
-    init?(url: URL, startSeconds: Double = 0) {
+    init?(url: URL, startSeconds: Double = 0, song: MusicSongFile? = nil) {
+        self.song = song
         guard let file = try? AVAudioFile(forReading: url, commonFormat: .pcmFormatFloat32, interleaved: false),
               file.length > 0 else { return nil }
         self.file = file
@@ -166,6 +170,12 @@ nonisolated final class MusicFileDecoder: MusicDecoding {
 
     func read(maxFrames: Int, output runFormat: inout MusicOutputFormat?) -> MusicDecodeStep {
         if ended { return .end }
+        if !checkedLength {
+            checkedLength = true
+            if song?.endsShort(decodedSeconds: Double(file.length) / sourceRate) == true {
+                return .failed(MusicStreamDecoder.truncatedMessage)
+            }
+        }
         if runFormat == nil { runFormat = MusicOutputFormat(sampleRate: sourceRate) }
         guard let runFormat else { return .end }
         if resampler == nil {
@@ -184,11 +194,17 @@ nonisolated final class MusicFileDecoder: MusicDecoding {
             do {
                 try file.read(into: buffer, frameCount: frames)
             } catch {
+                // A transcode cut off mid-frame throws here; its header still claims the whole length.
+                if song?.source == .flacTranscode { return .failed(MusicStreamDecoder.truncatedMessage) }
                 return .failed(String(localized: "This song's file couldn't be read (\((error as NSError).code)).", comment: "Music playback error; the argument is an error code"))
             }
         }
         var samples = resampler.convert(buffer)
         if buffer.frameLength == 0 || file.framePosition >= file.length {
+            // Ran out of file: is that the song's end, or did the transcode stop early?
+            if song?.endsShort(decodedSeconds: Double(file.framePosition) / sourceRate) == true {
+                return .failed(MusicStreamDecoder.truncatedMessage)
+            }
             ended = true
             samples += resampler.finish()
             if samples.isEmpty { return .end }
@@ -269,6 +285,7 @@ nonisolated final class MusicStreamDecoder: MusicDecoding {
         let progress = file.progress
         if let failure = progress.failure { return .failed(failure) }
         let atEnd = progress.complete && offset >= progress.received
+        if atEnd, endedShort() { return .failed(Self.truncatedMessage) }
         if atEnd, !flushedParser, let parser {
             // The parser keeps a stream's last packet until it hears there is no more (FLAC's partial last frame).
             flushedParser = true
@@ -292,6 +309,8 @@ nonisolated final class MusicStreamDecoder: MusicDecoding {
         } else {
             let result = decodeCompressedPackets(codec: codec, pcmFormat: pcmFormat, end: atEnd && pendingPackets.isEmpty)
             if let error = result.error {
+                // The last frame of a response that stopped early is cut off mid-way: -50 from the converter.
+                if atEnd, file.source == .flacTranscode { return .failed(Self.truncatedMessage) }
                 if emitted == 0 {
                     needsWholeFile = true
                     return .waiting
@@ -314,6 +333,17 @@ nonisolated final class MusicStreamDecoder: MusicDecoding {
         }
         if samples.isEmpty { return ended ? .end : (atEnd ? .audio([]) : .waiting) }
         return .audio(samples)
+    }
+
+    static var truncatedMessage: String {
+        String(localized: "The server stopped sending this song before its end.", comment: "Music playback error")
+    }
+
+    /// Everything that arrived is decoded or queued, and it is clearly less than the song's running time.
+    private func endedShort() -> Bool {
+        guard streamFormat.mSampleRate > 0, ready else { return false }
+        let queued = Int64(pendingPackets.count) * Int64(streamFormat.mFramesPerPacket)
+        return file.endsShort(decodedSeconds: Double(emitted + queued) / streamFormat.mSampleRate)
     }
 
     private var validFrames: Int64? {

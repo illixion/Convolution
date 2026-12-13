@@ -287,7 +287,7 @@ extension MusicTimeline {
 
         /// A complete file is read with AVAudioFile (exact seeks); one still arriving is parsed as it comes.
         static func decoder(for file: MusicSongFile, startSeconds: Double) -> MusicDecoding {
-            if file.progress.complete, let decoder = MusicFileDecoder(url: file.fileURL, startSeconds: startSeconds) { return decoder }
+            if file.progress.complete, let decoder = MusicFileDecoder(url: file.fileURL, startSeconds: startSeconds, song: file) { return decoder }
             return MusicStreamDecoder(file: file, startSeconds: startSeconds)
         }
 
@@ -313,7 +313,7 @@ extension MusicTimeline {
                         if let failure = song.file.progress.failure { self.failure = failure; return failure }
                         return nil
                     }
-                    guard let file = MusicFileDecoder(url: song.file.fileURL, startSeconds: startSeconds) else {
+                    guard let file = MusicFileDecoder(url: song.file.fileURL, startSeconds: startSeconds, song: song.file) else {
                         failure = String(localized: "This song's file can't be read on the device.", comment: "Music playback error")
                         return failure
                     }
