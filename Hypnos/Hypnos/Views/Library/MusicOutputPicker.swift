@@ -9,73 +9,12 @@
 import SwiftUI
 
 /// Output device picker shown in the Music library, Now Playing, and Mini Player.
+/// A thin wrapper: the AirPlay-style list is `PlaybackDevicePicker`.
 struct MusicOutputPickerButton: View {
     var compact: Bool = false
-    @Bindable private var manager = PeerDeviceManager.shared
-    private let music = JellyfinMusicSession.shared
 
     var body: some View {
-        let controllable = manager.controllablePeers
-        Menu {
-            Button {
-                manager.selectLocalMusicPlayback()
-            } label: {
-                if !music.isRemote {
-                    Label("This Device", systemImage: "checkmark")
-                } else {
-                    Label("This Device", systemImage: PeerPlatform.current.symbolName)
-                }
-            }
-
-            if !controllable.isEmpty {
-                Divider()
-                ForEach(controllable) { peer in
-                    let isSelected = manager.activeMusicTargetID == peer.id
-                    Button {
-                        manager.selectRemoteMusicTarget(peer, handoffCurrentQueue: false)
-                    } label: {
-                        if isSelected {
-                            Label(peer.name, systemImage: "checkmark")
-                        } else {
-                            Label(peer.name, systemImage: peer.platform.symbolName)
-                        }
-                    }
-                }
-            }
-
-            if !music.isRemote, music.current != nil, !controllable.isEmpty {
-                Divider()
-                Section("Hand Off Current Queue") {
-                    ForEach(controllable) { peer in
-                        Button {
-                            manager.selectRemoteMusicTarget(peer, handoffCurrentQueue: true)
-                        } label: {
-                            Label("Play on \(peer.name)", systemImage: "arrow.up.forward.circle")
-                        }
-                    }
-                }
-            }
-
-            if controllable.isEmpty {
-                Divider()
-                Text("Pair devices in Settings → Paired Devices")
-            }
-        } label: {
-            if compact {
-                Image(systemName: music.isRemote ? (music.remoteTargetSymbol ?? "hifispeaker.fill") : "hifispeaker")
-                    .foregroundStyle(music.isRemote ? Color.accentColor : .primary)
-                    .accessibilityLabel(music.isRemote ? "Playing on \(music.remoteTargetName ?? "Remote Device")" : "Playback Output")
-            } else {
-                HStack(spacing: 6) {
-                    Image(systemName: music.isRemote ? (music.remoteTargetSymbol ?? "hifispeaker.fill") : "hifispeaker")
-                    Text(music.isRemote ? (music.remoteTargetName ?? "Remote") : String(localized: "This Device", comment: "Music output picker"))
-                        .lineLimit(1)
-                }
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(music.isRemote ? Color.accentColor : .primary)
-            }
-        }
-        .accessibilityLabel("Playback Device")
+        PlaybackDevicePicker(purpose: .music, compact: compact)
     }
 }
 
@@ -116,32 +55,13 @@ struct RemoteMusicTargetBanner: View {
     }
 }
 
-/// Direct Handoff ("Send to Device") menu for video and film players.
-/// Pushes playback directly to a paired peer without additional prompts.
+/// Output picker for video and film players: AirPlay glyph, paired and nearby Convolution devices.
+/// Always shown (it used to vanish until a device was paired, leaving no way to start pairing).
 struct DirectHandoffMenu: View {
     let makePayload: () -> PeerHandoffPayload?
     var onSent: (() -> Void)? = nil
 
-    @Bindable private var manager = PeerDeviceManager.shared
-
     var body: some View {
-        let targets = manager.handoffPeers
-        if !targets.isEmpty {
-            Menu {
-                ForEach(targets) { peer in
-                    Button {
-                        guard let payload = makePayload() else { return }
-                        Task {
-                            let ok = await manager.sendHandoff(payload, to: peer)
-                            if ok { onSent?() }
-                        }
-                    } label: {
-                        Label("Send to \(peer.name)", systemImage: peer.platform.symbolName)
-                    }
-                }
-            } label: {
-                Label("Send to Device", systemImage: "airplayvideo")
-            }
-        }
+        PlaybackDevicePicker(purpose: .video(makePayload: makePayload, onSent: onSent))
     }
 }

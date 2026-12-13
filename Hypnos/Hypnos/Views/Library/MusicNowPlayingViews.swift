@@ -449,6 +449,61 @@ struct MusicMiniPlayerView: View {
     }
 }
 
+/// The unobtrusive mini player, shaped like Worldcast's: one row with a small cover, the song, play/pause,
+/// next and the output picker. Used on iOS, and (idle, with nothing playing) on the Mac, so the output picker
+/// is always one tap away and another device can be connected to before anything plays.
+struct MusicCompactBar: View {
+    let current: JellyfinMusicItem?
+    let music: JellyfinMusicSession
+    var onShowNowPlaying: () -> Void = {}
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Group {
+                if let current {
+                    MusicArtwork(item: current, music: music)
+                } else {
+                    Image(systemName: PeerPlatform.current.symbolName)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(.quaternary)
+                }
+            }
+            .frame(width: 34, height: 34)
+            .clipShape(RoundedRectangle(cornerRadius: 6))
+
+            Group {
+                if let current {
+                    MusicTrackLabels(music: music, style: .bar)
+                } else {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Not Playing").font(.footnote.weight(.semibold))
+                        Text(music.isRemote ? (music.remoteTargetName ?? "") : PeerDeviceManager.localDeviceName)
+                            .font(.caption2).foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            .onTapGesture { if current != nil { onShowNowPlaying() } }
+
+            if current != nil {
+                Button { music.toggle() } label: {
+                    Image(systemName: music.isPlaying ? "pause.fill" : "play.fill").font(.title3)
+                }
+                .accessibilityLabel(music.isPlaying ? "Pause" : "Play")
+                Button { music.next() } label: { Image(systemName: "forward.fill").font(.title3) }
+                    .accessibilityLabel("Next Song")
+            }
+            MusicOutputPickerButton(compact: true).font(.title3)
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
+    }
+}
+
 /// The video player's transport strip, driving the music session: seek, previous, play/pause, next, and the
 /// volume popover with Sound Check. The library's mini player and the Mini Player window share it.
 struct MusicTransportStrip: View {
@@ -501,6 +556,7 @@ private struct MusicMiniPlayerOptions: View {
     private var row: some View {
         HStack(spacing: 16) {
             #if os(macOS) || os(visionOS)
+            MusicOutputPickerButton(compact: true)
             Button { openWindow(id: MusicMiniPlayerWindowView.windowID) } label: { Image(systemName: "pip.enter") }
                 .accessibilityLabel("Open Mini Player")
             Button { MusicVisualizerView.open(using: openWindow) } label: { Image(systemName: "sparkles") }

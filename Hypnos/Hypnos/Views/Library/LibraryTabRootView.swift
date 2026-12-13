@@ -104,11 +104,24 @@ struct LibraryTabRootView: View {
         }
         #if !os(visionOS)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if let current = music.current {
-                MusicMiniPlayerView(current: current, music: music) { showsNowPlaying = true }
-                    .padding(.horizontal, 12)
-                    .padding(.bottom, 6)
+            let inMusic = showsMusic.wrappedValue || showsOnlyMusic
+            Group {
+                #if os(iOS)
+                // Unobtrusive, like Worldcast's: one row. Idle it still offers the output picker in Music.
+                if music.current != nil || inMusic {
+                    MusicCompactBar(current: music.current, music: music) { showsNowPlaying = true }
+                }
+                #else
+                if let current = music.current {
+                    MusicMiniPlayerView(current: current, music: music) { showsNowPlaying = true }
+                } else if inMusic {
+                    // Always there in Music, so another device can be chosen before anything plays.
+                    MusicCompactBar(current: nil, music: music)
+                }
+                #endif
             }
+            .padding(.horizontal, 12)
+            .padding(.bottom, 6)
         }
         .animation(reduceMotion ? .easeInOut(duration: 0.15) : .spring(response: 0.35, dampingFraction: 0.88), value: music.current != nil)
         .sheet(isPresented: $showsNowPlaying) { NavigationStack { MusicNowPlayingView(music: music).rebuildsOnPatch() } }
