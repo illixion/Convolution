@@ -157,7 +157,9 @@ enum AudioSessionWatch {
                 return
             }
             for window in playing where window.isPaused { window.playCommand?() }
-            record("session reactivated after our own interruption, resumed \(playing.count) video window(s)")
+            // The music session paused itself on the same interruption and remembered it was playing.
+            JellyfinMusicSession.shared.resumeAfterOwnInterruption()
+            record("session reactivated after our own interruption, resumed \(playing.count) video window(s) and any music")
             logger.notice("Audio session reactivated after an interruption our own scenes caused; resumed \(playing.count, privacy: .public) video window(s)")
         }
     }

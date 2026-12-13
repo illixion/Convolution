@@ -1130,6 +1130,15 @@ final class JellyfinMusicSession {
         }
     }
 
+    /// The system interrupted the audio session because one of our own windows closed and will never end that
+    /// interruption while the app stays in front (`AudioSessionWatch`): once the session is active again, music that
+    /// the interruption paused plays on, as the video windows do.
+    func resumeAfterOwnInterruption() {
+        guard resumesAfterInterruption else { return }
+        resumesAfterInterruption = false
+        resume()
+    }
+
     /// A phone call or another app's audio stops the music; it carries on afterwards when the system says so.
     private func observeInterruptions() {
         #if !os(macOS)
