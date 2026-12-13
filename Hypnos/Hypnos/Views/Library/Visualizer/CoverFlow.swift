@@ -1,11 +1,11 @@
 /*
  Hypnos - Music visualizer: Cover Flow.
 
- The album art of the current queue, one cover per run of songs from the same album, the playing album facing
+ The album art of the current queue, one cover per queued song, the playing song facing
  you in the middle and the rest turned toward it and tucked behind it, like a fanned deck. Only the cover in front
  is captioned, so the labels never overprint. The row is moved by a real `ScrollView` (the physics, the trackpad,
  rubber-banding and VoiceOver are the system's) whose offset drives the cards; the arrow keys or a tap on a cover also
- move through them. The view follows playback on its own and glides back to the playing album after a while if you
+ move through them. The view follows playback on its own and glides back to the playing song after a while if you
  wander off.
 
  The maths (`CoverFlowLayout`) knows nothing of SwiftUI or Jellyfin.
@@ -75,32 +75,20 @@ struct CoverFlowLayout: Equatable, Sendable {
 
 // MARK: - What the queue is, as covers
 
-/// A run of queued songs from one album, which Cover Flow shows as one cover.
+/// One queued song, which Cover Flow shows as one cover. `range` stays a range so the entry still says which queue
+/// positions it stands for (here always one).
 struct MusicCoverFlowEntry: Identifiable, Equatable {
-    /// The queue position of the first song, so unique within the queue.
+    /// The queue position, so unique within the queue.
     var id: Int { range.lowerBound }
     let range: ClosedRange<Int>
-    /// The first song of the run: its album's art, and what the labels say.
+    /// The song: its cover, and what the labels say.
     let item: JellyfinMusicItem
 
-    /// Consecutive songs of one album share a cover; an album that comes back later is a cover of its own.
+    /// A cover for every song of the queue, in queue order. The queue is what is playing (an album, a playlist, a
+    /// shuffle), so the row is the whole of it and a flick moves along it a song at a time. Songs of one album show
+    /// that album's cover, each under its own name.
     static func entries(from queue: [JellyfinMusicItem]) -> [MusicCoverFlowEntry] {
-        var entries: [MusicCoverFlowEntry] = []
-        var start = 0
-        // The same album is one cover even where the server holds it as two (a split release, a re-import), so it is
-        // told by name and album artist when it has a name; a song with no album is a cover of its own.
-        func key(_ item: JellyfinMusicItem) -> String {
-            guard let album = item.Album?.trimmingCharacters(in: .whitespaces), !album.isEmpty else { return item.AlbumId ?? item.Id }
-            return (album + "\u{1F}" + item.artist).lowercased()
-        }
-        for index in queue.indices {
-            let ends = index + 1 == queue.count || key(queue[index + 1]) != key(queue[index])
-            if ends {
-                entries.append(MusicCoverFlowEntry(range: start...index, item: queue[start]))
-                start = index + 1
-            }
-        }
-        return entries
+        queue.indices.map { MusicCoverFlowEntry(range: $0...$0, item: queue[$0]) }
     }
 
     /// Which entry holds the queue position, found by bisection (queues can be long).
@@ -130,6 +118,9 @@ struct CoverFlowView: View {
     @State private var position: Double
     @State private var scrollPosition = ScrollPosition(idType: Int.self)
     @State private var isBrowsing = false
+    /// A finger or trackpad moved the row since it last settled, so where it comes to rest is the listener's choice and
+    /// is played; a glide the view made itself (following playback) is not.
+    @State private var userMoved = false
     @State private var returnTask: Task<Void, Never>?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let layout = CoverFlowLayout()
@@ -177,7 +168,20 @@ struct CoverFlowView: View {
                 }
                 .onScrollPhaseChange { _, phase in
                     isBrowsing = phase == .tracking || phase == .interacting || phase == .decelerating
-                    if isBrowsing { returnTask?.cancel() } else if phase == .idle { scheduleReturn() }
+                    if isBrowsing {
+                        returnTask?.cancel()
+                        userMoved = true
+                    } else if phase == .idle {
+                        // A flick or a swipe that came to rest on another song plays that one: a short flick moves one
+                        // cover along, a long sweep as far as the system's momentum carries it.
+                        let moved = userMoved
+                        userMoved = false
+                        if moved, entries.indices.contains(focused), focused != current {
+                            music.jump(to: entries[focused].range.lowerBound)
+                        } else {
+                            scheduleReturn()
+                        }
+                    }
                 }
                 .simultaneousGesture(
                     SpatialTapGesture(coordinateSpace: .local).onEnded { value in
@@ -216,7 +220,7 @@ struct CoverFlowView: View {
         .onDisappear { returnTask?.cancel() }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Album covers")
-        .accessibilityValue(entries.indices.contains(focused) ? entries[focused].item.Album ?? entries[focused].item.Name : "")
+        .accessibilityValue(entries.indices.contains(focused) ? entries[focused].item.Name : "")
         .accessibilityAdjustableAction { direction in
             step(direction == .increment ? 1 : -1)
         }

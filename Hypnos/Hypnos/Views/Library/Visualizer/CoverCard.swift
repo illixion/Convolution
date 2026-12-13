@@ -1,7 +1,7 @@
 /*
  Hypnos - Music visualizer: one album as a card.
 
- The cover with the album and its artist under it, on a pane of glass: what Cover Flow shows for each album of the
+ The cover with the song and its artist under it, on a pane of glass: what Cover Flow shows for each song of the
  queue. The view lays these out itself. Everything is sized from the width of the artwork, so one card scales with the window.
  */
 
@@ -29,7 +29,7 @@ struct CoverCard: View {
                 .frame(width: side, height: side)
                 .clipShape(RoundedRectangle(cornerRadius: corner * 0.6, style: .continuous))
             VStack(spacing: side * 0.01) {
-                Text(item.Album ?? item.Name)
+                Text(item.Name)
                     .font(.system(size: side * 0.085, weight: .semibold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
