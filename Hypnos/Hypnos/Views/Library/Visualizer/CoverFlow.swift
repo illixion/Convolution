@@ -14,7 +14,6 @@
 
 #if !os(tvOS)
 
-import DebugTrace
 import SwiftUI
 #if os(macOS)
 import AppKit
@@ -46,6 +45,9 @@ struct CoverFlowLayout: Equatable, Sendable {
         var opacity: Double
     }
 
+    /// The deepest `Slot.depth` the layout produces (card widths): the side cards' push back plus the fan's furthest.
+    static let maxDepth: Double = 0.4 + 0.05 * 3
+
     static func smoothstep(_ t: Double) -> Double {
         let t = min(1, max(0, t))
         return t * t * (3 - 2 * t)
@@ -72,30 +74,6 @@ struct CoverFlowLayout: Equatable, Sendable {
         let lower = max(0, Int(position.rounded(.down)) - reach)
         let upper = min(count - 1, Int(position.rounded(.up)) + reach)
         return lower <= upper ? lower...upper : nil
-    }
-}
-
-/// Where a flick or a swipe lands, in covers. Shared by the flat view and the visionOS volume so they feel alike.
-enum CoverFlowFlick {
-    /// How many covers of carry make one more cover: a flick skips one, a long sweep skips more.
-    static var coversPerStep: Double {
-        DebugTunables.number("coverFlow.flickCoversPerStep", Double(4), range: 1 ... 12, step: 0.5,
-                             label: "Cover Flow: covers of momentum per extra skip")
-    }
-
-    /// The cover to land on. A hand that put the row down on a cover without a flick (little carry beyond where it
-    /// stopped) lands on the nearest one; a flick skips one cover in its direction, and each `coversPerStep` of momentum
-    /// beyond the first adds another.
-    static func landing(from start: Double, moved: Double, carried: Double, count: Int) -> Int {
-        guard count > 0 else { return 0 }
-        let top = count - 1
-        func clamp(_ value: Double) -> Int { min(max(0, Int(value.rounded())), top) }
-        // `carried` is the momentum's travel in covers past the lift; under half a cover is a drag put down.
-        guard abs(carried) > 0.5 else { return clamp(start + moved) }
-        let direction: Double = carried > 0 ? 1 : -1
-        let extra = max(0, abs(carried) - 1) / coversPerStep
-        let steps = 1 + Int(extra.rounded(.down))
-        return clamp(start.rounded() + direction * Double(steps))
     }
 }
 
@@ -196,7 +174,7 @@ struct CoverFlowView: View {
                     .scrollTargetLayout()
                 }
                 .scrollIndicators(.hidden)
-                .scrollTargetBehavior(CoverFlowScrollTarget(position: position, pitch: pitch, inset: max(0, (geometry.size.width - pitch) / 2), count: entries.count))
+                .scrollTargetBehavior(.viewAligned)
                 .scrollPosition($scrollPosition, anchor: .center)
                 .contentMargins(.horizontal, max(0, (geometry.size.width - pitch) / 2), for: .scrollContent)
                 .onScrollGeometryChange(for: Double.self) { scroll in
@@ -316,25 +294,6 @@ struct CoverFlowView: View {
     }
 }
 
-/// Where a flick or a swipe of the row comes to rest: the nearest cover for a drag put down, one cover for a flick, and
-/// further for a long sweep (`CoverFlowFlick`).
-struct CoverFlowScrollTarget: ScrollTargetBehavior {
-    /// The row's position now, in covers, as the body last saw it.
-    let position: Double
-    let pitch: CGFloat
-    /// The scroll content's leading inset, which offsets the row's own coordinates.
-    let inset: CGFloat
-    let count: Int
-
-    func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
-        guard pitch > 0, count > 0 else { return }
-        // Where the system's own momentum would stop, in covers.
-        let proposed = Double((target.rect.minX + inset) / pitch)
-        let landing = CoverFlowFlick.landing(from: position, moved: 0, carried: proposed - position, count: count)
-        target.rect.origin.x = CGFloat(landing) * pitch - inset
-    }
-}
-
 // MARK: - The covers
 
 /// The cards at a position. Pure drawing: the scroll view above it moves `position`.
@@ -363,9 +322,9 @@ private struct CoverFlowCovers: View {
                             .brightness(-0.14 * CoverFlowLayout.smoothstep(abs(distance) / 2))
                             .opacity(slot.opacity)
                             #if os(visionOS)
-                            // The layout's depth, which the volume already uses: the cards beside the middle one stand
-                            // back from it in the window, instead of all lying on one plane.
-                            .offset(z: -slot.depth * card.width)
+                            // The layout's depth, as lift: the middle card comes toward the viewer and the cards beside it
+                            // stay at the window's plane. Never behind it, or the window's own glass hides the card.
+                            .offset(z: (CoverFlowLayout.maxDepth - slot.depth) * card.width * 0.5)
                             #endif
                             .position(x: geometry.size.width / 2 + slot.x * card.width, y: centerY)
                             .zIndex(-abs(distance))
