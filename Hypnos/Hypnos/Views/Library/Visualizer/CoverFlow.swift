@@ -44,6 +44,9 @@ struct CoverFlowLayout: Equatable, Sendable {
         var opacity: Double
     }
 
+    /// The deepest `Slot.depth` the layout produces (card widths): the side cards' push back plus the fan's furthest.
+    static let maxDepth: Double = 0.4 + 0.05 * 3
+
     static func smoothstep(_ t: Double) -> Double {
         let t = min(1, max(0, t))
         return t * t * (3 - 2 * t)

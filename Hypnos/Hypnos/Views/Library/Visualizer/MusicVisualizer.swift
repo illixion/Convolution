@@ -62,7 +62,11 @@ struct MusicVisualizerEffectView: View {
     var body: some View {
         switch effect {
         case .albumArt:
+            #if os(visionOS)
+            CoverFlowSpatialView(music: context.music, entries: context.entries, current: context.current, focus: context.focus)
+            #else
             CoverFlowView(music: context.music, entries: context.entries, current: context.current, focus: context.focus)
+            #endif
         }
     }
 }
