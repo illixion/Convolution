@@ -615,7 +615,14 @@ struct MusicArtwork: View {
                 if let cached = MusicArtworkStore.shared.cachedImage(for: url) { image = cached; return }
                 // Another item on a reused view must not keep showing the last one's cover while this one loads.
                 image = nil
-                let loaded = await MusicArtworkStore.shared.image(for: url)
+                var loaded = await MusicArtworkStore.shared.image(for: url)
+                // A burst of cover requests (Cover Flow asks for a dozen at once) can have one refused: ask again
+                // once rather than leave an empty tile until the view is rebuilt.
+                if loaded == nil {
+                    try? await Task.sleep(for: .seconds(1.5))
+                    guard !Task.isCancelled else { return }
+                    loaded = await MusicArtworkStore.shared.image(for: url)
+                }
                 withAnimation(.easeOut(duration: 0.28)) { image = loaded }
             }
     }

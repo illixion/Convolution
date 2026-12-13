@@ -58,8 +58,6 @@ final class CoverFlowSpatialScene {
         for index in Array(cards.keys) where !range.contains(index) { drop(index) }
         let focus = min(max(0, Int(position.rounded())), max(0, entries.count - 1))
         if focus != lastFocus {
-            // Only the card in front is captioned, so the labels of cards fanned over each other never overprint.
-            for index in [lastFocus, focus] { if let entity = cards[index] { setCard(entity, index: index, focus: focus) } }
             lastFocus = focus
             onFocus?(focus)
         }
@@ -88,7 +86,7 @@ final class CoverFlowSpatialScene {
     private func makeCard(_ index: Int) -> Entity {
         let entity = Entity()
         entity.name = "cover-\(index)"
-        setCard(entity, index: index, focus: lastFocus)
+        setCard(entity, index: index)
         // The card takes pinches and taps as a block.
         let shape = ShapeResource.generateBox(width: Self.cardWidth, height: Self.cardHeight, depth: 0.02)
         entity.components.set(CollisionComponent(shapes: [shape]))
@@ -98,9 +96,11 @@ final class CoverFlowSpatialScene {
         return entity
     }
 
-    private func setCard(_ entity: Entity, index: Int, focus: Int) {
+    /// Every card carries its own caption: standing in real depth, a nearer card hides the one behind it, so the
+    /// labels need none of the flat view's front-card-only rule.
+    private func setCard(_ entity: Entity, index: Int) {
         entity.components.set(ViewAttachmentComponent(rootView: CoverCard(item: entries[index].item, music: music, side: Self.side,
-                                                                           captionOpacity: index == focus ? 1 : 0)))
+                                                                           usesSystemGlass: true)))
     }
 
     /// Which card an entity is.
