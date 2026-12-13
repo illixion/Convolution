@@ -294,6 +294,10 @@ final class JellyfinMusicSession {
     @ObservationIgnored private var lastFailureSkip = Date.distantPast
     /// How often a song whose download failed has been asked for again, by item. Cleared once a song plays.
     @ObservationIgnored private var downloadRetries: [String: Int] = [:]
+    /// Fresh-fetch attempts after a song's audio failed to decode, per item. Decode errors (-50 on a progressive
+    /// FLAC transcode) have been seen to clear on a later try of the same song, so a song is never skipped on the
+    /// first one.
+    @ObservationIgnored private var decodeRetries: [String: Int] = [:]
     @ObservationIgnored private var resumesAfterInterruption = false
     @ObservationIgnored private var interruptionObserver: NSObjectProtocol?
     private var playSessionId = UUID().uuidString
@@ -1062,6 +1066,7 @@ final class JellyfinMusicSession {
         guard token == currentToken else { return }
         if let exact, exact > 0 { duration = exact }
         if seconds > 1, !downloadRetries.isEmpty { downloadRetries = [:] }
+        if seconds > 1, !decodeRetries.isEmpty { decodeRetries = [:] }
         currentTime = max(0, duration > 0 ? min(seconds, duration) : seconds)
         reportProgress()
         broadcastLocalState(throttled: true)
@@ -1099,7 +1104,22 @@ final class JellyfinMusicSession {
             }
             return
         }
+        // The file arrived but its audio wouldn't decode. Throw the buffered copy away and fetch it again before
+        // giving up: only a song that keeps failing on fresh copies is treated as beyond salvage and skipped.
+        if token == currentToken, decodeRetries[item.Id, default: 0] < 3 {
+            let attempt = decodeRetries[item.Id, default: 0] + 1
+            decodeRetries[item.Id] = attempt
+            MusicSongFiles.shared.discard(item.Id)
+            Task { [weak self] in
+                try? await Task.sleep(for: .seconds(Double(attempt) * 0.5))
+                guard let self, self.currentToken == token, self.currentIndex == index,
+                      let backend = self.activeBackend() else { return }
+                self.start(at: index, backend: backend, from: resumeAt)
+            }
+            return
+        }
         error = message
+        decodeRetries[item.Id] = nil
         if Date().timeIntervalSince(lastFailureSkip) > 5, index + 1 < queue.count {
             lastFailureSkip = Date()
             start(at: index + 1, backend: backend)

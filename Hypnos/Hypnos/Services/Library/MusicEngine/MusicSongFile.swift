@@ -283,6 +283,14 @@ final class MusicSongFiles {
         files.values.contains { $0.itemID == itemID && $0.progress.failure != nil && $0.progress.failure != "cancelled" }
     }
 
+    /// Cancels and forgets every file of `itemID`, so the next ask fetches it again from scratch.
+    func discard(_ itemID: String) {
+        for (key, file) in files where file.itemID == itemID {
+            file.cancel()
+            files[key] = nil
+        }
+    }
+
     /// Drops every file but those of `itemIDs`.
     func keep(_ itemIDs: Set<String>) {
         for (key, file) in files where !itemIDs.contains(file.itemID) {
