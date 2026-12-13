@@ -43,10 +43,21 @@ final class CoverFlowSpatialScene {
     private var cards: [Int: Entity] = [:]
     private var lastFocus = -1
 
-    /// Content behind a window's plane is cut off by the window, so the whole row is brought forward by the deepest
-    /// card's setback: the cards that recede end up at the plane and the playing one stands in front of it.
-    func bringForward() {
-        root.position.z = Float(CoverFlowLayout.maxDepth) * Self.cardWidth
+    /// How far behind the window's plane the whole row stands, in metres. The window's controls are drawn on the plane,
+    /// so a card never comes in front of them (seen from a little above, a card in front hid them); the cards recede
+    /// from here.
+    static let restDepth: Float = -0.03
+    /// Cards each side of the middle one that are drawn, which with the fan's spacing is what fits a window.
+    static let reach = 4
+
+    /// Fits the row to the window: the view cuts content at its edges, so the row is scaled down to leave the outermost
+    /// card inside them (a card cut in half was the fifth, with the window at its default size).
+    func fit(widthInMetres width: Float) {
+        root.position.z = Self.restDepth
+        // The outermost drawn card's far edge, from the middle, in card widths (it is turned, so narrower than a card).
+        let halfSpan = Float(layout.firstOffset + layout.spacing * Double(Self.reach - 1)) + 0.5 * Float(cos(layout.sideAngle * .pi / 180)) + 0.1
+        let scale = min(1, 0.96 * (width / 2) / (halfSpan * Self.cardWidth))
+        root.scale = .init(repeating: scale)
     }
 
     func advance(deltaTime: Double) {
@@ -59,7 +70,7 @@ final class CoverFlowSpatialScene {
     }
 
     private func place() {
-        guard let range = layout.visible(around: position, count: entries.count) else {
+        guard let range = layout.visible(around: position, count: entries.count, reach: Self.reach) else {
             for index in Array(cards.keys) { drop(index) }
             return
         }
@@ -129,24 +140,33 @@ struct CoverFlowSpatialView: View {
     let entries: [MusicCoverFlowEntry]
     let current: Int?
     @Binding var focus: Int
+    /// A tap on the playing cover: show or hide the controls.
+    var toggleChrome: () -> Void = {}
 
     @State private var scene = CoverFlowSpatialScene()
     @State private var dragStart: Double?
     @State private var returnTask: Task<Void, Never>?
 
     var body: some View {
+        GeometryReader3D { geometry in
+            realityView(width: geometry.size.width)
+        }
+    }
+
+    private func realityView(width: CGFloat) -> some View {
         RealityView { content in
+            scene.fit(widthInMetres: Float(content.convert(Size3D(width: width, height: 1, depth: 1), from: .local, to: .scene).x))
             scene.entries = entries
             scene.music = music
             scene.position = Double(current ?? 0)
             scene.target = scene.position
             scene.onFocus = { index in if focus != index { focus = index } }
-            scene.bringForward()
             content.add(scene.root)
             scene.subscription = content.subscribe(to: SceneEvents.Update.self) { event in
                 MainActor.assumeIsolated { scene.advance(deltaTime: event.deltaTime) }
             }
-        } update: { _ in
+        } update: { content in
+            scene.fit(widthInMetres: Float(content.convert(Size3D(width: width, height: 1, depth: 1), from: .local, to: .scene).x))
             // What the playing queue is now: keep the scene's copy.
             if scene.entries != entries { scene.entries = entries; scene.reset() }
             scene.music = music
@@ -185,7 +205,8 @@ struct CoverFlowSpatialView: View {
                     guard let index = CoverFlowSpatialScene.index(of: value.entity), entries.indices.contains(index) else { return }
                     returnTask?.cancel()
                     if index == current {
-                        music.toggle()
+                        // The playing cover brings the controls up or away; the transport has the pause button.
+                        toggleChrome()
                     } else {
                         scene.target = Double(index)
                         music.jump(to: entries[index].range.lowerBound)

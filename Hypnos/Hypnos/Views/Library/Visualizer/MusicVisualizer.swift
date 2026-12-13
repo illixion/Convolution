@@ -52,6 +52,8 @@ struct MusicVisualizerContext {
     let current: Int?
     /// Which entry the effect has brought to the front (a listener can wander off the playing one).
     let focus: Binding<Int>
+    /// Show or hide the controls (a tap on the playing cover).
+    let toggleChrome: () -> Void
 }
 
 /// The picture for an effect.
@@ -63,7 +65,8 @@ struct MusicVisualizerEffectView: View {
         switch effect {
         case .albumArt:
             #if os(visionOS)
-            CoverFlowSpatialView(music: context.music, entries: context.entries, current: context.current, focus: context.focus)
+            CoverFlowSpatialView(music: context.music, entries: context.entries, current: context.current, focus: context.focus,
+                                 toggleChrome: context.toggleChrome)
             #else
             CoverFlowView(music: context.music, entries: context.entries, current: context.current, focus: context.focus)
             #endif
@@ -109,9 +112,13 @@ struct MusicVisualizerView: View {
         let current = MusicCoverFlowEntry.index(of: music.currentIndex, in: entries)
         ZStack {
             background
+            #if os(visionOS)
+            // A tap on empty space brings the controls up or away too.
+            Color.clear.contentShape(Rectangle()).onTapGesture { toggleChrome() }
+            #endif
             if music.current != nil, !entries.isEmpty {
                 MusicVisualizerEffectView(effect: effect, context: MusicVisualizerContext(
-                    music: music, entries: entries, current: current, focus: $focus))
+                    music: music, entries: entries, current: current, focus: $focus, toggleChrome: toggleChrome))
                     .transition(.opacity)
             } else {
                 ContentUnavailableView("Nothing Playing", systemImage: "music.note", description: Text("Play a song and its album art appears here."))
@@ -123,7 +130,9 @@ struct MusicVisualizerView: View {
         .animation(.smooth(duration: 0.4), value: music.current == nil)
         .preferredColorScheme(.dark)
         .contentShape(Rectangle())
+        #if !os(visionOS)
         .simultaneousGesture(TapGesture().onEnded { revealChrome() })
+        #endif
         #if os(macOS)
         .onContinuousHover { phase in if case .active = phase { revealChrome() } }
         #endif
@@ -183,6 +192,15 @@ struct MusicVisualizerView: View {
         .menuStyle(.button)
         .buttonStyle(.bordered)
         .accessibilityLabel("Visualizer effect: \(effect.title)")
+    }
+
+    private func toggleChrome() {
+        if chromeVisible {
+            hideTask?.cancel()
+            chromeVisible = false
+        } else {
+            revealChrome()
+        }
     }
 
     private func revealChrome() {
