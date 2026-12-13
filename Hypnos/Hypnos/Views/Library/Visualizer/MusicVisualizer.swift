@@ -3,7 +3,7 @@
 
  iTunes's Visualizer: a full-window view that plays along with the music. Where it opens depends on the
  device. iOS covers the screen with it (`fullScreenCover`), a Mac gets a window of its own (it can go full
- screen), and Vision Pro gets a flat window and a volumetric one, the same covers in real depth.
+ screen), and visionOS a window with no background.
 
  It is built to take more effects. `MusicVisualizerEffect` is the list; the window, its controls, the picker and
  the saved choice treat it as a list already, so a new effect is one more case and one more branch in
@@ -52,8 +52,6 @@ struct MusicVisualizerContext {
     let current: Int?
     /// Which entry the effect has brought to the front (a listener can wander off the playing one).
     let focus: Binding<Int>
-    /// Drawn in real depth, in a volumetric window.
-    let spatial: Bool
 }
 
 /// The picture for an effect.
@@ -64,15 +62,7 @@ struct MusicVisualizerEffectView: View {
     var body: some View {
         switch effect {
         case .albumArt:
-            #if os(visionOS)
-            if context.spatial {
-                CoverFlowSpatialView(music: context.music, entries: context.entries, current: context.current, focus: context.focus)
-            } else {
-                CoverFlowView(music: context.music, entries: context.entries, current: context.current, focus: context.focus)
-            }
-            #else
             CoverFlowView(music: context.music, entries: context.entries, current: context.current, focus: context.focus)
-            #endif
         }
     }
 }
@@ -85,21 +75,13 @@ struct MusicVisualizerView: View {
         case cover
         /// A window of its own (macOS, visionOS): the window has its own way to close.
         case window
-        /// A volumetric window (visionOS): the effect in depth, controls on an ornament-like bar.
-        case volume
     }
 
     static let windowID = HypnosSceneID.id("music-visualizer")
-    static let volumeID = HypnosSceneID.id("music-visualizer-volume")
 
     #if os(macOS) || os(visionOS)
-    /// Open the visualizer where this device keeps it: a window, or on Vision Pro the form it was last left in.
     static func open(using openWindow: WindowOpenAction) {
-        #if os(visionOS)
-        openWindow(id: HypnosDefaults.store.bool(forKey: "jellyfinMusic.visualizer.volume") ? volumeID : windowID)
-        #else
         openWindow(id: windowID)
-        #endif
     }
     #endif
 
@@ -114,7 +96,6 @@ struct MusicVisualizerView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     #if os(macOS) || os(visionOS)
     @OpenWindowProxy private var openWindow
-    @DismissWindowProxy private var dismissWindow
     #endif
 
     private var entries: [MusicCoverFlowEntry] { MusicCoverFlowEntry.entries(from: music.queue) }
@@ -123,10 +104,10 @@ struct MusicVisualizerView: View {
         let entries = entries
         let current = MusicCoverFlowEntry.index(of: music.currentIndex, in: entries)
         ZStack {
-            if presentation != .volume { background }
+            background
             if music.current != nil, !entries.isEmpty {
                 MusicVisualizerEffectView(effect: effect, context: MusicVisualizerContext(
-                    music: music, entries: entries, current: current, focus: $focus, spatial: presentation == .volume))
+                    music: music, entries: entries, current: current, focus: $focus))
                     .transition(.opacity)
             } else {
                 ContentUnavailableView("Nothing Playing", systemImage: "music.note", description: Text("Play a song and its album art appears here."))
@@ -151,8 +132,9 @@ struct MusicVisualizerView: View {
     @ViewBuilder
     private var background: some View {
         #if os(visionOS)
-        // The window's own glass: the room shows through and the cards stand in it.
-        Color.clear.glassBackgroundEffect(in: .rect(cornerRadius: 32))
+        // No background at all: the room shows through and the cards float in it, as the photo grid's window did
+        // before it got glass.
+        Color.clear
         #else
         ZStack {
             Color.black
@@ -173,15 +155,12 @@ struct MusicVisualizerView: View {
                 }
                 Spacer(minLength: 0)
                 effectPicker
-                #if os(visionOS)
-                spatialToggle
-                #endif
             }
             .padding(.horizontal, 20).padding(.top, presentation == .cover ? 8 : 16)
             Spacer(minLength: 0)
             if music.current != nil {
                 MusicVisualizerTransport(music: music)
-                    .padding(.horizontal, 20).padding(.bottom, presentation == .volume ? 28 : 18)
+                    .padding(.horizontal, 20).padding(.bottom, 18)
             }
         }
         .opacity(chromeVisible ? 1 : 0)
@@ -201,22 +180,6 @@ struct MusicVisualizerView: View {
         .buttonStyle(.bordered)
         .accessibilityLabel("Visualizer effect: \(effect.title)")
     }
-
-    #if os(visionOS)
-    /// Between the flat window and the volume: the same covers, on glass or standing in the room.
-    private var spatialToggle: some View {
-        Button {
-            let toVolume = presentation != .volume
-            HypnosDefaults.store.set(toVolume, forKey: "jellyfinMusic.visualizer.volume")
-            openWindow(id: toVolume ? Self.volumeID : Self.windowID)
-            dismissWindow(id: toVolume ? Self.windowID : Self.volumeID)
-        } label: {
-            Label(presentation == .volume ? "Flat" : "3D", systemImage: presentation == .volume ? "rectangle" : "cube")
-        }
-        .buttonStyle(.bordered)
-        .accessibilityLabel(presentation == .volume ? "Show flat" : "Show in 3D")
-    }
-    #endif
 
     private func revealChrome() {
         chromeVisible = true

@@ -8,8 +8,7 @@
  move through them. The view follows playback on its own and glides back to the playing album after a while if you
  wander off.
 
- The maths (`CoverFlowLayout`) knows nothing of SwiftUI or Jellyfin, so the flat view here and the visionOS
- RealityKit one (`CoverFlowSpatialView`) place their covers the same way.
+ The maths (`CoverFlowLayout`) knows nothing of SwiftUI or Jellyfin.
  */
 
 #if !os(tvOS)
@@ -44,9 +43,6 @@ struct CoverFlowLayout: Equatable, Sendable {
         var scale: Double
         var opacity: Double
     }
-
-    /// The deepest `Slot.depth` the layout produces (card widths): the side cards' push back plus the fan's furthest.
-    static let maxDepth: Double = 0.4 + 0.05 * 3
 
     static func smoothstep(_ t: Double) -> Double {
         let t = min(1, max(0, t))
@@ -134,9 +130,6 @@ struct CoverFlowView: View {
     @State private var position: Double
     @State private var scrollPosition = ScrollPosition(idType: Int.self)
     @State private var isBrowsing = false
-    /// A finger or trackpad moved the row since it last settled, so where it comes to rest is the listener's choice
-    /// and is played; a glide the view made itself (following playback) is not.
-    @State private var userMoved = false
     @State private var returnTask: Task<Void, Never>?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let layout = CoverFlowLayout()
@@ -184,17 +177,7 @@ struct CoverFlowView: View {
                 }
                 .onScrollPhaseChange { _, phase in
                     isBrowsing = phase == .tracking || phase == .interacting || phase == .decelerating
-                    if isBrowsing { returnTask?.cancel(); userMoved = true }
-                    else if phase == .idle {
-                        // A flick or a swipe that came to rest on another cover plays that one.
-                        if userMoved, entries.indices.contains(focused), focused != current {
-                            userMoved = false
-                            music.jump(to: entries[focused].range.lowerBound)
-                        } else {
-                            userMoved = false
-                            scheduleReturn()
-                        }
-                    }
+                    if isBrowsing { returnTask?.cancel() } else if phase == .idle { scheduleReturn() }
                 }
                 .simultaneousGesture(
                     SpatialTapGesture(coordinateSpace: .local).onEnded { value in
@@ -321,11 +304,6 @@ private struct CoverFlowCovers: View {
                             // Cards farther from the middle also sit a little darker, as if further from the light.
                             .brightness(-0.14 * CoverFlowLayout.smoothstep(abs(distance) / 2))
                             .opacity(slot.opacity)
-                            #if os(visionOS)
-                            // The layout's depth, as lift: the middle card comes toward the viewer and the cards beside it
-                            // stay at the window's plane. Never behind it, or the window's own glass hides the card.
-                            .offset(z: (CoverFlowLayout.maxDepth - slot.depth) * card.width * 0.5)
-                            #endif
                             .position(x: geometry.size.width / 2 + slot.x * card.width, y: centerY)
                             .zIndex(-abs(distance))
                             .accessibilityHidden(true)

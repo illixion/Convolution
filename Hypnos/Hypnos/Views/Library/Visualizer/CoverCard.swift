@@ -2,8 +2,7 @@
  Hypnos - Music visualizer: one album as a card.
 
  The cover with the album and its artist under it, on a pane of glass: what Cover Flow shows for each album of the
- queue. The flat view lays these out itself; the visionOS volume stands each one in the room as a view attachment,
- so the glass is the system's. Everything is sized from the width of the artwork, so one card serves both.
+ queue. The view lays these out itself. Everything is sized from the width of the artwork, so one card scales with the window.
  */
 
 #if !os(tvOS)
@@ -18,10 +17,6 @@ struct CoverCard: View {
     /// How much of the album and artist caption shows: only the cover in front is captioned, or the labels of
     /// covers fanned over each other would overprint.
     var captionOpacity: Double = 1
-    /// Whether the pane is the system's glass (visionOS). Only for a card that stands in the room as its own view
-    /// attachment: the system draws glass as a flat panel and ignores `rotation3DEffect`, so a card the flat
-    /// Cover Flow turns would keep a straight slab behind its tilted cover.
-    var usesSystemGlass = false
 
     /// The card's size for artwork `side` points wide, which is what lays it out before it is drawn.
     static func size(side: CGFloat) -> CGSize { CGSize(width: side * 1.12, height: side * 1.42) }
@@ -59,22 +54,14 @@ struct CoverCard: View {
     private var glass: some View {
         let shape = RoundedRectangle(cornerRadius: corner, style: .continuous)
         #if os(visionOS)
-        if usesSystemGlass {
-            Color.clear.glassBackgroundEffect(in: shape)
-        } else {
-            tintedPane(shape)
-        }
+        Color.clear.glassBackgroundEffect(in: shape)
         #else
-        tintedPane(shape)
-        #endif
-    }
-
-    /// A dark base first, so a card turned behind this one is hidden by it rather than showing through.
-    private func tintedPane(_ shape: RoundedRectangle) -> some View {
+        // A dark base first, so a card turned behind this one is hidden by it rather than showing through.
         shape
             .fill(Color(white: 0.11))
             .overlay(shape.fill(LinearGradient(colors: [.white.opacity(0.16), .white.opacity(0.06)], startPoint: .top, endPoint: .bottom)))
             .overlay(shape.strokeBorder(.white.opacity(0.2), lineWidth: 1))
+        #endif
     }
 }
 
