@@ -511,6 +511,12 @@ private struct MusicMiniPlayerOptions: View {
                     .foregroundStyle(music.isShuffled ? Color.accentColor : .primary)
             }
             .accessibilityLabel(music.isShuffled ? "Turn Shuffle Off" : "Turn Shuffle On")
+            Button { music.toggleRepeat() } label: {
+                Image(systemName: music.repeatMode == .one ? "repeat.1" : "repeat")
+                    .foregroundStyle(music.repeats ? Color.accentColor : .primary)
+            }
+            .accessibilityLabel("Repeat")
+            .accessibilityValue(music.repeatMode == .off ? "Off" : music.repeatMode == .all ? "All" : "One")
             MusicAudioOptionsMenu(music: music)
             Button { music.stop() } label: { Image(systemName: "stop.fill") }
                 .accessibilityLabel("Stop Playback")
@@ -521,6 +527,15 @@ private struct MusicMiniPlayerOptions: View {
     private var compact: some View {
         Menu {
             Button(music.isShuffled ? "Turn Shuffle Off" : "Turn Shuffle On", systemImage: "shuffle") { music.toggleShuffle() }
+            Button {
+                music.toggleRepeat()
+            } label: {
+                switch music.repeatMode {
+                case .off: Label("Repeat All", systemImage: "repeat")
+                case .all: Label("Repeat One", systemImage: "repeat.1")
+                case .one: Label("Turn Repeat Off", systemImage: "repeat")
+                }
+            }
             Picker("Audio", selection: Binding(get: { music.audioMode }, set: { music.setAudioMode($0) })) {
                 ForEach(JellyfinMusicAudioMode.allCases) { Label($0.title, systemImage: $0.symbol).tag($0) }
             }
