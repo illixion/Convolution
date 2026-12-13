@@ -60,8 +60,6 @@ struct MusicMiniPlayerWindowView: View {
             }
             .accessibilityLabel(favorite ? "Remove from Favorites" : "Favorite")
             MusicStarsMenu(item: current).labelStyle(.iconOnly)
-            Button { MusicVisualizerView.open(using: openWindow) } label: { Image(systemName: "sparkles") }
-                .accessibilityLabel("Visualizer")
             Button { showsQueue.toggle() } label: { Image(systemName: "list.bullet") }
                 .accessibilityLabel("Up Next")
                 .popover(isPresented: $showsQueue) {

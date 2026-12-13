@@ -137,7 +137,7 @@ struct MusicLinkText: View {
                 Text(text)
                     .underline(hovering)
                     .lineLimit(1)
-                    .contentShape(Rectangle().inset(by: -6))
+                    .contentShape(Rectangle().inset(by: -2))
             }
             .buttonStyle(MusicLinkButtonStyle())
             #if !os(tvOS)

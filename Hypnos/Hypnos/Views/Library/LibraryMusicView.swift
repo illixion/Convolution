@@ -459,6 +459,10 @@ private struct MusicCollectionView: View {
                             .transition(.opacity)
                     }
                     .animation(.smooth(duration: 0.28), value: listing.request)
+                    // Below the albums: every song by the artist, folded away until it is wanted.
+                    if let container, container.Type == "MusicArtist", request.search.isEmpty {
+                        MusicArtistAllSongs(artist: container).id(container.id)
+                    }
                 }
                 .id(Self.topID)
                 .padding(24)

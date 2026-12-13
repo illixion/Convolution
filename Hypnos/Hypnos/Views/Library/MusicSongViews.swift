@@ -58,7 +58,7 @@ struct MusicSongRow: View {
                 }
             }
             // The row plays; the names inside it are links of their own, which a Button around the row would swallow.
-            .contentShape(Rectangle())
+            .musicRowGaze()
             .onTapGesture { music.play(song, from: list, at: position) }
             .accessibilityElement(children: .contain)
             .accessibilityLabel(song.Name)
@@ -90,7 +90,7 @@ struct MusicSongRow: View {
                 #endif
             }
         }
-        .padding(.vertical, 8)
+        .padding(.vertical, 4)
         .overlay(alignment: .bottom) { Divider() }
         .contextMenu { MusicItemMenu(item: song) }
         // A heart, the playing marker and Edit's buttons settle in rather than appear.
@@ -139,6 +139,25 @@ struct MusicSongRow: View {
                     }
                 }
         }
+    }
+}
+
+extension View {
+    /// Makes the whole of a song row (cover, title and the empty space to its right) one gaze target. A row's
+    /// tap is a gesture, not a Button, so visionOS has nothing to highlight, and the artist and album links inside
+    /// it (which do have a highlight) took every look. With this the row lights up wherever the eyes land on it
+    /// and a link still takes over when they land on the link's own text. Two points high so the highlight clears
+    /// the text; no sideways padding, which would knock the songs table's columns out of line with its header.
+    @ViewBuilder
+    func musicRowGaze() -> some View {
+        #if os(visionOS) || os(iOS)
+        padding(.vertical, 4)
+            .contentShape(.interaction, Rectangle())
+            .contentShape(.hoverEffect, .rect(cornerRadius: 10))
+            .hoverEffect(.highlight)
+        #else
+        padding(.vertical, 4).contentShape(Rectangle())
+        #endif
     }
 }
 

@@ -195,7 +195,7 @@ struct MusicUpNextList: View {
                         }
                     }
                     // A tap plays the row; its artist is a link of its own, which a Button around it would swallow.
-                    .contentShape(Rectangle())
+                    .musicRowGaze()
                     .onTapGesture { music.jump(to: index) }
                     .accessibilityElement(children: .contain)
                     .accessibilityLabel(track.Name)
@@ -333,51 +333,71 @@ private struct MusicLyricsLines: View {
 
 // MARK: - Audio options and the mini player
 
+/// Speaker Mode / Music Mode, as the items of a menu.
+struct MusicAudioModeItems: View {
+    let music: JellyfinMusicSession
+
+    var body: some View {
+        ForEach(JellyfinMusicAudioMode.allCases) { mode in
+            Button {
+                music.setAudioMode(mode)
+            } label: {
+                Label(mode.title, systemImage: music.audioMode == mode ? "checkmark" : mode.symbol)
+            }
+        }
+    }
+}
+
+/// Sound Check, crossfade, the equalizer and head-locked audio, as the items of a menu. The Edit Equalizer sheet
+/// belongs to whoever hosts the menu (a sheet inside a menu's own content is dropped), so it is a binding.
+struct MusicAudioTuningItems: View {
+    let music: JellyfinMusicSession
+    @Binding var showsEQEditor: Bool
+    @Bindable private var eq = AudioEQ.shared
+
+    var body: some View {
+        Toggle("Sound Check", systemImage: "speaker.wave.2", isOn: Binding(get: { music.soundCheck }, set: { music.setSoundCheck($0) }))
+        MusicCrossfadeMenu(music: music)
+        Divider()
+        Toggle("Equalizer", systemImage: "slider.vertical.3", isOn: Binding(get: { eq.settings.enabled }, set: { eq.setEnabled($0) }))
+        Menu("Equalizer Preset") {
+            ForEach(EQPreset.builtIns + eq.customPresets) { preset in
+                Toggle(preset.name, isOn: Binding(get: { eq.matches(preset) }, set: { _ in eq.apply(preset) }))
+            }
+        }
+        #if !os(tvOS)
+        Button { showsEQEditor = true } label: { Label("Edit Equalizer…", systemImage: "slider.horizontal.3") }
+        #endif
+        // Why the equalizer isn't shaping this song, when it isn't (a stream it couldn't read).
+        if let note = AudioEQ.explanation(for: music.eqResult) { Text(note) }
+        #if os(visionOS)
+        Divider()
+        Button {
+            music.toggleHeadLocked()
+        } label: {
+            Label("Head-Locked Audio", systemImage: music.headLocked ? "checkmark" : "headphones")
+        }
+        #endif
+    }
+}
+
 struct MusicAudioOptionsMenu: View {
     let music: JellyfinMusicSession
-    @Bindable private var eq = AudioEQ.shared
     @State private var showsEQEditor = false
 
     var body: some View {
         Menu {
-            ForEach(JellyfinMusicAudioMode.allCases) { mode in
-                Button {
-                    music.setAudioMode(mode)
-                } label: {
-                    Label(mode.title, systemImage: music.audioMode == mode ? "checkmark" : mode.symbol)
-                }
-            }
+            MusicAudioModeItems(music: music)
             Divider()
-            Toggle("Sound Check", systemImage: "speaker.wave.2", isOn: Binding(get: { music.soundCheck }, set: { music.setSoundCheck($0) }))
-            MusicCrossfadeMenu(music: music)
-            Divider()
-            Toggle("Equalizer", systemImage: "slider.vertical.3", isOn: Binding(get: { eq.settings.enabled }, set: { eq.setEnabled($0) }))
-            Menu("Equalizer Preset") {
-                ForEach(EQPreset.builtIns + eq.customPresets) { preset in
-                    Toggle(preset.name, isOn: Binding(get: { eq.matches(preset) }, set: { _ in eq.apply(preset) }))
-                }
-            }
-            #if !os(tvOS)
-            Button { showsEQEditor = true } label: { Label("Edit Equalizer…", systemImage: "slider.horizontal.3") }
-            #endif
-            // Why the equalizer isn't shaping this song, when it isn't (a stream it couldn't read).
-            if let note = AudioEQ.explanation(for: music.eqResult) { Text(note) }
-            #if os(visionOS)
-            Divider()
-            Button {
-                music.toggleHeadLocked()
-            } label: {
-                Label("Head-Locked Audio", systemImage: music.headLocked ? "checkmark" : "headphones")
-            }
-            #endif
+            MusicAudioTuningItems(music: music, showsEQEditor: $showsEQEditor)
         } label: {
             Image(systemName: music.audioMode.symbol)
         }
         .accessibilityLabel(Text("Audio options: \(music.audioMode.title)", comment: "Accessibility; the argument is an audio mode"))
         .help("Speaker Mode mixes with other audio. Music Mode takes audio focus and enables system playback controls.")
-        .onAppear { eq.reloadPresets() }
+        .onAppear { AudioEQ.shared.reloadPresets() }
         #if !os(tvOS)
-        .sheet(isPresented: $showsEQEditor, onDismiss: { eq.reloadPresets() }) { AudioEQEditorSheet() }
+        .sheet(isPresented: $showsEQEditor, onDismiss: { AudioEQ.shared.reloadPresets() }) { AudioEQEditorSheet() }
         #endif
     }
 }
@@ -559,8 +579,6 @@ private struct MusicMiniPlayerOptions: View {
             MusicOutputPickerButton(compact: true)
             Button { openWindow(id: MusicMiniPlayerWindowView.windowID) } label: { Image(systemName: "pip.enter") }
                 .accessibilityLabel("Open Mini Player")
-            Button { MusicVisualizerView.open(using: openWindow) } label: { Image(systemName: "sparkles") }
-                .accessibilityLabel("Visualizer")
             #endif
             Button { music.toggleShuffle() } label: {
                 Image(systemName: "shuffle")
@@ -573,15 +591,17 @@ private struct MusicMiniPlayerOptions: View {
             }
             .accessibilityLabel("Repeat")
             .accessibilityValue(music.repeatMode == .off ? "Off" : music.repeatMode == .all ? "All" : "One")
-            MusicAudioOptionsMenu(music: music)
             Button { music.stop() } label: { Image(systemName: "stop.fill") }
                 .accessibilityLabel("Stop Playback")
+            // The song's album and artist, Cover Flow and the audio mode: what the row has no room for as buttons.
+            MusicPlayerMoreMenu(music: music)
         }
     }
 
     #if os(iOS)
     private var compact: some View {
         Menu {
+            MusicCurrentGoToItems(music: music)
             Button(music.isShuffled ? "Turn Shuffle Off" : "Turn Shuffle On", systemImage: "shuffle") { music.toggleShuffle() }
             Button {
                 music.toggleRepeat()
