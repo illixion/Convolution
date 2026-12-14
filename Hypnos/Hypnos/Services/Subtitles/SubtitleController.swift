@@ -482,6 +482,22 @@ final class SubtitleController {
     /// The parsed cues of `selected`, once fetched.
     private(set) var cues: RAVESubtitleTrack?
     private(set) var isFetching = false
+    /// What is making the viewer wait, for the badge in the picture's corner:
+    /// AI captions getting ready (a model downloading or compiling), a
+    /// subtitle track being fetched (a Jellyfin stream or whole file), the
+    /// speaker model downloading. Nil when nothing is.
+    var activity: SubtitleActivity? {
+        if let wait = generated.activity {
+            return SubtitleActivity(title: wait.title, fraction: wait.fraction)
+        }
+        if isFetching, selected != nil {
+            return SubtitleActivity(title: String(localized: "Loading subtitles…", comment: "Badge in the picture's corner while a subtitle track is fetched"), fraction: nil)
+        }
+        if let progress = RAVESpeakerModel.shared.progress {
+            return SubtitleActivity(title: String(localized: "Downloading speaker labels", comment: "Badge in the picture's corner while the speaker model downloads"), fraction: progress)
+        }
+        return nil
+    }
     private(set) var error: String?
     /// Seconds; positive shows each cue later.
     var delay: Double = 0

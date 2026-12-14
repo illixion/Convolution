@@ -237,6 +237,47 @@ struct SubtitleDelayControl: View {
     #endif
 }
 
+/// A wait the viewer should see, and how far along it is when that is known.
+struct SubtitleActivity: Equatable {
+    var title: String
+    var fraction: Double?
+}
+
+/// A small badge for the picture's corner: a progress bar (or a spinner when
+/// the wait can't be measured) and what is being waited for. The text wraps
+/// rather than being cut off.
+struct SubtitleActivityBadge: View {
+    let activity: SubtitleActivity
+
+    var body: some View {
+        HStack(spacing: 14) {
+            if let fraction = activity.fraction {
+                ProgressView(value: min(1, max(0, fraction)))
+                    #if !os(tvOS)
+                    .progressViewStyle(.linear)
+                    .frame(width: 90)
+                    #else
+                    .frame(width: 140)
+                    #endif
+            } else {
+                ProgressView()
+            }
+            Text(activity.title)
+                .font(.callout.weight(.medium))
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.horizontal, 18)
+        .padding(.vertical, 12)
+        .frame(maxWidth: 560, alignment: .leading)
+        .background(.black.opacity(0.65), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .foregroundStyle(.white)
+        .padding(32)
+        .accessibilityElement(children: .combine)
+        .allowsHitTesting(false)
+    }
+}
+
 struct SubtitleOverlay: View {
     let controller: SubtitleController
     var pictureAspect: CGFloat?
@@ -249,6 +290,13 @@ struct SubtitleOverlay: View {
             controller.cueTime(forFilmTime: filmTime())
         }
         .subtitleStyled()
+        .overlay(alignment: .topTrailing) {
+            if let activity = controller.activity {
+                SubtitleActivityBadge(activity: activity)
+                    .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.25), value: controller.activity)
     }
 }
 

@@ -1007,10 +1007,10 @@ private struct TVAVPlayerViewControllerRepresentable: UIViewControllerRepresenta
                 UIAction(title: "Off", state: selected == nil ? .on : .off) { _ in subtitles.select(nil) },
             ]
             if subtitles.canGenerate {
-                let status = subtitles.generated.status
-                let title = subtitles.generated.isBuffering ? "AI Captions (Buffering…)"
-                    : status.isEmpty ? "AI Captions" : "AI Captions (\(status))"
-                items.append(UIAction(title: title,
+                // The state goes in the subtitle line: in the title it ran off the menu.
+                let status = subtitles.generated.isBuffering ? "Buffering…" : subtitles.generated.status
+                let detail = subtitles.generated.enabled && status != "AI captions" && !status.isEmpty ? status : nil
+                items.append(UIAction(title: "AI Captions", subtitle: detail,
                     state: subtitles.generated.enabled ? .on : .off) { _ in subtitles.selectGenerated() })
                 // The menu used to say only "failed"; the reason is what lets a person act on it.
                 if let reason = subtitles.generated.error {
@@ -1200,6 +1200,21 @@ private final class CaptionQueuePlayer: AVQueuePlayer, @unchecked Sendable {
         if !analysisHeld { super.playImmediately(atRate: rate) }
     }
     override func pause() { wantsPlayback = false; super.pause() }
+    /// AVKit can pause with `rate = 0` or `setRate` rather than `pause()`; that
+    /// is the viewer's pause too, and releasing a caption hold must not undo it.
+    override var rate: Float {
+        get { super.rate }
+        set {
+            wantsPlayback = newValue > 0
+            if analysisHeld, newValue > 0 { return }
+            super.rate = newValue
+        }
+    }
+    override func setRate(_ rate: Float, time itemTime: CMTime, atHostTime hostClockTime: CMTime) {
+        wantsPlayback = rate > 0
+        if analysisHeld, rate > 0 { return }
+        super.setRate(rate, time: itemTime, atHostTime: hostClockTime)
+    }
     func setAnalysisBuffering(_ held: Bool) {
         analysisHeld = held
         if held { super.pause() }

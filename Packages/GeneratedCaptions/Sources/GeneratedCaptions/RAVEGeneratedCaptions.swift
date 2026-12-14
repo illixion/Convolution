@@ -40,6 +40,19 @@ public final class RAVEGeneratedCaptions {
     /// Readiness relative to the 2.5-second normal resume target.
     public private(set) var lookaheadProgress = 0.0
     public private(set) var enabled = false
+    /// Long waits the viewer should see: a model downloading or compiling for
+    /// this device (minutes the first time), the buffering hold. `fraction` is
+    /// nil when the wait has no measurable progress.
+    public struct Activity: Equatable, Sendable {
+        public var title: String
+        public var fraction: Double?
+    }
+    /// Progress of the speech model's download, when one runs.
+    private var setupFraction: Double?
+    public var activity: Activity? {
+        guard enabled, error == nil, !status.isEmpty, status != "AI captions" else { return nil }
+        return Activity(title: status, fraction: setupFraction ?? (isBuffering ? lookaheadProgress : nil))
+    }
     public var onChange: (() -> Void)?
     /// Host preserves user play/pause intent while applying this hold.
     public var onBuffering: ((Bool) -> Void)?
@@ -70,6 +83,11 @@ public final class RAVEGeneratedCaptions {
     private var lastProgress = Date.now
     private var progressMark = 0.0
     private var audioHasArrived = false
+    /// Parakeet's first result waits on Core ML compiling its models for this
+    /// device, which takes much longer than Apple's recognizer ever does.
+    private var usesParakeet = false
+    private var analysisBaseline: Double?
+    private var analysisHasMoved = false
     private var holdsSpeakerModel = false
     private var generation = UUID()
     public init() {}
@@ -124,30 +142,63 @@ public final class RAVEGeneratedCaptions {
         task = Task { [weak self] in
             guard let self else { return }
             do {
-                guard SpeechTranscriber.isAvailable else {
-                    onDiagnostic?("AI captions: SpeechTranscriber is not available on this device")
-                    throw CaptionFailure("This device can't run on-device speech recognition, so AI captions aren't available on it.")
-                }
-                guard let supported = await SpeechTranscriber.supportedLocale(equivalentTo: locale) else {
+                // Apple's recognizer where the device has it; Parakeet (FluidAudio,
+                // models in Caches) where it doesn't, as on an Apple TV 4K of the
+                // A12 generation, or for a language Apple lacks.
+                let parakeetPlan = ParakeetPlan.plan(for: locale)
+                var appleTranscriber: SpeechTranscriber?
+                if SpeechTranscriber.isAvailable,
+                   let supported = await SpeechTranscriber.supportedLocale(equivalentTo: locale) {
+                    let candidate = SpeechTranscriber(locale: supported, transcriptionOptions: [],
+                        reportingOptions: [.volatileResults], attributeOptions: [.audioTimeRange])
+                    if let request = try await AssetInventory.assetInstallationRequest(supporting: [candidate]) {
+                        status = "Downloading speech language…"
+                        onDiagnostic?("AI captions: downloading the speech language")
+                        do { try await request.downloadAndInstall() }
+                        catch is CancellationError { throw CancellationError() }
+                        catch {
+                            onDiagnostic?("AI captions: speech language download failed (code \((error as NSError).code))")
+                            throw CaptionFailure("The speech language couldn't be downloaded (\(error.localizedDescription)). Check the connection and storage, then try again.")
+                        }
+                    }
+                    onDiagnostic?("AI captions: speech language ready")
+                    appleTranscriber = candidate
+                } else if parakeetPlan == nil {
+                    if !SpeechTranscriber.isAvailable {
+                        onDiagnostic?("AI captions: SpeechTranscriber is not available on this device")
+                        throw CaptionFailure("This device can't run Apple's on-device speech recognition, and no other speech model covers this language.")
+                    }
                     onDiagnostic?("AI captions: no supported speech locale for the requested language")
                     throw CaptionFailure("On-device speech recognition doesn't support this language. Choose another in Settings → AI Captions.")
                 }
-                let transcriber = SpeechTranscriber(locale: supported, transcriptionOptions: [],
-                    reportingOptions: [.volatileResults], attributeOptions: [.audioTimeRange])
-                if let request = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
-                    status = "Downloading speech language…"
-                    onDiagnostic?("AI captions: downloading the speech language")
-                    do { try await request.downloadAndInstall() }
-                    catch is CancellationError { throw CancellationError() }
+                var parakeet: ParakeetRecognizer?
+                if appleTranscriber == nil, let plan = parakeetPlan {
+                    onDiagnostic?("AI captions: Apple speech is unavailable here; using \(plan.label)")
+                    status = "Downloading speech model…"
+                    do {
+                        parakeet = try await ParakeetRecognizer.load(plan) { label, fraction in
+                            Task { @MainActor [weak self] in
+                                guard let self, self.generation == token else { return }
+                                self.status = label
+                                self.setupFraction = fraction
+                            }
+                        }
+                    } catch is CancellationError { throw CancellationError() }
                     catch {
-                        onDiagnostic?("AI captions: speech language download failed (code \((error as NSError).code))")
-                        throw CaptionFailure("The speech language couldn't be downloaded (\(error.localizedDescription)). Check the connection and storage, then try again.")
+                        onDiagnostic?("AI captions: speech model failed to load (code \((error as NSError).code))")
+                        throw CaptionFailure("The speech model couldn't be downloaded or loaded (\(error.localizedDescription)). It needs a network connection and free storage the first time.")
                     }
+                    setupFraction = nil
+                    status = "Preparing AI captions…"
+                    onDiagnostic?("AI captions: speech model ready")
                 }
-                onDiagnostic?("AI captions: speech language ready")
+                let transcriber = appleTranscriber
                 try Task.checkCancellation()
                 guard generation == token, isCurrent() else { return }
-                let worker = CaptionWorker(transcriber: transcriber)
+                let worker: CaptionWorker
+                if let transcriber { worker = CaptionWorker(transcriber: transcriber) }
+                else if let parakeet { worker = CaptionWorker(parakeet: parakeet) }
+                else { throw CaptionFailure("No speech recognizer is available.") }
                 self.worker = worker
                 defer { Task { await worker.cancel() } }
                 let begin = max(0, position())
@@ -163,6 +214,8 @@ public final class RAVEGeneratedCaptions {
                 try Task.checkCancellation()
                 setBuffering(true)
                 let resultTask = Task {
+                    // Parakeet's words come through the worker's own feed.
+                    guard let transcriber else { return }
                     do {
                         for try await result in transcriber.results {
                             try Task.checkCancellation()
@@ -179,12 +232,20 @@ public final class RAVEGeneratedCaptions {
                 defer { resultTask.cancel() }
                 var previous = position()
                 var lastWall = Date.now
+                // Whether the player was running during the stretch since the
+                // last check. A recognizer pass can take seconds while playback
+                // is held, and the hold is released only at the end of it: asking
+                // `playing()` at the next check would expect the playhead to have
+                // moved all that time and read the standstill as a seek.
+                var playedSince = playing()
                 lastProgress = .now; progressMark = 0; audioHasArrived = false
+                usesParakeet = parakeet != nil; analysisBaseline = nil; analysisHasMoved = false
                 var reportedAudio = false
                 var reportedFrontPair = false
                 while !Task.isCancelled, generation == token, isCurrent() {
                     if source != nil, let audioGroup,
                        item?.currentMediaSelection.selectedMediaOption(in: audioGroup) != audioOption {
+                        onDiagnostic?("AI captions: restarting, the audio selection changed")
                         start(); return
                     }
                     // A file reader is tied to one track. Follow an audio
@@ -192,17 +253,20 @@ public final class RAVEGeneratedCaptions {
                     if followsAudioTrack, item?.tracks.first(where: {
                         $0.isEnabled && $0.assetTrack?.mediaType == .audio
                     })?.assetTrack?.trackID != selectedAudioTrackID {
+                        onDiagnostic?("AI captions: restarting, the audio track changed")
                         start(); return
                     }
                     let now = position()
                     let elapsed = Date.now.timeIntervalSince(lastWall)
                     // Compare elapsed media time, not a fixed threshold: fast
                     // playback and a busy main thread must not look like seeks.
-                    let expected = previous + elapsed * (playing() ? speed() : 0)
+                    let expected = previous + elapsed * (playedSince ? speed() : 0)
                     if now < previous - 0.25 || abs(now - expected) > max(0.75, elapsed * 0.5) {
+                        onDiagnostic?("AI captions: restarting, the playhead jumped (moved \(String(format: "%.2f", now - previous)) s, expected \(String(format: "%.2f", expected - previous)) s in \(String(format: "%.2f", elapsed)) s, playing \(playing()))")
                         start(); return
                     }
                     previous = now; lastWall = .now
+                    playedSince = playing()
                     let state = try await worker.advance(playhead: now, rate: speed(), duration: duration())
                     try Task.checkCancellation()
                     guard generation == token else { return }
@@ -222,6 +286,8 @@ public final class RAVEGeneratedCaptions {
                         audioHasArrived = true
                         onDiagnostic?("AI captions: decoded audio arriving")
                     }
+                    if analysisBaseline == nil { analysisBaseline = state.readyThrough }
+                    if state.readyThrough > (analysisBaseline ?? 0) + 0.01 { analysisHasMoved = true }
                     noteProgress(audio: state.audioThrough, analysis: state.readyThrough)
                     analysisBufferedSeconds = max(0, state.readyThrough - now)
                     lookaheadProgress = min(1, analysisBufferedSeconds / max(0.25, policy.resumeSeconds * max(0.25, speed())))
@@ -273,7 +339,7 @@ public final class RAVEGeneratedCaptions {
         }
         bufferingItem = nil
         originalForwardBufferDuration = nil
-        captions = []; status = ""; error = nil
+        captions = []; status = ""; error = nil; setupFraction = nil
         audioBufferedSeconds = 0; analysisBufferedSeconds = 0; lookaheadProgress = 0
         setBuffering(false)
         onChange?()
@@ -290,7 +356,10 @@ public final class RAVEGeneratedCaptions {
     /// first audio can take a while (a remux decodes DTS or TrueHD and reads
     /// the file over the network, on hardware slower than a headset), later
     /// stalls are shorter.
-    private var stallLimit: TimeInterval { audioHasArrived ? 20 : 45 }
+    private var stallLimit: TimeInterval {
+        if usesParakeet { return analysisHasMoved ? 30 : 180 }
+        return audioHasArrived ? 20 : 45
+    }
 
     /// Why the hold should give up, or nil while it is still worth waiting.
     private func stallMessage() -> String? {
@@ -354,8 +423,9 @@ actor CaptionWorker {
         /// The centre channel is empty, so the front pair carries the speech.
         var frontPairDialogue = false
     }
-    private let transcriber: SpeechTranscriber
-    private let analyzer: SpeechAnalyzer
+    private let transcriber: SpeechTranscriber?
+    private let analyzer: SpeechAnalyzer?
+    private var parakeet: ParakeetRecognizer?
     private var continuation: AsyncStream<AnalyzerInput>.Continuation?
     private var analysisTask: Task<Void, Error>?
     private var reader: AVAssetReader?
@@ -388,11 +458,24 @@ actor CaptionWorker {
         self.transcriber = transcriber
         analyzer = SpeechAnalyzer(modules: [transcriber])
     }
+    init(parakeet: ParakeetRecognizer) {
+        AppLogger.minimumLevel = .fault
+        AppLogger.mirrorsToConsole = false
+        transcriber = nil
+        analyzer = nil
+        self.parakeet = parakeet
+    }
     func prepare(asset: AVAsset?, item: AVPlayerItem?, start: Double, speakerModel: URL?,
                  selectedAudioTrackID: CMPersistentTrackID?, external: RAVECaptionAudioSource? = nil) async throws {
         begin = start; fedThrough = start; analyzedThrough = start
-        guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber]) else {
-            throw CaptionFailure("No supported speech audio format.")
+        let format: AVAudioFormat
+        if let transcriber {
+            guard let best = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber]) else {
+                throw CaptionFailure("No supported speech audio format.")
+            }
+            format = best
+        } else {
+            format = AVAudioFormat(standardFormatWithSampleRate: 16000, channels: 1)!
         }
         speechFormat = format
         if let speakerModel {
@@ -432,17 +515,28 @@ actor CaptionWorker {
             self.reader = reader; self.output = output
         }
         } else { throw CaptionFailure("No readable audio source.") }
-        await analyzer.setVolatileRangeChangedHandler { [weak self] range, _, _ in
-            Task { await self?.noteAnalyzed(range.end.seconds) }
+        if let analyzer {
+            await analyzer.setVolatileRangeChangedHandler { [weak self] range, _, _ in
+                Task { await self?.noteAnalyzed(range.end.seconds) }
+            }
+            let (stream, continuation) = AsyncStream<AnalyzerInput>.makeStream(bufferingPolicy: .bufferingOldest(256))
+            self.continuation = continuation
+            try await analyzer.prepareToAnalyze(in: format)
+            analysisTask = Task { [weak self] in
+                do { _ = try await analyzer.analyzeSequence(stream) }
+                catch { await self?.noteFailure(error.localizedDescription); throw error }
+            }
         }
-        let (stream, continuation) = AsyncStream<AnalyzerInput>.makeStream(bufferingPolicy: .bufferingOldest(256))
-        self.continuation = continuation
-        try await analyzer.prepareToAnalyze(in: format)
-        let analyzer = analyzer
-        analysisTask = Task { [weak self] in
-            do { _ = try await analyzer.analyzeSequence(stream) }
-            catch { await self?.noteFailure(error.localizedDescription); throw error }
+    }
+    /// What Parakeet made of the audio so far: settled words join the final
+    /// ones, the newest guess replaces the last guess.
+    private func apply(_ output: ParakeetRecognizer.Output) {
+        if !output.settled.isEmpty {
+            words += output.settled
+            words.sort { $0.start < $1.start }
         }
+        volatileWords = output.guess
+        analyzedThrough = max(analyzedThrough, output.through)
     }
     func noteFailure(_ message: String) { analysisError = message }
     private func noteAnalyzed(_ time: Double) {
@@ -643,7 +737,8 @@ actor CaptionWorker {
             guard let packet else {
                 if ended {
                     continuation?.finish()
-                    try await analyzer.finalizeAndFinishThroughEndOfInput()
+                    try await analyzer?.finalizeAndFinishThroughEndOfInput()
+                    if let parakeet, let output = try await parakeet.finish() { apply(output) }
                     if let diarizer, let update = try diarizer.finalizeSession() {
                         updateSpeakers(update, origin: speakerOrigin ?? begin)
                     }
@@ -668,8 +763,15 @@ actor CaptionWorker {
             let decodedTime = CMTime(seconds: packet.time, preferredTimescale: 1_000_000_000)
             let speechTime = speechEnd.map { CMTimeMaximum($0, decodedTime) } ?? decodedTime
             speechEnd = speechTime + CMTime(value: Int64(speech.frameLength), timescale: Int32(speechFormat.sampleRate))
-            let input = AnalyzerInput(buffer: speech, bufferStartTime: speechTime)
-            if case .dropped = continuation?.yield(input) { throw CaptionFailure("Speech recognition could not keep up.") }
+            if let parakeet {
+                if let data = speech.floatChannelData {
+                    let audio = Array(UnsafeBufferPointer(start: data[0], count: Int(speech.frameLength)))
+                    if let output = try await parakeet.append(audio, at: packet.time) { apply(output) }
+                }
+            } else {
+                let input = AnalyzerInput(buffer: speech, bufferStartTime: speechTime)
+                if case .dropped = continuation?.yield(input) { throw CaptionFailure("Speech recognition could not keep up.") }
+            }
             if let diarizer {
                 speakerOrigin = speakerOrigin ?? packet.time
                 let origin = speakerOrigin ?? begin
@@ -695,7 +797,8 @@ actor CaptionWorker {
     func cancel() async {
         continuation?.finish(); analysisTask?.cancel()
         reader?.cancelReading()
-        await analyzer.cancelAndFinishNow()
+        await analyzer?.cancelAndFinishNow()
+        await parakeet?.cancel()
     }
     private static func convert(_ input: AVAudioPCMBuffer, to format: AVAudioFormat, converter: inout AVAudioConverter?) throws -> AVAudioPCMBuffer {
         if input.format == format { return input }
