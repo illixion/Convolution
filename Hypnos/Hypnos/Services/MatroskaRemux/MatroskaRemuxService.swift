@@ -239,6 +239,7 @@ final class MatroskaRemuxService: Sendable {
             var options = RemuxOptions()
             options.audioDecoding = Self.audioDecoding
             options.stableAudio = stableAudio
+            options.stableAudioProcessor = Self.mlStableAudioProcessor()
             options.dolbyVisionConversion = Self.dolbyVisionConversion
             options.dropsDolbyVisionRPUs = Self.dropsDolbyVisionRPUs
             options.videoDecoding = Self.videoDecoding

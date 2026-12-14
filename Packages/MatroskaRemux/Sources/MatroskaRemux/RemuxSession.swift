@@ -74,6 +74,10 @@ public struct RemuxOptions: Sendable {
     /// Whether each decoded track is offered a second time levelled around
     /// its dialogue (`StableAudio.swift`), and whether that copy plays first.
     public var stableAudio: StableAudioMode = .off
+    /// Optional custom Stable Audio processor (e.g. ML speech separation).
+    /// Returns `true` when it processed `channels` in place; `false` falls back
+    /// to `StableAudio.process`.
+    public var stableAudioProcessor: (@Sendable (_ channels: inout [[Float]], _ sampleRate: Int) -> Bool)?
     /// An RPU converter: with one, Dolby Vision profile 7 plays as profile
     /// 8.1 instead of as its HDR10 base layer (`DolbyVisionConversion.swift`).
     public var dolbyVisionConversion: RemuxDolbyVisionConversion?
@@ -964,9 +968,10 @@ public actor RemuxSession {
             let primingFrames = priming
             let channels = plan.channels
             let stableRate = plan.stable ? plan.sampleRate : nil
+            let stableAudioProcessor = options.stableAudioProcessor
             frames = await Task.detached(priority: .userInitiated) {
                 Self.transcoded(sourceFrames, priming: primingFrames, with: transcode, channels: channels,
-                                stable: stableRate)
+                                stable: stableRate, stableAudioProcessor: stableAudioProcessor)
             }.value
         }
 
@@ -1016,7 +1021,8 @@ public actor RemuxSession {
     /// With `stable` (the sample rate), the decoded audio, priming and
     /// all, goes through `StableAudio` first.
     static func transcoded(_ frames: [AudioFrame], priming: [AudioFrame], with transcode: AudioTranscode,
-                           channels: Int, stable: Int? = nil) -> [AudioFrame] {
+                           channels: Int, stable: Int? = nil,
+                           stableAudioProcessor: (@Sendable (_ channels: inout [[Float]], _ sampleRate: Int) -> Bool)? = nil) -> [AudioFrame] {
         let start = frames[0].time
         let last = frames[frames.count - 1]
         let span = Int(last.time + Int64(last.samples) - start)
@@ -1042,7 +1048,10 @@ public actor RemuxSession {
                         var planar = (0 ..< channels).map { c in
                             (0 ..< available).map { Float(decoded[$0 * decodedChannels + order[c]]) / 8_388_608 }
                         }
-                        StableAudio.process(&planar, sampleRate: sampleRate)
+                        if let custom = stableAudioProcessor, custom(&planar, sampleRate) {
+                        } else {
+                            StableAudio.process(&planar, sampleRate: sampleRate)
+                        }
                         for i in 0 ..< take {
                             let d = (to + i) * channels
                             for c in 0 ..< channels {

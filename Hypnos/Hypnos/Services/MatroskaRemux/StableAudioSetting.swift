@@ -18,13 +18,36 @@
 
 import Foundation
 import MatroskaRemux
+import os
+import RAVEMedia
 
 enum StableAudioSetting {
     static let key = "video.stableAudioOn"
+    static let useMLKey = "video.stableAudioUseML"
+    static let duckingDBKey = "video.stableAudioDuckingDB"
 
     static var isOn: Bool {
         get { HypnosDefaults.store.bool(forKey: key) }
         set { HypnosDefaults.store.set(newValue, forKey: key) }
+    }
+
+    static var useML: Bool {
+        get {
+            HypnosDefaults.store.object(forKey: useMLKey) as? Bool ?? true
+        }
+        set {
+            HypnosDefaults.store.set(newValue, forKey: useMLKey)
+        }
+    }
+
+    static var duckingDB: Float {
+        get {
+            let v = HypnosDefaults.store.object(forKey: duckingDBKey) as? Float
+            return v ?? 10.0
+        }
+        set {
+            HypnosDefaults.store.set(newValue, forKey: duckingDBKey)
+        }
     }
 }
 
@@ -43,5 +66,36 @@ extension MatroskaRemuxService {
     /// first.
     static var stableAudioMode: StableAudioMode {
         StableAudioSetting.isOn ? .preferred : .offered
+    }
+
+    /// Core ML speech-separation processor for MatroskaRemux `(Stable)` segments
+    /// when AI Speech Separation is enabled and the model is installed.
+    static func mlStableAudioProcessor() -> (@Sendable (_ channels: inout [[Float]], _ sampleRate: Int) -> Bool)? {
+        guard StableAudioSetting.useML,
+              let modelURL = SpeechEnhancementModelManager.compiledModelURL() else {
+            return nil
+        }
+        let duckingDB = StableAudioSetting.duckingDB
+        let state = OSAllocatedUnfairLock<SpeechSeparator?>(initialState: nil)
+        return { channels, sampleRate in
+            guard sampleRate == Int(SpeechSeparator.sampleRate), !channels.isEmpty else {
+                return false
+            }
+            let separator: SpeechSeparator? = state.withLock { cached in
+                if let cached { return cached }
+                let created = try? SpeechSeparator(compiledModelURL: modelURL)
+                cached = created
+                return created
+            }
+            guard let separator else { return false }
+            separator.reset()
+            let lfeIndex = channels.count >= 6 ? 5 : nil
+            do {
+                try separator.processPlanar(&channels, lfeChannelIndex: lfeIndex, bedDuckMaxDB: duckingDB)
+                return true
+            } catch {
+                return false
+            }
+        }
     }
 }

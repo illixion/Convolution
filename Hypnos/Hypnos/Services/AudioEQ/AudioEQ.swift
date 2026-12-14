@@ -32,6 +32,8 @@ enum AudioEQ {
     static let shared: RAVEAudioEQ = {
         let eq = RAVEAudioEQ(defaults: HypnosDefaults.store)
         eq.stableAudioEnabled = StableAudioSetting.isOn
+        eq.stableAudioMLEnabled = StableAudioSetting.useML
+        eq.stableAudioDuckingDB = StableAudioSetting.duckingDB
         eq.streamSource = { item, start in try await StreamEQAudio.reader(item: item, start: start) }
         RAVEMediaPolicy.audioEQ = eq
         return eq

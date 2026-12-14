@@ -5,6 +5,7 @@ import SwiftUI
 /// which has no pointer: there the presets are the control).
 struct AudioEQSettingsSections: View {
     @Bindable private var eq = AudioEQ.shared
+    @State private var speechModels = SpeechEnhancementModelManager.shared
     @State private var showsEditor = false
 
     private var presets: [EQPreset] { EQPreset.builtIns + eq.customPresets }
@@ -36,10 +37,64 @@ struct AudioEQSettingsSections: View {
         } footer: {
             Text("One curve for everything you play: videos, films, music and streams. It is also on each player's bar.")
         }
-        .onAppear { eq.reloadPresets() }
+        .onAppear {
+            eq.reloadPresets()
+            speechModels.refreshStatus()
+        }
         #if !os(tvOS)
         .sheet(isPresented: $showsEditor, onDismiss: { eq.reloadPresets() }) { AudioEQEditorSheet() }
         #endif
+
+        Section {
+            Toggle("AI Speech Separation", isOn: Binding(
+                get: { eq.stableAudioMLEnabled },
+                set: {
+                    eq.stableAudioMLEnabled = $0
+                    StableAudioSetting.useML = $0
+                }
+            ))
+            Picker("Background Attenuation", selection: Binding(
+                get: { Int(eq.stableAudioDuckingDB.rounded()) },
+                set: {
+                    let db = Float($0)
+                    eq.stableAudioDuckingDB = db
+                    StableAudioSetting.duckingDB = db
+                }
+            )) {
+                Text("Subtle (-6 dB)").tag(6)
+                Text("Balanced (-10 dB)").tag(10)
+                Text("Strong (-15 dB)").tag(15)
+            }
+            .disabled(!eq.stableAudioMLEnabled)
+
+            if speechModels.isDownloading {
+                HStack {
+                    Text(speechModels.statusMessage ?? "Downloading…")
+                    Spacer()
+                    if let p = speechModels.downloadProgress {
+                        ProgressView(value: p).frame(width: 80)
+                    } else {
+                        ProgressView()
+                    }
+                }
+            } else if speechModels.isInstalled {
+                LabeledContent("Speech Model", value: "Installed (DeepFilterNet3)")
+                Button("Remove Speech Model", role: .destructive) {
+                    try? speechModels.remove()
+                }
+            } else {
+                Button("Download AI Speech Model (6 MB)") {
+                    Task { await speechModels.download() }
+                }
+            }
+            if let error = speechModels.error {
+                Text(error).font(.caption).foregroundStyle(.red)
+            }
+        } header: {
+            Text("Stable Audio")
+        } footer: {
+            Text("Separates speech from music and effects ahead of playback using Core ML on the Neural Engine, keeping dialogue clear without ducking the whole mix.")
+        }
     }
 }
 

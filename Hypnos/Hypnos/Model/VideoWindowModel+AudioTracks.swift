@@ -308,6 +308,7 @@ extension VideoWindowModel {
         Task {
             guard let group = try? await item.asset.loadMediaSelectionGroup(for: .audible) else {
                 AudioEQ.shared.setStableAudioBypass(false, for: item)
+                await AudioEQ.shared.refreshAttachment(for: item, player: audioPlayer)
                 return
             }
             let options = group.options
@@ -339,6 +340,7 @@ extension VideoWindowModel {
                 let isPrelevelled = stableAudioPairs[target] != nil
                     || rawNames[finalOption]?.hasSuffix(AudioRendition.stableSuffix) == true
                 AudioEQ.shared.setStableAudioBypass(isPrelevelled, for: item)
+                await AudioEQ.shared.refreshAttachment(for: item, player: audioPlayer)
             } else {
                 AudioEQ.shared.setStableAudioBypass(false, for: item)
                 let restore = preStableAudioTrackIndex
@@ -351,6 +353,7 @@ extension VideoWindowModel {
                         AppLogger.videoWindow.info("Stable Audio off: option \(target + 1, privacy: .public) of \(options.count, privacy: .public)")
                     }
                 }
+                await AudioEQ.shared.refreshAttachment(for: item, player: audioPlayer)
             }
         }
     }

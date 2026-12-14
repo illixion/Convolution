@@ -1,3 +1,5 @@
+import AVFoundation
+import RAVEMedia
 import RAVEUI
 import SwiftUI
 
@@ -178,19 +180,49 @@ struct LoopControls: View {
 /// object-audio players (`StableAudioSetting`).
 struct StableAudioToggle: View {
     @Bindable var windowModel: VideoWindowModel
+    @State private var speechModels = SpeechEnhancementModelManager.shared
 
     var body: some View {
-        Toggle(isOn: Binding(get: { windowModel.stableAudioOn },
-                             set: { windowModel.setStableAudio($0); windowModel.startAutoHideTimer() })) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Stable Audio")
-                Text("Clear dialogue, even volume")
-                    .font(.caption).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 6) {
+            Toggle(isOn: Binding(get: { windowModel.stableAudioOn },
+                                 set: { windowModel.setStableAudio($0); windowModel.startAutoHideTimer() })) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Stable Audio")
+                    Text(speechModels.isInstalled && AudioEQ.shared.stableAudioMLEnabled
+                         ? "AI speech separation"
+                         : "Clear dialogue, even volume")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            #if !os(tvOS)
+            .toggleStyle(.switch)
+            #endif
+            .accessibilityHint("Prefers surround when available, brings up quiet dialogue, and evens out loud scenes")
+
+            if windowModel.stableAudioOn && !speechModels.isInstalled {
+                if speechModels.isDownloading {
+                    HStack(spacing: 6) {
+                        ProgressView()
+                            .controlSize(.small)
+                        Text(speechModels.statusMessage ?? "Downloading AI model…")
+                            .font(.caption2).foregroundStyle(.secondary)
+                    }
+                } else {
+                    Button {
+                        windowModel.startAutoHideTimer()
+                        Task {
+                            await speechModels.download()
+                            if let item = windowModel.audioPlayer?.currentItem {
+                                await AudioEQ.shared.refreshAttachment(for: item, player: windowModel.audioPlayer)
+                            }
+                        }
+                    } label: {
+                        Label("Download AI Speech Model (6 MB)", systemImage: "arrow.down.circle")
+                            .font(.caption)
+                    }
+                    .buttonStyle(.borderless)
+                }
             }
         }
-        #if !os(tvOS)
-        .toggleStyle(.switch)
-        #endif
-        .accessibilityHint("Prefers surround when available, brings up quiet dialogue, and evens out loud scenes")
     }
 }
