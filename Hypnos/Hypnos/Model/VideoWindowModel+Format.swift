@@ -22,10 +22,39 @@ import VergenceApple
 
 extension VideoWindowModel {
     /// Looks at the picture once per video, when it hasn't been looked at
-    /// yet: frames from the native player as it plays.
+    /// yet: frames from the native player as it plays. It waits for a few
+    /// seconds of actual playback and for a frame that isn't black, and it
+    /// is never repeated for the same video, not when the player is rebuilt,
+    /// not after a failed look. (It used to retry every 10 s and could take
+    /// the one frame of a paused player: a close-up of a face, paused, read
+    /// as side-by-side 3D and switched the picture, 2026-12-14.)
     func analyzeFormatIfNeeded() {
-        guard formatAnalysis == nil else { return }
+        guard formatAnalysis == nil, !formatCheckDone else { return }
         takeFormatFrames(analyze: true)
+    }
+
+    /// Seconds the picture plays before it is looked at: past an opening
+    /// logo or fade.
+    private static let formatLookDelay = 4.0
+
+    /// Waits until `player` has really played for `formatLookDelay` seconds
+    /// (time paused or buffering doesn't count). False when cancelled or it
+    /// never got there.
+    private func waitForSettledPlayback(_ player: AVPlayer) async -> Bool {
+        var played = 0.0
+        var last = ContinuousClock.now
+        let limit = ContinuousClock.now + .seconds(180)
+        while played < Self.formatLookDelay, ContinuousClock.now < limit {
+            try? await Task.sleep(for: .milliseconds(250))
+            if Task.isCancelled { return false }
+            let now = ContinuousClock.now
+            if player.rate > 0, player.timeControlStatus == .playing {
+                let step = now - last
+                played += Double(step.components.seconds) + Double(step.components.attoseconds) / 1e18
+            }
+            last = now
+        }
+        return played >= Self.formatLookDelay
     }
 
     /// A frame for the 3D panel's preview, when there is none yet (an
@@ -41,18 +70,30 @@ extension VideoWindowModel {
         let name = video.fileName ?? video.title ?? video.streamURL.lastPathComponent
         AppLogger.videoWindow.info("Format: looking at the picture\(analyze ? "" : " (preview only)", privacy: .public)")
         formatAnalysisTask = Task { [weak self] in
-            let sample = await VideoFormatSampler.sample(player, count: analyze ? 4 : 1)
+            // The analysis waits for real playback; a preview for the 3D
+            // panel takes whatever frame is on screen.
+            if analyze {
+                guard let self, await self.waitForSettledPlayback(player) else { return }
+            }
+            let sample = await VideoFormatSampler.sample(player, count: analyze ? 4 : 1, requirePlaying: analyze)
             guard let self, !Task.isCancelled, self.video.identity == identity else { return }
             defer { self.formatAnalysisTask = nil }
             guard let sample else {
-                AppLogger.videoWindow.info("Format: no usable frame to look at; trying again in 10 s")
-                Task { [weak self] in
-                    try? await Task.sleep(for: .seconds(10))
-                    guard let self, self.video.identity == identity else { return }
-                    if analyze { self.analyzeFormatIfNeeded() } else { self.refreshFormatPreview() }
+                if analyze {
+                    // Once only: no second look at a later, unrelated moment.
+                    self.formatCheckDone = true
+                    AppLogger.videoWindow.info("Format: no usable frame to look at; not looking again")
+                } else {
+                    AppLogger.videoWindow.info("Format: no usable frame for the preview; trying again in 10 s")
+                    Task { [weak self] in
+                        try? await Task.sleep(for: .seconds(10))
+                        guard let self, self.video.identity == identity else { return }
+                        self.refreshFormatPreview()
+                    }
                 }
                 return
             }
+            if analyze { self.formatCheckDone = true }
             self.formatPreview = sample.preview
             guard analyze else { return }
             let frames = sample.frames, size = sample.frameSize

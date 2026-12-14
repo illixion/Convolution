@@ -161,6 +161,10 @@ final class VideoWindowModel {
     /// A frame of the video, small, for the 3D panel's preview.
     var formatPreview: CGImage?
     @ObservationIgnored var formatAnalysisTask: Task<Void, Never>?
+    /// The picture of this video has been looked at (or the look failed):
+    /// it is done once, a few seconds into playback, and never again for the
+    /// same video (see `analyzeFormatIfNeeded`).
+    @ObservationIgnored var formatCheckDone = false
     /// The viewer has this VR video around them (View Mode → VR, or on its
     /// own when it opened: `Cinema`'s window host follows it).
     var wantsVR = false
@@ -1565,6 +1569,7 @@ final class VideoWindowModel {
         vrOverride = VRFormatOverrides.shared.format(for: newVideo.identity)
         formatAnalysisTask?.cancel()
         formatAnalysisTask = nil
+        formatCheckDone = false
         formatAnalysis = VideoFormatAnalysisStore.shared.analysis(for: newVideo.identity)
         formatPreview = nil
         startedVRAutomatically = false

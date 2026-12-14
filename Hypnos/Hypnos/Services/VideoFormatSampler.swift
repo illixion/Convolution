@@ -34,13 +34,15 @@ enum VideoFormatSampler {
 
     /// Frames of what `player` plays: up to `count`, at least `spacing` of
     /// video apart, within `timeout`. A paused player gives the one frame on
-    /// screen. Nil when no usable frame came.
+    /// screen, unless `requirePlaying`: the format check wants moving
+    /// pictures, not the single frame a pause happens to show (a close-up of a
+    /// face reads as side by side). Nil when no usable frame came.
     ///
     /// The player may have no item yet (a looping `AVQueuePlayer` gets its
     /// copies once the asset loads) and changes item at every loop seam, so
     /// the output follows whichever item is current.
     static func sample(_ player: AVPlayer, count: Int = 4, spacing: Double = 1.5,
-                       timeout: Duration = .seconds(15)) async -> Sample? {
+                       timeout: Duration = .seconds(15), requirePlaying: Bool = false) async -> Sample? {
         let output = AVPlayerItemVideoOutput(pixelBufferAttributes: [
             kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
         ])
@@ -64,12 +66,13 @@ enum VideoFormatSampler {
             }
             let time = output.itemTime(forHostTime: CACurrentMediaTime())
             let seconds = time.seconds
+            if requirePlaying, player.rate == 0 { continue }
             if let lastTaken, abs(seconds - lastTaken) < spacing {
                 // A paused picture won't change: one frame is all there is.
-                if player.rate == 0, !frames.isEmpty { break }
+                if !requirePlaying, player.rate == 0, !frames.isEmpty { break }
                 continue
             }
-            guard output.hasNewPixelBuffer(forItemTime: time) || (player.rate == 0 && frames.isEmpty),
+            guard output.hasNewPixelBuffer(forItemTime: time) || (!requirePlaying && player.rate == 0 && frames.isEmpty),
                   let buffer = output.copyPixelBuffer(forItemTime: time, itemTimeForDisplay: nil) else { continue }
             lastTaken = seconds
             guard let (plane, mean) = luma(of: buffer) else { continue }
@@ -79,7 +82,9 @@ enum VideoFormatSampler {
             frameSize = CGSize(width: CVPixelBufferGetWidth(buffer), height: CVPixelBufferGetHeight(buffer))
             if previewBuffer == nil || frames.count == 2 { previewBuffer = buffer }
         }
-        guard !frames.isEmpty else { return nil }
+        // One frame is enough for a preview, but too little to call a picture
+        // 3D (a paused or static shot): the check wants several moments.
+        guard frames.count >= (requirePlaying ? 2 : 1) else { return nil }
         let preview = previewBuffer.flatMap { previewImage(of: $0) }
         return Sample(frames: frames, frameSize: frameSize, preview: preview)
     }
