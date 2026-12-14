@@ -239,9 +239,9 @@
 				077865172D811C5500BCF113 /* Frameworks */,
 				077865182D811C5500BCF113 /* Resources */,
 				AA16000000000000000000A1 /* Embed FFmpeg decoders (sideload only) */,
-				AA16000000000000000000A2 /* Sideload ATS policy */,
 				AA1900000000000000000008 /* Embed App Extensions */,
 				AA1A00000000000000000011 /* Embed Watch Content */,
+				AA16000000000000000000A2 /* Sideload ATS policy */,
 			);
 			buildRules = (
 			);
