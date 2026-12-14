@@ -65,6 +65,11 @@ public final class RAVEGeneratedCaptions {
     private var task: Task<Void, Never>?
     private var worker: CaptionWorker?
     private var holdWatchdog: Task<Void, Never>?
+    /// When the decoded or analyzed audio last moved forward, and how far
+    /// they had got then: a hold fails only when nothing has moved for a while.
+    private var lastProgress = Date.now
+    private var progressMark = 0.0
+    private var audioHasArrived = false
     private var holdsSpeakerModel = false
     private var generation = UUID()
     public init() {}
@@ -119,16 +124,27 @@ public final class RAVEGeneratedCaptions {
         task = Task { [weak self] in
             guard let self else { return }
             do {
-                guard SpeechTranscriber.isAvailable,
-                      let supported = await SpeechTranscriber.supportedLocale(equivalentTo: locale) else {
-                    throw CaptionFailure("Speech recognition is unavailable for this device or language.")
+                guard SpeechTranscriber.isAvailable else {
+                    onDiagnostic?("AI captions: SpeechTranscriber is not available on this device")
+                    throw CaptionFailure("This device can't run on-device speech recognition, so AI captions aren't available on it.")
+                }
+                guard let supported = await SpeechTranscriber.supportedLocale(equivalentTo: locale) else {
+                    onDiagnostic?("AI captions: no supported speech locale for the requested language")
+                    throw CaptionFailure("On-device speech recognition doesn't support this language. Choose another in Settings → AI Captions.")
                 }
                 let transcriber = SpeechTranscriber(locale: supported, transcriptionOptions: [],
                     reportingOptions: [.volatileResults], attributeOptions: [.audioTimeRange])
                 if let request = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
                     status = "Downloading speech language…"
-                    try await request.downloadAndInstall()
+                    onDiagnostic?("AI captions: downloading the speech language")
+                    do { try await request.downloadAndInstall() }
+                    catch is CancellationError { throw CancellationError() }
+                    catch {
+                        onDiagnostic?("AI captions: speech language download failed (code \((error as NSError).code))")
+                        throw CaptionFailure("The speech language couldn't be downloaded (\(error.localizedDescription)). Check the connection and storage, then try again.")
+                    }
                 }
+                onDiagnostic?("AI captions: speech language ready")
                 try Task.checkCancellation()
                 guard generation == token, isCurrent() else { return }
                 let worker = CaptionWorker(transcriber: transcriber)
@@ -163,7 +179,7 @@ public final class RAVEGeneratedCaptions {
                 defer { resultTask.cancel() }
                 var previous = position()
                 var lastWall = Date.now
-                var holdingSince: Date?
+                lastProgress = .now; progressMark = 0; audioHasArrived = false
                 var reportedAudio = false
                 var reportedFrontPair = false
                 while !Task.isCancelled, generation == token, isCurrent() {
@@ -203,22 +219,20 @@ public final class RAVEGeneratedCaptions {
                     audioBufferedSeconds = max(0, state.audioThrough - now)
                     if !reportedAudio, audioBufferedSeconds > 0 {
                         reportedAudio = true
+                        audioHasArrived = true
                         onDiagnostic?("AI captions: decoded audio arriving")
                     }
+                    noteProgress(audio: state.audioThrough, analysis: state.readyThrough)
                     analysisBufferedSeconds = max(0, state.readyThrough - now)
                     lookaheadProgress = min(1, analysisBufferedSeconds / max(0.25, policy.resumeSeconds * max(0.25, speed())))
                     let needsHold = policy.needsHold(playhead: now, readyThrough: state.readyThrough,
                         duration: duration(), rate: speed(), alreadyHolding: isBuffering, finished: state.finished)
-                    if needsHold {
-                        holdingSince = holdingSince ?? .now
-                        // Unsupported/protected streams and failed analysis must
-                        // never leave playback held indefinitely.
-                        if Date.now.timeIntervalSince(holdingSince!) > 12 {
-                            throw CaptionFailure(audioBufferedSeconds < 0.25
-                                ? "This stream isn't providing decoded audio to AI captions. Try another stream or use its built-in subtitles."
-                                : "Speech recognition couldn't analyze this audio quickly enough to stay ahead. Try another stream or turn AI captions off.")
-                        }
-                    } else { holdingSince = nil }
+                    // Held, and nothing has moved for a while (see `stallLimit`):
+                    // unsupported or protected streams and failed analysis must
+                    // never leave playback held indefinitely. A slow source (a
+                    // DTS remux decoded on an Apple TV, a far server) that keeps
+                    // delivering is waited for.
+                    if needsHold, let message = stallMessage() { throw CaptionFailure(message) }
                     if isBuffering, !needsHold { onDiagnostic?("AI captions: analysis ready") }
                     setBuffering(needsHold)
                     status = needsHold ? "Buffering AI captions…" : "AI captions"
@@ -264,21 +278,47 @@ public final class RAVEGeneratedCaptions {
         setBuffering(false)
         onChange?()
     }
+    private func noteProgress(audio: Double, analysis: Double) {
+        let mark = (audio.isFinite ? audio : 0) + (analysis.isFinite ? analysis : 0)
+        if mark > progressMark + 0.01 {
+            progressMark = mark
+            lastProgress = .now
+        }
+    }
+
+    /// How long a hold may go without the audio or the analysis moving. The
+    /// first audio can take a while (a remux decodes DTS or TrueHD and reads
+    /// the file over the network, on hardware slower than a headset), later
+    /// stalls are shorter.
+    private var stallLimit: TimeInterval { audioHasArrived ? 20 : 45 }
+
+    /// Why the hold should give up, or nil while it is still worth waiting.
+    private func stallMessage() -> String? {
+        guard Date.now.timeIntervalSince(lastProgress) > stallLimit else { return nil }
+        return audioBufferedSeconds < 0.25
+            ? "This stream isn't providing decoded audio to AI captions. Try another stream or use its built-in subtitles."
+            : "Speech recognition couldn't analyze this audio quickly enough to stay ahead. Try another stream or turn AI captions off."
+    }
+
     private func setBuffering(_ value: Bool) {
         guard isBuffering != value else { return }
         isBuffering = value
         holdWatchdog?.cancel(); holdWatchdog = nil
         if value {
+            lastProgress = .now
             holdWatchdog = Task { [weak self] in
-                do { try await Task.sleep(for: .seconds(12)) } catch { return }
-                guard let self, self.isBuffering else { return }
-                let message = self.audioBufferedSeconds < 0.25
-                    ? "This stream isn't providing decoded audio to AI captions. Try another stream or use its built-in subtitles."
-                    : "Speech recognition couldn't analyze this audio quickly enough to stay ahead. Try another stream or turn AI captions off."
-                self.onDiagnostic?("AI captions: hold timed out; audio ahead \(self.audioBufferedSeconds), analysis ahead \(self.analysisBufferedSeconds)")
-                self.stop()
-                self.error = message
-                self.status = "AI captions failed"
+                // The loop can itself be waiting on a slow source, so this
+                // checks on its own clock.
+                while !Task.isCancelled {
+                    do { try await Task.sleep(for: .seconds(1)) } catch { return }
+                    guard let self, self.isBuffering else { return }
+                    guard let message = self.stallMessage() else { continue }
+                    self.onDiagnostic?("AI captions: hold timed out; audio ahead \(self.audioBufferedSeconds), analysis ahead \(self.analysisBufferedSeconds), audio arrived \(self.audioHasArrived)")
+                    self.stop()
+                    self.error = message
+                    self.status = "AI captions failed"
+                    return
+                }
             }
         }
         onBuffering?(value)

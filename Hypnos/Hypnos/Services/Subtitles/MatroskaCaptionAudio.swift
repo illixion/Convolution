@@ -3,6 +3,13 @@ import Foundation
 import GeneratedCaptions
 import MatroskaRemux
 
+enum MatroskaCaptionFailure: LocalizedError {
+    case noDecodableAudio
+    var errorDescription: String? {
+        "This video's audio format can't be decoded on this device, so AI captions can't hear it."
+    }
+}
+
 enum MatroskaCaptionAudio {
     /// Use the remux's audio fragments instead of AVPlayer's HLS sample output,
     /// which supplies no audio on visionOS 27.2. Never fetch the whole movie.
@@ -17,14 +24,15 @@ enum MatroskaCaptionAudio {
             let metadata = AVMetadataItem.metadataItems(from: selected.commonMetadata, filteredByIdentifier: .commonIdentifierTitle).first
             let name = try await metadata?.load(.stringValue)
             // NAME is unique within this generated group; language alone isn't.
-            guard let chosen = renditions.first(where: {
+            // A player that words the option differently (AVKit's own menus)
+            // still gets the default track rather than no captions.
+            if let chosen = renditions.first(where: {
                 $0.name.replacingOccurrences(of: "\"", with: "'").components(separatedBy: .newlines).joined(separator: " ") == name
-            }) else {
-                throw URLError(.cannotDecodeContentData)
-            }
-            rendition = chosen
+            }) { rendition = chosen }
         }
-        guard let rendition else { throw URLError(.cannotDecodeContentData) }
+        guard let rendition else {
+            throw MatroskaCaptionFailure.noDecodableAudio
+        }
         let fragments = MatroskaCaptionFragments(session: session, track: rendition.trackNumber, start: start)
         return .fragmentedMP4 { try await fragments.next() }
     }

@@ -1012,6 +1012,10 @@ private struct TVAVPlayerViewControllerRepresentable: UIViewControllerRepresenta
                     : status.isEmpty ? "AI Captions" : "AI Captions (\(status))"
                 items.append(UIAction(title: title,
                     state: subtitles.generated.enabled ? .on : .off) { _ in subtitles.selectGenerated() })
+                // The menu used to say only "failed"; the reason is what lets a person act on it.
+                if let reason = subtitles.generated.error {
+                    items.append(UIAction(title: "AI captions failed", subtitle: reason, attributes: .disabled) { _ in })
+                }
             }
             let speakerModel = RAVESpeakerModel.shared
             if let progress = speakerModel.progress {
