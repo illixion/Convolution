@@ -35,6 +35,8 @@ struct PlaybackDevicePicker: View {
     @State private var pairedHostID: String?
     @State private var pendingAction: ((PairedPeer) -> Void)?
     @State private var airPlayTrigger = 0
+    /// True inside a player's More popover, where an accessory needs its title as well as its icon.
+    @Environment(\.ravePlayerControlsInMenu) private var inMenu
 
     private var isMusic: Bool {
         if case .music = purpose { return true }
@@ -57,7 +59,11 @@ struct PlaybackDevicePicker: View {
     @ViewBuilder
     private var label: some View {
         let symbol = isMusic ? "airplayaudio" : "airplayvideo"
-        if compact || !remoteActive {
+        if inMenu {
+            // In More the icon alone is an unnamed row; the bar keeps the icon only.
+            Label(String(localized: "AirPlay and Devices", comment: "Output picker accessibility"), systemImage: symbol)
+                .labelStyle(.titleAndIcon)
+        } else if compact || !remoteActive {
             Image(systemName: symbol)
                 .foregroundStyle(remoteActive ? Color.accentColor : .primary)
         } else {
