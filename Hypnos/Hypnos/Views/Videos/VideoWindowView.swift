@@ -458,8 +458,11 @@ struct VideoWindowView: View {
             // Between the renderer being chosen and its first frame the window had nothing to show (a
             // transparent window for a second or two while the first segment loads, longer on a resume
             // deep in a file): the same "Loading video..." as before the renderer, until the picture
-            // arrives or the stall card below takes over.
-            if !appModel.allWindowsHidden, windowModel.playbackFailure == nil, !windowModel.isLoadStalled,
+            // arrives or the stall card below takes over. Not while the picture is in the HUD: the
+            // window shows nothing then, and a spinner left in its place stayed there after leaving
+            // the HUD when the next episode loaded in the HUD (device, 2026-12-14).
+            if !appModel.allWindowsHidden, !vanishesForHUD, windowModel.playbackFailure == nil,
+               !windowModel.isLoadStalled,
                windowModel.playbackRenderer == .nativeMetal, windowModel.pictureSize == nil,
                !windowModel.showsStereoPicture {
                 FirstFrameSpinner()
