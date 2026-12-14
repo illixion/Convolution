@@ -226,6 +226,9 @@ enum Playlists {
         if let rate = video.framesPerSecond { attributes.append(String(format: "FRAME-RATE=%.3f", rate)) }
         attributes.append("VIDEO-RANGE=\(video.videoRange)")
         if !audio.isEmpty { attributes.append("AUDIO=\"audio\"") }
+        // Without this a player must assume the video may carry CEA-608/708 captions, and AVKit's
+        // transport bar offers its own Subtitles button beside the app's (tvOS, found in the simulator).
+        attributes.append("CLOSED-CAPTIONS=NONE")
         lines.append("#EXT-X-STREAM-INF:" + attributes.joined(separator: ","))
         lines.append("video.m3u8")
         return lines.joined(separator: "\n") + "\n"

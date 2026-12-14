@@ -118,7 +118,7 @@ public final class RAVEGeneratedCaptions {
         let position: () -> Double = externalPosition ?? { [weak player] in player?.currentTime().seconds ?? 0 }
         let duration: () -> Double = externalDuration ?? { [weak player] in player?.currentItem?.duration.seconds ?? .nan }
         let speed: () -> Double = externalSpeed ?? { [weak player] in Double(player?.defaultRate ?? 1) }
-        let playing: () -> Bool = externalPlaying ?? { [weak player] in (player?.rate ?? 0) > 0 }
+        let playing: () -> Bool = externalPlaying ?? { [weak player] in player?.timeControlStatus == .playing }
         let isCurrent: () -> Bool = { [weak player] in externalSource != nil || (player != nil && player?.currentItem === item) }
         let localeIdentifier = UserDefaults.standard.string(forKey: "captions.locale")
             ?? Locale.preferredLanguages.first ?? Locale.current.identifier
@@ -147,7 +147,11 @@ public final class RAVEGeneratedCaptions {
                 // A12 generation, or for a language Apple lacks.
                 let parakeetPlan = ParakeetPlan.plan(for: locale)
                 var appleTranscriber: SpeechTranscriber?
-                if SpeechTranscriber.isAvailable,
+                // `captions.forceParakeet` (a launch argument, `-captions.forceParakeet YES`) uses
+                // Parakeet on a device that has Apple's recognizer, to test the path an Apple TV 4K
+                // (A12) takes in a simulator.
+                let forceParakeet = UserDefaults.standard.bool(forKey: "captions.forceParakeet") && parakeetPlan != nil
+                if !forceParakeet, SpeechTranscriber.isAvailable,
                    let supported = await SpeechTranscriber.supportedLocale(equivalentTo: locale) {
                     let candidate = SpeechTranscriber(locale: supported, transcriptionOptions: [],
                         reportingOptions: [.volatileResults], attributeOptions: [.audioTimeRange])
@@ -176,7 +180,9 @@ public final class RAVEGeneratedCaptions {
                     onDiagnostic?("AI captions: Apple speech is unavailable here; using \(plan.label)")
                     status = "Downloading speech model…"
                     do {
-                        parakeet = try await ParakeetRecognizer.load(plan) { label, fraction in
+                        parakeet = try await ParakeetRecognizer.load(plan, diagnostic: { [weak self] message in
+                            Task { @MainActor in self?.onDiagnostic?(message) }
+                        }) { label, fraction in
                             Task { @MainActor [weak self] in
                                 guard let self, self.generation == token else { return }
                                 self.status = label

@@ -1191,6 +1191,11 @@ private struct TVSubtitleLayer: View {
 private final class CaptionQueuePlayer: AVQueuePlayer, @unchecked Sendable {
     private var analysisHeld = false
     private var wantsPlayback = false
+    /// The player was playing (or about to) when a caption hold began, however
+    /// AVKit had started it; `wantsPlayback` only knows the calls this class
+    /// overrides, so a video AVKit started another way stayed paused after the
+    /// hold ended and had to be restarted by hand.
+    private var resumeAfterHold = false
     override func play() {
         wantsPlayback = true
         if !analysisHeld { super.play() }
@@ -1199,26 +1204,36 @@ private final class CaptionQueuePlayer: AVQueuePlayer, @unchecked Sendable {
         wantsPlayback = rate > 0
         if !analysisHeld { super.playImmediately(atRate: rate) }
     }
-    override func pause() { wantsPlayback = false; super.pause() }
-    /// AVKit can pause with `rate = 0` or `setRate` rather than `pause()`; that
-    /// is the viewer's pause too, and releasing a caption hold must not undo it.
+    /// A pause is the viewer's own only outside a hold: AVKit writes our hold's
+    /// pause back to the player as `pause()` / `rate = 0`, which would otherwise
+    /// read as the viewer pausing and keep the video stopped after the hold
+    /// (the simulator showed the playhead frozen two minutes after AI Captions
+    /// were turned on). A press of Play during a hold is still honoured.
+    override func pause() {
+        if !analysisHeld { wantsPlayback = false; resumeAfterHold = false }
+        super.pause()
+    }
+    /// AVKit can pause with `rate = 0` or `setRate` rather than `pause()`.
     override var rate: Float {
         get { super.rate }
         set {
-            wantsPlayback = newValue > 0
+            if newValue > 0 { wantsPlayback = true }
+            else if !analysisHeld { wantsPlayback = false; resumeAfterHold = false }
             if analysisHeld, newValue > 0 { return }
             super.rate = newValue
         }
     }
     override func setRate(_ rate: Float, time itemTime: CMTime, atHostTime hostClockTime: CMTime) {
-        wantsPlayback = rate > 0
+        if rate > 0 { wantsPlayback = true }
+        else if !analysisHeld { wantsPlayback = false; resumeAfterHold = false }
         if analysisHeld, rate > 0 { return }
         super.setRate(rate, time: itemTime, atHostTime: hostClockTime)
     }
     func setAnalysisBuffering(_ held: Bool) {
+        if held, !analysisHeld { resumeAfterHold = wantsPlayback || timeControlStatus != .paused }
         analysisHeld = held
         if held { super.pause() }
-        else if wantsPlayback { super.play() }
+        else if wantsPlayback || resumeAfterHold { resumeAfterHold = false; super.play() }
     }
 }
 #endif

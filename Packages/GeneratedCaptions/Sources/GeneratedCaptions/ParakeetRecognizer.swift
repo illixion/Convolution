@@ -1,4 +1,5 @@
 import AVFoundation
+import CoreML
 import FluidAudio
 import Foundation
 
@@ -55,8 +56,13 @@ actor ParakeetRecognizer {
     }
 
     private static let sampleRate = 16_000.0
-    /// Recognize again once this much new audio has arrived.
-    private static let step = 3.0
+    /// Recognize again once this much new audio has arrived: at least 3 s, and
+    /// longer when a pass is slow. A pass costs about the same whether it holds
+    /// 3 s or 9 s of audio (2.2-2.6 s on an Apple TV 4K, A12), so fewer, larger
+    /// passes leave the CPU to the player.
+    private static let minimumStep = 3.0
+    private static let maximumStep = 8.0
+    private var step = 3.0
     /// Settle words only once the buffer is this long, leaving the newest
     /// `tail` seconds as a guess (a word at the edge may be cut).
     private static let settleAfter = 7.0
@@ -64,25 +70,51 @@ actor ParakeetRecognizer {
     /// The models take 15 s at most; settle everything before reaching it.
     private static let maximum = 14.0
 
+    /// Reports timing and the compute units in use (code-defined text only).
+    private var diagnostic: (@Sendable (String) -> Void)?
+    private var passes = 0
+    private let units: String
     private let manager: AsrManager
     private let language: ParakeetLanguage?
     private var samples: [Float] = []
     private var bufferStart = 0.0
     private var recognizedThrough = 0.0
 
-    private init(manager: AsrManager, language: ParakeetLanguage?) {
+    private init(manager: AsrManager, language: ParakeetLanguage?, units: String,
+                 diagnostic: (@Sendable (String) -> Void)?) {
         self.manager = manager
         self.language = language
+        self.units = units
+        self.diagnostic = diagnostic
+    }
+
+    /// Where the models run. The Neural Engine by default; an Apple TV 4K's A12
+    /// runs this model's operations on the CPU instead (Core ML's BNNS engine,
+    /// seen in a profile), which starves the player, so `captions.computeUnits`
+    /// (`gpu`, `all`, `cpu`) picks another place without a rebuild.
+    static func computeUnits() -> (MLComputeUnits, String) {
+        switch UserDefaults.standard.string(forKey: "captions.computeUnits") {
+        case "gpu": (.cpuAndGPU, "cpu+gpu")
+        case "all": (.all, "all")
+        case "cpu": (.cpuOnly, "cpu")
+        default: (.cpuAndNeuralEngine, "cpu+ane")
+        }
     }
 
     /// Downloads the models to the Caches folder when they aren't there (or
     /// were purged) and loads them. `progress` is called with 0…1.
-    static func load(_ plan: ParakeetPlan, progress: @escaping @Sendable (_ label: String, _ fraction: Double?) -> Void) async throws -> ParakeetRecognizer {
+    static func load(_ plan: ParakeetPlan, diagnostic: (@Sendable (String) -> Void)? = nil,
+                     progress: @escaping @Sendable (_ label: String, _ fraction: Double?) -> Void) async throws -> ParakeetRecognizer {
         // The repo folder name is what `AsrModels` expects its directory to end in.
         let folder = AsrModels.defaultCacheDirectory(for: plan.version).lastPathComponent
         let directory = storage.appendingPathComponent(folder, isDirectory: true)
         try FileManager.default.createDirectory(at: storage, withIntermediateDirectories: true)
-        let models = try await AsrModels.downloadAndLoad(to: directory, version: plan.version) { update in
+        let (computeUnits, unitsName) = computeUnits()
+        let configuration = AsrModels.defaultConfiguration()
+        configuration.computeUnits = computeUnits
+        let models = try await AsrModels.downloadAndLoad(
+            to: directory, configuration: configuration, version: plan.version,
+            encoderComputeUnits: computeUnits) { update in
             switch update.phase {
             case .compiling:
                 // Core ML builds the models for this device's Neural Engine
@@ -93,7 +125,7 @@ actor ParakeetRecognizer {
             }
         }
         let manager = AsrManager(config: .default, models: models)
-        return ParakeetRecognizer(manager: manager, language: plan.language)
+        return ParakeetRecognizer(manager: manager, language: plan.language, units: unitsName, diagnostic: diagnostic)
     }
 
     /// Removes the downloaded models (they come back on the next use).
@@ -108,7 +140,7 @@ actor ParakeetRecognizer {
         if samples.isEmpty { bufferStart = time; recognizedThrough = time }
         samples.append(contentsOf: audio)
         let end = bufferStart + Double(samples.count) / Self.sampleRate
-        guard end - recognizedThrough >= Self.step else { return nil }
+        guard end - recognizedThrough >= step else { return nil }
         return try await recognize(final: false)
     }
 
@@ -122,7 +154,16 @@ actor ParakeetRecognizer {
 
     private func recognize(final: Bool) async throws -> Output {
         var state = TdtDecoderState.make(decoderLayers: await manager.decoderLayerCount)
+        let started = ContinuousClock.now
         let result = try await manager.transcribe(samples, decoderState: &state, language: language)
+        passes += 1
+        let took = ContinuousClock.now - started
+        let seconds = Double(took.components.seconds) + Double(took.components.attoseconds) / 1e18
+        step = max(Self.minimumStep, min(Self.maximumStep, seconds * 2.5))
+        if passes <= 3 || passes % 10 == 0 {
+            let audio = Double(samples.count) / Self.sampleRate
+            diagnostic?("AI captions: Parakeet pass \(passes): \(String(format: "%.1f", audio)) s of audio in \(String(format: "%.2f", seconds)) s on \(units)")
+        }
         let end = bufferStart + Double(samples.count) / Self.sampleRate
         recognizedThrough = end
         let length = Double(samples.count) / Self.sampleRate
