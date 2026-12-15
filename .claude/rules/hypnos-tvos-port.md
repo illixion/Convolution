@@ -81,6 +81,19 @@ almost none of their views, whose gestures and chrome are touch/gaze-shaped:
   performers, tags, galleries — for a Stash picture, and a row of five star
   buttons that rate it through `AppModel.updateImageRating`, as the grid's
   quick actions do), Menu (`.onExitCommand`) closes that, then dismisses.
+  **A step slides at once** (2026-12-15): the swipe used to wait for the next
+  picture's download and decode before animating, seconds on the Apple TV.
+  Now the slide starts on the move command with the read-ahead decode
+  (`TVDecodedPhotos`: the pictures either side, decoded and
+  `preparingForDisplay()`d, ~33 MB each at 4K) or the grid's cached thumbnail,
+  and the full picture sharpens in place when it lands. **Zoom**: Up (a press
+  or a swipe) zooms 2× then 4×, centred; while zoomed a swipe on the touch
+  surface pans (`TVTouchPan`, a `UIPanGestureRecognizer` for indirect touches,
+  enabled only while zoomed, so an unzoomed swipe is still a step), clickpad
+  presses pan a quarter screen or zoom (up/down), and Menu returns to fit
+  before it closes the viewer. A hint capsule says how for 2.5 s after each
+  change. Checked in the simulator with remote presses (step, zoom, pan,
+  Menu, rapid steps); touch-surface panning needs the real remote.
   None of
   `PhotoDisplayView`'s rendering tiers, adjustments or 3D modes are reused.
   An animated GIF, APNG, WebP or HEIF sequence plays through ImageIO
@@ -133,12 +146,22 @@ almost none of their views, whose gestures and chrome are touch/gaze-shaped:
   default center itself and routes play, pause, ±10 s and scrubbing to the player (`updatesNowPlayingInfoCenter`
   doesn't exist on tvOS; its artwork closure must be nonisolated or MediaPlayer's queue traps on it). The player
   feeds `LocalPlaybackRegistry`, so a paired phone can control it (`PeerRequest.video`), and Send to Device moves
-  the title (pause, send at the paused playhead, close here). A **Zoom** menu (Fit, Fill, Stretch; `tvPlayer.zoom`)
-  sets the controller's `videoGravity`; subtitles follow the screen rather than the picture when it fills. **The
-  transport bar is set only when its menus change** (`refreshTransportBar`'s signature): it used to be reassigned
-  for every observed change, AI captions' status and the speaker download percentage included, the likely cause
-  of a swipe's scrubbing showing seconds late on the Apple TV (reported 2026-12-15; the fix is not yet confirmed
-  on the device, the simulator can't run AI captions). Status text is refreshed at most every 15 s.
+  the title (pause, send at the paused playhead, close here). **The transport bar is set only when its menus
+  change** (`refreshTransportBar`'s signature): it used to be reassigned for every observed change, AI captions'
+  status and the speaker download percentage included. Status text is refreshed at most every 15 s. There is no
+  Zoom menu on purpose (one was added and removed 2026-12-15 at the user's request).
+  **The pause at 60 s (found 2026-12-15, not an app bug).** On an Apple TV whose sound goes to AirPlay
+  speakers (HomePods) and which also takes the TV's own sound over eARC, every title paused ~0.7 s about
+  60 s in. The sysdiagnose shows the chain: the display mode switch at the start of playback (Match Frame
+  Rate; the app's `stateDisplayCriteriaFirst` or AVKit's own, either one) resets the HDMI link, the TV
+  restarts its eARC stream, and tvOS's `earcplayerd` plays it (silence) to the speakers; after 61 s of
+  silence it moves to `Measurement` mode, which rebuilds the shared AirPlay output device (`AggDev` n → n+1,
+  both BufferedAudio hoses torn down), every app gets
+  `AVAudioSessionRouteChangeReasonRouteConfigurationChange`, and AVPlayer stops its timebase until the new
+  route is primed, then resumes ~0.1 s back. Every eARC restart in the archive is followed 61 s later by
+  that switch. A simulator has no HDMI, eARC or AirPlay route, so it never shows it:
+  `scripts/tv-playback-hitch-harness.py` (DTS 5.1 MKV through the FFmpeg remux, plain / Stable Audio / ML /
+  EQ, with and without Cues) plays past 80 s with no stall in all of them.
   A Stash scene also gets a **Rating** menu in the transport bar
   (`TVSceneRating`: No Rating or one to five stars, saved like the quick
   actions' rating); its details are already in the Info panel.

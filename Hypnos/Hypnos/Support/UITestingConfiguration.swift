@@ -95,11 +95,13 @@ enum UITestingConfiguration {
         return result
     }
 
-    /// `1`/`0`/`true`/`false` become booleans, a bare number becomes a number,
+    /// `base64:…` becomes Data. `1`/`0`/`true`/`false` become booleans, a bare number becomes a number,
     /// anything else stays a string. Booleans are the common case and have to
     /// arrive as booleans: a `"0"` string read back through
     /// `object(forKey:) as? Bool` is nil, which reads as "never set".
     private static func parse(_ raw: String) -> Any {
+        // `base64:` carries a Data value (the EQ curve is stored as JSON data).
+        if raw.hasPrefix("base64:"), let data = Data(base64Encoded: String(raw.dropFirst(7))) { return data }
         switch raw.lowercased() {
         case "1", "true", "yes": return true
         case "0", "false", "no": return false

@@ -41,6 +41,7 @@ import subprocess
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 BUNDLE = "com.illixion.hypnos.debug"
@@ -143,7 +144,7 @@ class App:
         url = f"http://127.0.0.1:{port or self.port}/{endpoint}"
         data = None
         if method == "GET" and args:
-            url += "?" + "&".join(f"{k}={v}" for k, v in args.items())
+            url += "?" + urllib.parse.urlencode(args)
         elif method == "POST":
             data = json.dumps(args or {}).encode()
         req = urllib.request.Request(url, data=data, method=method,
