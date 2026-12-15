@@ -401,18 +401,28 @@ struct VideoOrnamentsView: View {
     }
 
     private var directHandoffMenu: some View {
-        DirectHandoffMenu(makePayload: {
-            let pos = windowModel.currentTime
-            guard let target = LibraryHandoff.target(forVideo: video, position: pos) else { return nil }
-            switch target {
-            case .libraryItem(let id, let title, _):
-                return .libraryItem(id: id, title: title, positionSeconds: pos)
-            case .link(let url, let title):
-                return .link(url: url, title: title, positionSeconds: pos)
-            }
-        }, onSent: {
-            _ = windowModel.pauseForSleepTimer()
-        })
+        DirectHandoffMenu(transfer: PeerVideoTransfer(
+            makePayload: {
+                let pos = windowModel.currentTime
+                guard let target = LibraryHandoff.target(forVideo: video, position: pos) else { return nil }
+                switch target {
+                case .libraryItem(let id, let title, _):
+                    return .libraryItem(id: id, title: title, positionSeconds: pos)
+                case .link(let url, let title):
+                    return .link(url: url, title: title, positionSeconds: pos)
+                }
+            },
+            pause: { windowModel.pauseForSleepTimer() },
+            resume: { if windowModel.isPaused { windowModel.togglePlayPause() } },
+            stop: { closeAfterHandoff() }
+        ))
+    }
+
+    /// The title plays on another device now: this window closes, so it neither plays
+    /// on nor reports its stale position over the receiver's.
+    private func closeAfterHandoff() {
+        _ = windowModel.pauseForSleepTimer()
+        dismissWindow()
     }
 
     private var flipButton: some View {

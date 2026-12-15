@@ -318,6 +318,10 @@ final class JellyfinMusicSession {
 
     func enterRemoteMode(targetID: String, targetName: String, platformSymbol: String) {
         if !isRemote {
+            // This device's own music stops: what plays now is the target's. Left playing, the
+            // phone and the Apple TV were both heard, and the engine's progress kept writing
+            // `currentTime` between the target's snapshots, so the clock jumped (2026-12-15).
+            if isPlaying { pause() }
             savedLocalSnapshot = localSnapshot()
         }
         remoteTargetID = targetID
@@ -1063,7 +1067,8 @@ final class JellyfinMusicSession {
     }
 
     private func engineProgress(_ token: UUID, seconds: Double, exact: Double?) {
-        guard token == currentToken else { return }
+        // While controlling another device the clock is the target's (`applyRemoteSnapshot`).
+        guard token == currentToken, !isRemote else { return }
         if let exact, exact > 0 { duration = exact }
         if seconds > 1, !downloadRetries.isEmpty { downloadRetries = [:] }
         if seconds > 1, !decodeRetries.isEmpty { decodeRetries = [:] }

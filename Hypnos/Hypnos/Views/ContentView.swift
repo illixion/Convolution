@@ -60,6 +60,10 @@ struct ContentView: View {
         .onReceive(NotificationCenter.default.publisher(for: .libraryHandoffArrived)) { _ in
             MainTabCatalog.select(.library, in: windowModel)
         }
+        // Playback just moved to a paired device: its Now Playing, with the controls.
+        .onReceive(NotificationCenter.default.publisher(for: .peerNowPlayingRequested)) { _ in
+            MainTabCatalog.select(.nowPlaying, in: windowModel)
+        }
         // Keep the depth model warm where AI 3D opens by default. Hopping
         // between tabs only changes the declared roles; the warmer's dwell and
         // grace times decide whether anything loads or unloads.
@@ -230,6 +234,8 @@ struct ContentView: View {
             SettingsTabView()
         case .console:
             ConsoleTabView()
+        case .nowPlaying:
+            NowPlayingHubView()
         }
     }
 

@@ -50,6 +50,9 @@ enum LibraryHandoff {
     struct Request: Equatable {
         let itemId: String
         let play: Bool
+        /// Where the sending device was: playing starts here rather than at
+        /// the server's saved position, which lags it by up to a report.
+        var startSeconds: Double? = nil
     }
 
     @MainActor private(set) static var pending: Request?
@@ -75,8 +78,8 @@ enum LibraryHandoff {
 
     /// Direct peer-to-peer handoff of a Library title (no prompt, immediately opens and plays).
     @MainActor
-    static func receiveDirect(itemId: String, play: Bool) {
-        pending = Request(itemId: itemId, play: play)
+    static func receiveDirect(itemId: String, play: Bool, startSeconds: Double? = nil) {
+        pending = Request(itemId: itemId, play: play, startSeconds: startSeconds.flatMap { $0 > 1 ? $0 : nil })
         NotificationCenter.default.post(name: .libraryHandoffArrived, object: nil)
     }
 
@@ -121,6 +124,15 @@ enum LibraryHandoff {
         comps.host = host
         comps.queryItems = items
         return comps.url.map { .link($0, title: title) }
+    }
+
+    /// `url` with its `t=` set to `seconds` (a `hypnos://` link's start time).
+    static func link(_ url: URL, at seconds: Double) -> URL {
+        guard var comps = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return url }
+        var items = (comps.queryItems ?? []).filter { $0.name != "t" }
+        if seconds > 1 { items.append(URLQueryItem(name: "t", value: String(Int(seconds)))) }
+        comps.queryItems = items.isEmpty ? nil : items
+        return comps.url ?? url
     }
 
     /// The address that reopens a video that isn't Stash's or the Library's.
@@ -190,16 +202,27 @@ private struct LibraryForegroundRefresh: ViewModifier {
     }
 }
 
+/// A player's live state and transport, for the Now Playing screens and
+/// for paired devices that control it (`LocalPlaybackRegistry`).
+struct PlayerTransport {
+    var title: @MainActor () -> String
+    var subtitle: @MainActor () -> String? = { nil }
+    var isPaused: @MainActor () -> Bool
+    var duration: @MainActor () -> Double
+    var controls: LocalPlaybackControls
+}
+
 /// What a film or video window advertises. `body` has one shape whatever the
 /// target is.
 ///
-/// Two channels from one target: Apple's Handoff (`handoff(_:)`, a no-op on
-/// tvOS) and stateless peer-to-peer presence (`PeerDeviceManager`, every
-/// platform), which holds the active playback locally in memory and answers
-/// paired devices' queries directly with zero backend state.
+/// Three channels from one target: Apple's Handoff (`handoff(_:)`, a no-op on
+/// tvOS), stateless peer-to-peer presence and control (`PeerDeviceManager`,
+/// every platform), and this device's Now Playing screen. The last two read
+/// `LocalPlaybackRegistry`, updated here about once a second.
 struct PlayerHandoff: ViewModifier {
     let target: (_ position: Double) -> LibraryHandoff.Target?
     let playhead: () -> Double
+    var transport: PlayerTransport? = nil
     /// Seconds, refreshed every few seconds rather than on every playhead
     /// tick: the activity is saved again only when this changes.
     @State private var position: Double = 0
@@ -209,20 +232,25 @@ struct PlayerHandoff: ViewModifier {
         content
             .handoff(target(position))
             .task {
-                var first = true
+                var ticks = 0
                 while !Task.isCancelled {
-                    try? await Task.sleep(for: .seconds(first ? 2 : 5))
-                    first = false
+                    try? await Task.sleep(for: .seconds(1))
+                    // A cancelled sleep returns at once: without this the closed player was
+                    // registered again after `onDisappear` removed it, and kept publishing.
+                    guard !Task.isCancelled else { break }
+                    ticks += 1
                     let now = playhead()
-                    position = (now / 5).rounded(.down) * 5
-                    if let target = target(now) {
-                        PeerDeviceManager.shared.registerLocalHandoff(player: player, target: target, position: now)
-                    }
+                    if ticks % 5 == 2 { position = (now / 5).rounded(.down) * 5 }
+                    guard let transport else { continue }
+                    LocalPlaybackRegistry.shared.update(
+                        id: player, title: transport.title(), subtitle: transport.subtitle(),
+                        target: target(now), position: now, duration: transport.duration(),
+                        isPaused: transport.isPaused(), controls: transport.controls)
                 }
             }
             .onDisappear { [player] in
                 Task { @MainActor in
-                    PeerDeviceManager.shared.clearLocalHandoff(player: player)
+                    LocalPlaybackRegistry.shared.remove(id: player)
                 }
             }
     }

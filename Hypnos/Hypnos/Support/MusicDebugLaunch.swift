@@ -57,8 +57,9 @@ enum MusicDebugLaunch {
         guard let first = page.Items.first else { AppLogger.app.error("MusicDebugLaunch: empty page"); return false }
         AppLogger.app.notice("MusicDebugLaunch: playing \(page.Items.count, privacy: .public) songs")
         let music = JellyfinMusicSession.shared
-        music.play(first, from: page.Items)
+        // Muted before it starts, so not even its first moment reaches the Mac's speakers.
         if !music.isMuted { music.toggleMute() }
+        music.play(first, from: page.Items)
         return true
     }
 

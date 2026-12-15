@@ -29,7 +29,7 @@ extension Tab {
         #if HYPNOS_YOUTUBE
         case .youtube: true
         #endif
-        case .filters, .windows, .settings, .console: false
+        case .filters, .windows, .settings, .console, .nowPlaying: false
         }
     }
 

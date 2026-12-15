@@ -52,6 +52,7 @@ struct HypnosApp: App {
         PlateDebug.shared.register()
         #endif
         InterpolationDebugEndpoints.register()
+        PeerDebugEndpoints.register()
         #if os(visionOS) || os(iOS)
         AudioSessionWatch.start()
         #endif

@@ -26,10 +26,11 @@
 import RAVEDeviceSetup
 import RAVESupport
 import RAVEUI
+import RAVEConsole
 import SwiftUI
 
 enum TVSettingsPage: String, Hashable {
-    case deviceSetup, pairedDevices, librarySource, jellyfin, stash, nextcloud, cache, developer, aiCaptions, onScreenText, subtitles, sleepTimer, equalizer
+    case deviceSetup, pairedDevices, librarySource, jellyfin, stash, nextcloud, cache, developer, aiCaptions, onScreenText, subtitles, sleepTimer, equalizer, console
     #if HYPNOS_YOUTUBE
     case youtube
     #endif
@@ -130,6 +131,9 @@ struct TVSettingsView: View {
                     OnScreenTextSettingsPage()
                 } else if page == .subtitles {
                     SubtitleSettingsPage()
+                } else if page == .console {
+                    // The app's log, reached from Developer (it was a tab of its own).
+                    RAVEConsoleScreen()
                 } else {
                     Form {
                         RAVEScreenHeading(title(for: page))
@@ -178,6 +182,7 @@ struct TVSettingsView: View {
         case .equalizer: String(localized: "Equalizer", comment: "Settings page title")
         case .cache: String(localized: "Cache", comment: "Settings page title")
         case .developer: "Developer"
+        case .console: "Console"
         #if HYPNOS_YOUTUBE
         case .youtube: "YouTube"
         #endif
@@ -193,7 +198,7 @@ struct TVSettingsView: View {
         case .jellyfin: JellyfinServerSection()
         case .stash: StashServerSection()
         case .nextcloud: NextcloudSettingsSection()
-        case .aiCaptions, .onScreenText, .subtitles: EmptyView()
+        case .aiCaptions, .onScreenText, .subtitles, .console: EmptyView()
         case .sleepTimer: SleepTimerSettingsSections()
         case .equalizer: AudioEQSettingsSections()
         case .cache: CacheSettingsSection()
@@ -211,14 +216,18 @@ private struct TVDeveloperSection: View {
     var body: some View {
         @Bindable var appModel = appModel
         Section {
-            Toggle(isOn: $appModel.showDebugConsole) {
-                Text(verbatim: "Show Debug Console")
+            NavigationLink(value: TVSettingsPage.console) {
+                Label(String(localized: "Console", comment: "Settings row: the app's live log"), systemImage: "terminal")
             }
+        } footer: {
+            Text("The app's log messages as they arrive.")
+        }
+        Section {
             Toggle(isOn: $appModel.respectMemoryAlerts) {
                 Text(verbatim: "Respect System Memory Alerts")
             }
         } footer: {
-            Text(verbatim: "The console adds a tab showing the app's log messages as they arrive. With memory alerts ignored, the app won't unload images when the system is short of memory.")
+            Text(verbatim: "With memory alerts ignored, the app won't unload images when the system is short of memory.")
         }
     }
 }

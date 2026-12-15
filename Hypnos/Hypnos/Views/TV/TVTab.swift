@@ -6,8 +6,8 @@
  enum rather than an extra case on the shared `Tab` (Model/Tab.swift):
  that type is keyed to `RAVEA11y`/`RAVETabItem` and to the visionOS/iOS
  ornament's developer-tab visibility rules (Remote, Console), none of which
- tvOS needs — Settings, Console and Remote are folded into one Settings tab
- here, and there is no Windows tab at all (no multi-window concept on tvOS).
+ tvOS needs — Settings and Remote are folded into one Settings tab
+ here (the Console is a page under Settings → Developer), and there is no Windows tab at all (no multi-window concept on tvOS).
  Filters shows only for the libraries that have something to filter by
  (`LibrarySource.offersFilters`), as it does elsewhere.
  */
@@ -23,9 +23,9 @@ enum TVTab: String, CaseIterable, Identifiable {
     #if HYPNOS_YOUTUBE
     case youtube = "YouTube"
     #endif
+    /// What plays here and on paired devices, with their controls (`NowPlayingHubView`).
+    case nowPlaying = "Now Playing"
     case settings = "Settings"
-    /// Only while Settings → Developer → Show Debug Console is on.
-    case console = "Console"
 
     var id: String { rawValue }
 
@@ -36,7 +36,7 @@ enum TVTab: String, CaseIterable, Identifiable {
         #if HYPNOS_YOUTUBE
         case .youtube: true
         #endif
-        case .filters, .settings, .console: false
+        case .filters, .settings, .nowPlaying: false
         }
     }
 
@@ -50,8 +50,8 @@ enum TVTab: String, CaseIterable, Identifiable {
         #if HYPNOS_YOUTUBE
         case .youtube: "YouTube"
         #endif
+        case .nowPlaying: String(localized: "Now Playing", comment: "Tab title: what plays on this and paired devices")
         case .settings: String(localized: "Settings")
-        case .console: "Console"
         }
     }
 
@@ -65,8 +65,8 @@ enum TVTab: String, CaseIterable, Identifiable {
         #if HYPNOS_YOUTUBE
         case .youtube: return "play.rectangle"
         #endif
+        case .nowPlaying: return "play.circle"
         case .settings: return "gearshape"
-        case .console: return "terminal"
         }
     }
 }

@@ -69,7 +69,7 @@ final class AI3DWarmup {
             // Either kind of container can be opened from here.
             if stills { roles.insert(stillRole) }
             if video { roles.insert(videoRole) }
-        case .windows, .settings, .console:
+        case .windows, .settings, .console, .nowPlaying:
             break
         }
         return roles

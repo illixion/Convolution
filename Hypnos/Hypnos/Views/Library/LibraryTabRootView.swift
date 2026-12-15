@@ -169,7 +169,7 @@ struct LibraryTabRootView: View {
         windowModel.libraryShowsMusic = false
         windowModel.libraryPath = NavigationPath()
         windowModel.libraryPath.append(item)
-        if request.play { await playback.play(item) }
+        if request.play { await playback.play(item, startAt: request.startSeconds) }
     }
 
     /// DEBUG-only counterpart to tvOS's `tvLibraryAutoOpenItemId`:

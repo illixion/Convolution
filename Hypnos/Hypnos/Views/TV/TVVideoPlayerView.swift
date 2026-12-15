@@ -166,7 +166,9 @@ struct TVVideoPlayerView: View {
                                                           handoffPosition.value = position
                                                           onProgress(position, duration, paused)
                                                       }, onPlayedToEnd: onPlayedToEnd,
-                                                      handoffTarget: { LibraryHandoff.target(forVideo: video, position: $0) }) {
+                                                      handoffTarget: { LibraryHandoff.target(forVideo: video, position: $0) },
+                                                      transportBridge: handoffPosition,
+                                                      onHandedOff: { dismiss() }) {
                     playbackFailed()
                 }
                 .ignoresSafeArea()
@@ -192,7 +194,20 @@ struct TVVideoPlayerView: View {
             }
         }
         .modifier(PlayerHandoff(target: { LibraryHandoff.target(forVideo: video, position: $0) },
-                                playhead: { handoffPosition.value }))
+                                playhead: { handoffPosition.current },
+                                transport: PlayerTransport(
+                                    title: { details.details.cornerTitle },
+                                    subtitle: { details.details.cornerSubtitle },
+                                    isPaused: { handoffPosition.isPaused },
+                                    duration: { handoffPosition.duration },
+                                    controls: LocalPlaybackControls(
+                                        play: { handoffPosition.player?.play() },
+                                        pause: { handoffPosition.player?.pause() },
+                                        seek: { handoffPosition.player?.seek(to: CMTime(seconds: $0, preferredTimescale: 600)) },
+                                        stop: {
+                                            handoffPosition.player?.pause()
+                                            dismiss()
+                                        }))))
         .task {
             quality.onSwitch = { url in resolvedURL = url }
             await resolve()
@@ -414,6 +429,10 @@ private struct TVAVPlayerViewControllerRepresentable: UIViewControllerRepresenta
     var onProgress: (Double, Double, Bool) -> Void = { _, _, _ in }
     var onPlayedToEnd: (() -> Void)?
     var handoffTarget: (@MainActor (Double) -> LibraryHandoff.Target?)? = nil
+    /// Filled with the live player for `PlayerHandoff`'s transport.
+    var transportBridge: HandoffPlayhead?
+    /// The title went to another device: close the player.
+    var onHandedOff: () -> Void = {}
     var onPlaybackFailed: () -> Void = {}
 
     func makeUIViewController(context: Context) -> AVPlayerViewController {
@@ -429,12 +448,29 @@ private struct TVAVPlayerViewControllerRepresentable: UIViewControllerRepresenta
         coordinator.maximumResolution = maximumResolution
         coordinator.url = url
         coordinator.handoffTarget = handoffTarget
+        coordinator.onHandedOff = onHandedOff
         let item = coordinator.makeItem(url)
         // An AVQueuePlayer so a looping clip can run through AVPlayerLooper,
         // which queues the next pass ahead of the end: no pause, no gap and
         // no transport UI popping up at the loop point.
         let player = CaptionQueuePlayer()
         controller.player = player
+        if HarnessSilence.active { player.isMuted = true }
+        transportBridge?.player = player
+        transportBridge?.livePlayhead = { [weak coordinator, weak player] in
+            guard let coordinator, let player else { return .nan }
+            return coordinator.playhead(of: player)
+        }
+        // Now Playing is ours as well as AVKit's: with the equalizer's stream path the AVPlayer is
+        // muted, and a muted player is never the Now Playing app (see `TVPlayerNowPlaying`).
+        // (`updatesNowPlayingInfoCenter`, which would switch AVKit's off, doesn't exist on tvOS.)
+        let nowPlaying = TVPlayerNowPlaying(player: player)
+        nowPlaying.playhead = { [weak coordinator, weak player] in
+            guard let coordinator, let player else { return 0 }
+            return coordinator.playhead(of: player)
+        }
+        coordinator.nowPlaying = nowPlaying
+        nowPlaying.activate()
         SleepTimer.shared.register(coordinator) { [weak player] in
             guard let player, player.rate > 0 else { return false }
             player.pause()
@@ -445,6 +481,7 @@ private struct TVAVPlayerViewControllerRepresentable: UIViewControllerRepresenta
         // (`UIBackgroundModes` audio). Said outright rather than left to the
         // default, which has differed between AVKit's platforms.
         controller.allowsPictureInPicturePlayback = true
+        controller.videoGravity = TVPictureZoom.saved.gravity
         // The transport bar's speed menu, with the same choices as the
         // other players. It sets the player's `defaultRate`, which `play()`
         // starts at: a loop, a looper's next copy and a swapped-in stream
@@ -630,7 +667,10 @@ private struct TVAVPlayerViewControllerRepresentable: UIViewControllerRepresenta
     }
 
     static func dismantleUIViewController(_ uiViewController: AVPlayerViewController, coordinator: Coordinator) {
-        MainActor.assumeIsolated { SleepTimer.shared.unregister(coordinator) }
+        MainActor.assumeIsolated {
+            SleepTimer.shared.unregister(coordinator)
+            coordinator.nowPlaying?.deactivate()
+        }
         coordinator.statusObservation?.invalidate()
         coordinator.pictureObservation?.invalidate()
         coordinator.speedObservation?.invalidate()
@@ -752,6 +792,12 @@ private struct TVAVPlayerViewControllerRepresentable: UIViewControllerRepresenta
         var quality: TVPlayerQuality?
         var rating: TVSceneRating?
         var handoffTarget: (@MainActor (Double) -> LibraryHandoff.Target?)?
+        var onHandedOff: () -> Void = {}
+        var nowPlaying: TVPlayerNowPlaying?
+        /// What the transport bar's menus were last built from (`refreshTransportBar`).
+        private var transportBarSignature = ""
+        /// How often the bar was actually rebuilt, for the harness.
+        private(set) var transportBarRebuilds = 0
         var timeControlObservation: NSKeyValueObservation?
         var displayObservation: NSKeyValueObservation?
         var jumpObserver: NSObjectProtocol?
@@ -835,6 +881,7 @@ private struct TVAVPlayerViewControllerRepresentable: UIViewControllerRepresenta
             if wasPaused, !paused { quality?.noteInterruption() }
             wasPaused = paused
             quality?.noteBuffering(waiting)
+            nowPlaying?.publish()
         }
 
         /// Failure, readiness and the end of `item`, replacing the
@@ -954,6 +1001,9 @@ private struct TVAVPlayerViewControllerRepresentable: UIViewControllerRepresenta
             shownArtwork = artwork
             let metadata = details.externalMetadata(artwork: artwork)
             shownMetadata = metadata
+            nowPlaying?.title = details.cornerTitle
+            nowPlaying?.subtitle = details.cornerSubtitle
+            nowPlaying?.artwork = artwork
             var items = (player as? AVQueuePlayer)?.items() ?? []
             if let item, !items.contains(item) { items.append(item) }
             for item in items { item.externalMetadata = metadata }
@@ -975,32 +1025,114 @@ private struct TVAVPlayerViewControllerRepresentable: UIViewControllerRepresenta
             }
         }
 
+        /// Sets the transport bar's menus, only when what they say changed.
+        ///
+        /// Every assignment makes AVKit rebuild the bar, and observation fires this for any
+        /// change it read: AI captions' status ("Buffering…", each pass) and the speaker
+        /// model's download percentage changed several times a second. A bar rebuilt that
+        /// often is the likely reason a swipe on the remote showed its scrubbing a few seconds
+        /// late (Apple TV, 2026-12-15; not yet confirmed on the device). Status lines (an action's subtitle, a percentage) are left
+        /// out of the comparison and refreshed at most every 15 s; everything a choice
+        /// depends on (titles, checkmarks, what is enabled) rebuilds at once.
         @MainActor private func refreshTransportBar() {
             guard let controller else { return }
-            controller.transportBarCustomMenuItems = [qualityMenu(), subtitleMenu(), ratingMenu(), loopItem(), AudioEQTVMenu.make(coverage: audioEQResult), SleepTimerTVMenu.make(), handoffMenu()]
+            TVTransportBarStats.refreshes += 1
+            let items: [UIMenuElement] = [qualityMenu(), subtitleMenu(), ratingMenu(), loopItem(), pictureMenu(controller),
+                                          AudioEQTVMenu.make(coverage: audioEQResult), SleepTimerTVMenu.make(), handoffMenu()]
                 .compactMap { $0 }
+            let stable = items.map { Self.signature($0, volatile: false) }.joined(separator: "|")
+            let full = items.map { Self.signature($0, volatile: true) }.joined(separator: "|")
+            let now = Date()
+            if stable != transportBarSignature
+                || (full != transportBarFullSignature && now.timeIntervalSince(transportBarBuiltAt) >= 15) {
+                transportBarSignature = stable
+                transportBarFullSignature = full
+                transportBarBuiltAt = now
+                transportBarRebuilds += 1
+                TVTransportBarStats.rebuilds += 1
+                controller.transportBarCustomMenuItems = items
+            }
             if subtitles?.selected != nil { silenceSystemSubtitles() }
+        }
+
+        private var transportBarFullSignature = ""
+        private var transportBarBuiltAt = Date.distantPast
+
+        /// What a menu says, for `refreshTransportBar`. Without `volatile`, status text is left out:
+        /// subtitles, and the digits of a title that has a percentage in it.
+        static func signature(_ element: UIMenuElement, volatile: Bool) -> String {
+            func clean(_ text: String) -> String {
+                guard !volatile, text.contains("%") else { return text }
+                return text.filter { !$0.isNumber }
+            }
+            if let menu = element as? UIMenu {
+                return "[" + clean(menu.title) + ":" + menu.children.map { signature($0, volatile: volatile) }.joined(separator: ",") + "]"
+            }
+            if let action = element as? UIAction {
+                var text = clean(action.title) + "#\(action.state.rawValue)#\(action.attributes.rawValue)"
+                if volatile { text += "~" + (action.subtitle ?? "") }
+                return text
+            }
+            return String(describing: type(of: element))
+        }
+
+        /// How the picture fills the screen: Fit (the whole picture, bars where the shapes differ),
+        /// Fill (zoomed to cover the screen, edges cropped) or Stretch. The remote's own player has no
+        /// zoom; this is the transport bar's way to it, remembered for the next video.
+        @MainActor private func pictureMenu(_ controller: AVPlayerViewController) -> UIMenu {
+            let current = TVPictureZoom.saved
+            let actions = TVPictureZoom.allCases.map { zoom in
+                UIAction(title: zoom.title, image: UIImage(systemName: zoom.symbol), state: zoom == current ? .on : .off) {
+                    [weak self, weak controller] _ in
+                    TVPictureZoom.saved = zoom
+                    controller?.videoGravity = zoom.gravity
+                    self?.picture?.zoom = zoom
+                    self?.refreshTransportBar()
+                }
+            }
+            return UIMenu(title: String(localized: "Zoom", comment: "Apple TV player menu: how the picture fills the screen"),
+                          image: UIImage(systemName: current.symbol), children: actions)
         }
 
         @MainActor private func handoffMenu() -> UIMenu? {
             let peers = PeerDeviceManager.shared.handoffPeers
-            guard !peers.isEmpty, let makeTarget = handoffTarget else { return nil }
-            let currentTime = controller?.player?.currentTime().seconds ?? 0
-            let safeTime = currentTime.isFinite ? currentTime : 0
-            guard let target = makeTarget(safeTime) else { return nil }
-            let payload: PeerHandoffPayload = switch target {
-            case .libraryItem(let id, let title, _): .libraryItem(id: id, title: title, positionSeconds: safeTime)
-            case .link(let url, let title): .link(url: url, title: title, positionSeconds: safeTime)
-            }
+            guard !peers.isEmpty, handoffTarget != nil else { return nil }
             let actions = peers.map { peer in
                 UIAction(title: "Send to \(peer.name)", image: UIImage(systemName: peer.platform.symbolName)) { [weak self] _ in
                     Task { @MainActor in
-                        let ok = await PeerDeviceManager.shared.sendHandoff(payload, to: peer)
-                        if ok { self?.controller?.player?.pause() }
+                        guard let self else { return }
+                        await PeerDeviceManager.shared.transfer(self.transfer(), to: peer)
                     }
                 }
             }
             return UIMenu(title: "Send to Device", image: UIImage(systemName: "airplayvideo"), children: actions)
+        }
+
+        /// Moves this video to a paired device: paused here, sent at the paused playhead (read
+        /// when chosen, not when the menu was built), and closed here once it arrived.
+        @MainActor private func transfer() -> PeerVideoTransfer {
+            PeerVideoTransfer(
+                makePayload: { [weak self] in
+                    guard let self, let player = self.controller?.player, let makeTarget = self.handoffTarget else { return nil }
+                    let time = self.playhead(of: player)
+                    let at = time.isFinite ? time : 0
+                    switch makeTarget(at) {
+                    case .libraryItem(let id, let title, _): return .libraryItem(id: id, title: title, positionSeconds: at)
+                    case .link(let url, let title): return .link(url: url, title: title, positionSeconds: at)
+                    case nil: return nil
+                    }
+                },
+                pause: { [weak self] in
+                    guard let player = self?.controller?.player, player.rate != 0 else { return false }
+                    player.pause()
+                    return true
+                },
+                resume: { [weak self] in self?.controller?.player?.play() },
+                stop: { [weak self] in
+                    self?.controller?.player?.pause()
+                    self?.onHandedOff()
+                }
+            )
         }
 
         /// Off and each track, then the timing offset while one shows.
@@ -1168,6 +1300,52 @@ extension PlayerDetails {
 @Observable
 private final class TVPlayerPicture {
     var aspect: CGFloat?
+    var zoom = TVPictureZoom.saved
+    /// The shape subtitles sit inside: the picture when it fits the screen, the screen when it fills it.
+    var subtitleAspect: CGFloat? { zoom == .fit ? aspect : nil }
+}
+
+/// How often the transport bar was asked to refresh and how often it was rebuilt (`peerDebug` endpoint).
+@MainActor
+enum TVTransportBarStats {
+    static var refreshes = 0
+    static var rebuilds = 0
+}
+
+/// How the Apple TV player's picture fills the screen (its Zoom menu), saved for the next video.
+enum TVPictureZoom: String, CaseIterable {
+    case fit, fill, stretch
+
+    static let key = "tvPlayer.zoom"
+
+    static var saved: TVPictureZoom {
+        get { HypnosDefaults.store.string(forKey: key).flatMap(TVPictureZoom.init(rawValue:)) ?? .fit }
+        set { HypnosDefaults.store.set(newValue.rawValue, forKey: key) }
+    }
+
+    var gravity: AVLayerVideoGravity {
+        switch self {
+        case .fit: .resizeAspect
+        case .fill: .resizeAspectFill
+        case .stretch: .resize
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .fit: String(localized: "Fit", comment: "Apple TV player zoom: whole picture with bars")
+        case .fill: String(localized: "Fill (Zoom In)", comment: "Apple TV player zoom: cover the screen, cropping the edges")
+        case .stretch: String(localized: "Stretch", comment: "Apple TV player zoom: stretch to the screen's shape")
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .fit: "rectangle.arrowtriangle.2.inward"
+        case .fill: "plus.magnifyingglass"
+        case .stretch: "arrow.left.and.right"
+        }
+    }
 }
 
 /// The subtitles hosted in the player's content overlay, and Auto quality's
@@ -1179,7 +1357,7 @@ private struct TVSubtitleLayer: View {
     let time: @MainActor () -> Double
 
     var body: some View {
-        SubtitleOverlay(controller: controller, pictureAspect: picture.aspect, filmTime: time)
+        SubtitleOverlay(controller: controller, pictureAspect: picture.subtitleAspect, filmTime: time)
             .overlay(alignment: .top) {
                 if let notice = quality?.notice {
                     StreamQualityNotice(text: notice)
@@ -1243,8 +1421,24 @@ private final class CaptionQueuePlayer: AVQueuePlayer, @unchecked Sendable {
 }
 #endif
 
+#if os(tvOS)
 /// The playhead as the player last reported it, readable without observing it.
 @MainActor
 final class HandoffPlayhead {
     var value: Double = 0
+    /// The live player, for the Now Playing screens and paired controllers (`PlayerHandoff`'s transport).
+    weak var player: AVPlayer?
+    var livePlayhead: (() -> Double)?
+
+    /// The playhead now when the player is up, else the last report.
+    var current: Double {
+        let now = livePlayhead?() ?? value
+        return now.isFinite ? now : value
+    }
+    var isPaused: Bool { (player?.rate ?? 0) == 0 }
+    var duration: Double {
+        let seconds = player?.currentItem?.duration.seconds ?? 0
+        return seconds.isFinite ? seconds : 0
+    }
 }
+#endif

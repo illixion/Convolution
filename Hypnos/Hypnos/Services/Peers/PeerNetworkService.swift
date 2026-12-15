@@ -227,6 +227,7 @@ final class PeerAPIServer: @unchecked Sendable {
     func stop() {
         queue.async { [self] in
             started = false
+            listening = false
             portListener.stop()
             let active = lock.withLock { () -> [ServerConnection] in
                 defer {
@@ -266,10 +267,22 @@ final class PeerAPIServer: @unchecked Sendable {
         for conn in doomed { conn.cancel() }
     }
 
+    /// Whether `portListener` has been started (and not stopped since): a reload then has to
+    /// `replace()` it, because `start` leaves a bound listener, and the keys it holds, as they are.
+    private var listening = false
+
     private func startOrReloadListener() {
         let credentials = store.keyring.credentials
         guard !credentials.isEmpty else {
             portListener.stop()
+            listening = false
+            return
+        }
+        if listening {
+            // A listener holds its PSKs for life. `start` on a bound one did nothing, so a device paired
+            // (or paired again) while another was already paired was refused with "bad MAC" until the
+            // app restarted (peer harness, 2026-12-15).
+            portListener.replace()
             return
         }
         guard let nwPort = NWEndpoint.Port(rawValue: port) else { return }
@@ -285,6 +298,7 @@ final class PeerAPIServer: @unchecked Sendable {
         }
         if !started { return }
         portListener.start(factory)
+        listening = true
     }
 
     private func accept(_ nwConnection: NWConnection) {

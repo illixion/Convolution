@@ -64,7 +64,7 @@ final class LibraryPlayback {
 
     /// Plays `item`: a movie or episode directly, a series via its Next Up
     /// episode. `fromStart` ignores any saved position.
-    func play(_ item: LibraryItem, fromStart: Bool = false) async {
+    func play(_ item: LibraryItem, fromStart: Bool = false, startAt: Double? = nil) async {
         guard let library = LibraryService.current(), !isResolving else { return }
         resolvingItemId = item.id
         error = nil
@@ -85,7 +85,7 @@ final class LibraryPlayback {
                 }
                 target = episode
             }
-            try await start(target, fromStart: fromStart, library: library)
+            try await start(target, fromStart: fromStart, startAt: target.id == item.id ? startAt : nil, library: library)
         } catch {
             self.error = error.localizedDescription
         }
@@ -118,8 +118,10 @@ final class LibraryPlayback {
         progressReporter = nil
     }
 
-    private func start(_ item: LibraryItem, fromStart: Bool, library: JellyfinLibrary) async throws {
-        let resume = fromStart ? nil : item.userData.resumeSeconds
+    /// `startAt` is where another device handed the title over (`LibraryHandoff`), ahead of the
+    /// server's saved position, which trails it by up to a progress report.
+    private func start(_ item: LibraryItem, fromStart: Bool, startAt: Double? = nil, library: JellyfinLibrary) async throws {
+        let resume = fromStart ? nil : (startAt ?? item.userData.resumeSeconds)
         var route = try await library.playbackRoute(for: item)
         if case .atmosFilmPlayer = route,
            !(await FilmSession.shared.load(itemId: item.id, name: item.title, productionYear: item.year,

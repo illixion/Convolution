@@ -742,7 +742,19 @@ struct VideoWindowView: View {
         // the coordinator's doc comment for the exact start/progress/stopped
         // sequence this drives.
         .modifier(PlayerHandoff(target: { LibraryHandoff.target(forVideo: video, position: $0) },
-                                playhead: { windowModel.currentTime }))
+                                playhead: { windowModel.currentTime },
+                                transport: PlayerTransport(
+                                    title: { windowModel.videoDisplayName },
+                                    isPaused: { windowModel.isPaused },
+                                    duration: { windowModel.duration },
+                                    controls: LocalPlaybackControls(
+                                        play: { if windowModel.isPaused { windowModel.togglePlayPause() } },
+                                        pause: { _ = windowModel.pauseForSleepTimer() },
+                                        seek: { windowModel.endScrub(at: $0) },
+                                        stop: {
+                                            _ = windowModel.pauseForSleepTimer()
+                                            dismissWindow()
+                                        }))))
         .task(id: video.identity) {
             await windowModel.segmentSkipper.load(videoIdentity: video.identity)
             windowModel.refreshOfferedSegment()
@@ -916,7 +928,12 @@ struct VideoWindowView: View {
         else { return }
         var start = windowValue.startSeconds ?? 0
         guard start > 0 || !windowValue.wasOpenedThisLaunch else { return }
-        if let itemId = windowModel.libraryItemId, let library = LibraryService.current() {
+        // A restored window's start is a snapshot from when it first opened: the server's saved
+        // position replaces it. One opened this launch was given its start just now, by Play (which
+        // read the server already) or by another device handing the title over at its playhead,
+        // which is ahead of the server (Jellyfin keeps no resume point in a title's first 5%, so a
+        // handoff 12 s in started over from 0; peer harness, 2026-12-15).
+        if !windowValue.wasOpenedThisLaunch, let itemId = windowModel.libraryItemId, let library = LibraryService.current() {
             await LibraryWatchState.shared.settled(itemId: itemId)
             if let fresh = try? await library.item(id: itemId) {
                 // Played since (or never resumable): start over.

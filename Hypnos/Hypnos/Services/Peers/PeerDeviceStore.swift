@@ -105,6 +105,10 @@ final class PeerDeviceStore: @unchecked Sendable {
     private func persistLocked() {
         if let data = try? JSONEncoder().encode(cachedPeers) {
             HypnosDefaults.store.set(data, forKey: HypnosPeerConfig.peersStorageKey)
+            // Written through now: tvOS holds a defaults write in the process for a while, and an
+            // app quit soon after pairing came back with no paired devices (tvOS simulator,
+            // 2026-12-15; the phone kept its side). Pairing is rare, so the flush costs nothing.
+            HypnosDefaults.store.synchronize()
         }
     }
 

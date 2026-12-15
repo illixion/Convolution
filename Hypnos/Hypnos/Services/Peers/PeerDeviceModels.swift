@@ -25,6 +25,16 @@ enum HypnosPeerConfig {
     )
     static let exporterLabel = "EXPORTER-HypnosPeer-Control-Device-v1"
     static let defaultAPIPort: UInt16 = 8479
+    /// The port this instance serves paired devices on. A DEBUG build takes `hypnosPeer.apiPort` from
+    /// its defaults (`-UITestDefault hypnosPeer.apiPort=8480`) so two simulators on one Mac, which
+    /// share its network, can both serve (`scripts/peer-remote-harness.sh`).
+    static var apiPort: UInt16 {
+        #if DEBUG
+        if let raw = UserDefaults.standard.string(forKey: "hypnosPeer.apiPort"),
+           let port = UInt16(raw), port > 1024 { return port }
+        #endif
+        return defaultAPIPort
+    }
     static let deviceIDKey = "hypnosPeer.deviceID"
     static let peersStorageKey = "hypnosPeer.pairedPeers"
     static let enabledKey = "hypnosPeer.enabled"
@@ -206,6 +216,39 @@ enum PeerRequest: Codable, Sendable {
     case subscribeMusic
     /// Unsubscribe from live music pushes.
     case unsubscribeMusic
+    /// Control the video or film playing on this device (requires `.control`). Answered with `.status`.
+    case video(PeerVideoCommand)
+}
+
+/// Transport for a video or film playing on a paired device: what its Now Playing screen sends.
+enum PeerVideoCommand: Codable, Equatable, Sendable {
+    case play
+    case pause
+    case toggle
+    /// To this many seconds from the start.
+    case seek(seconds: Double)
+    /// By this many seconds (back when negative).
+    case skip(seconds: Double)
+    /// Ends playback and closes the player.
+    case stop
+}
+
+/// A video or film playing on a device, as its controllers' Now Playing screens show it.
+struct PeerVideoSnapshot: Codable, Equatable, Sendable {
+    var title: String
+    var subtitle: String?
+    var positionSeconds: Double
+    var durationSeconds: Double
+    var isPaused: Bool
+    /// When `positionSeconds` was read, on the playing device's clock.
+    var sampledAt: Date
+
+    /// Where the playhead is at `now`: the sample, moved on by the time since while playing.
+    func position(at now: Date = Date()) -> Double {
+        guard !isPaused else { return positionSeconds }
+        let moved = positionSeconds + max(0, now.timeIntervalSince(sampledAt))
+        return durationSeconds > 0 ? min(moved, durationSeconds) : moved
+    }
 }
 
 enum PeerResponse: Codable, Sendable {
@@ -255,6 +298,45 @@ enum PeerHandoffPayload: Codable, Equatable, Sendable {
         case .music(_, _, let pos, _): pos
         }
     }
+
+    /// A link without its `t=` start time: what identifies the title it opens.
+    private static func withoutTime(_ url: URL) -> URL? {
+        guard var comps = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return url }
+        comps.queryItems = comps.queryItems?.filter { $0.name != "t" }
+        return comps.url
+    }
+
+    /// For logs: the kind only, never the title or address.
+    var kindName: String {
+        switch self {
+        case .libraryItem: "libraryItem"
+        case .link: "link"
+        case .music: "music"
+        }
+    }
+
+    /// Whether both continue the same title (positions aside).
+    func sameTitle(as other: PeerHandoffPayload) -> Bool {
+        switch (self, other) {
+        case (.libraryItem(let a, _, _), .libraryItem(let b, _, _)): a == b
+        case (.link(let a, _, _), .link(let b, _, _)): Self.withoutTime(a) == Self.withoutTime(b)
+        default: false
+        }
+    }
+}
+
+extension PeerVideoCommand {
+    /// For logs: the command without its numbers.
+    var logName: String {
+        switch self {
+        case .play: "play"
+        case .pause: "pause"
+        case .toggle: "toggle"
+        case .seek: "seek"
+        case .skip: "skip"
+        case .stop: "stop"
+        }
+    }
 }
 
 /// Live stateless playback status returned by a peer on demand.
@@ -265,5 +347,7 @@ struct PeerPlaybackStatus: Codable, Equatable, Sendable {
     var activeHandoff: PeerHandoffPayload?
     var music: PeerMusicSnapshot?
     var updatedAt: Date
+    /// The video or film playing there, for a Now Playing screen. Absent from older peers.
+    var video: PeerVideoSnapshot? = nil
 }
 

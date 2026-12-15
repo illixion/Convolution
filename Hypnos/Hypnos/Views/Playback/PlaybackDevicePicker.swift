@@ -18,8 +18,9 @@ import AVKit
 
 /// What the picker does when a device is chosen.
 enum PlaybackDevicePurpose {
-    /// Send the current video / film to the device. `makePayload` is read at the moment of choosing.
-    case video(makePayload: () -> PeerHandoffPayload?, onSent: (() -> Void)?)
+    /// Move the current video / film to the device: this player pauses, the payload is read at its
+    /// paused playhead and sent, then this player closes (or plays on if the device couldn't take it).
+    case video(PeerVideoTransfer)
     /// Choose where music plays and is controlled from.
     case music
 }
@@ -175,7 +176,7 @@ struct PlaybackDevicePicker: View {
     private var nowPlayingTitle: String? {
         switch purpose {
         case .music: music.current?.Name
-        case .video(let makePayload, _): makePayload()?.title
+        case .video(let transfer): transfer.makePayload()?.title
         }
     }
 
@@ -239,11 +240,8 @@ struct PlaybackDevicePicker: View {
 
     private func perform(on peer: PairedPeer) {
         switch purpose {
-        case .video(let makePayload, let onSent):
-            guard let payload = makePayload() else { return }
-            Task {
-                if await manager.sendHandoff(payload, to: peer) { onSent?() }
-            }
+        case .video(let transfer):
+            Task { await manager.transfer(transfer, to: peer) }
         case .music:
             // A tile switches *control* to that device; nothing is handed off. (Moving a queue is the
             // Now Playing hand-off, and checkbox rows are for streaming to speakers.)

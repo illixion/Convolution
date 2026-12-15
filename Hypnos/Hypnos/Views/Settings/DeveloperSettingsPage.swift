@@ -17,17 +17,14 @@ struct DeveloperSettingsPage: View {
         @Bindable var appModel = appModel
         SettingsPage("Developer") {
             Section {
-                Toggle("Show Debug Console", isOn: Binding(
-                    get: { appModel.showDebugConsole },
-                    set: { newValue in
-                        appModel.showDebugConsole = newValue
-                        if !newValue && windowModel.selectedTab == .console {
-                            windowModel.selectedTab = .settings
-                        }
-                    }
-                ))
+                NavigationLink {
+                    ConsoleTabView()
+                        .navigationTitle(String(localized: "Console", comment: "Settings page: the app's live log"))
+                } label: {
+                    Label(String(localized: "Console", comment: "Settings row: the app's live log"), systemImage: "apple.terminal")
+                }
             } footer: {
-                Text("Adds a Console tab showing app log messages in real time.")
+                Text("The app's log messages as they arrive. It used to be a tab of its own.")
             }
 
             Section {

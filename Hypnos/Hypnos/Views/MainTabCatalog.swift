@@ -16,7 +16,8 @@ enum MainTabCatalog {
         #if HYPNOS_YOUTUBE
         tabs.append(.youtube)
         #endif
-        return tabs + [.filters, .windows, .console, .settings]
+        // The Console is a page under Settings → Developer, not a tab.
+        return tabs + [.nowPlaying, .filters, .windows, .settings]
     }()
 
     /// The tabs to show for the current app state.
@@ -80,7 +81,7 @@ enum MainTabCatalog {
         // button belongs there rather than here. That includes the Local
         // library's folder browser, which offers its own per-folder
         // "Play Slideshow" control in context instead.
-        case .albums, .library, .filters, .windows, .settings, .console:
+        case .albums, .library, .nowPlaying, .filters, .windows, .settings, .console:
             return nil
         #if HYPNOS_YOUTUBE
         case .youtube:

@@ -44,6 +44,9 @@ struct FilmPlayerView: View {
     static let windowID = HypnosSceneID.id("film-player")
 
     @Bindable private var session = FilmSession.shared
+    /// Closes the player where it isn't a visionOS window (`dismissWindow`): the tvOS cover, the
+    /// iPhone sheet, the Mac window.
+    @Environment(\.dismiss) private var dismissPresentation
     private var player: FilmPlayer { session.player }
     /// Skip Intro / Skip Credits for the loaded Library title.
     @State private var skipper = MediaSegmentSkipper()
@@ -153,7 +156,23 @@ struct FilmPlayerView: View {
             .modifier(PlayerHandoff(target: { _ in
                 guard let item = session.loadedItem, !item.id.hasPrefix("local:") else { return nil }
                 return .libraryItem(id: item.id, title: item.name, playing: true)
-            }, playhead: { session.player.currentTime }))
+            }, playhead: { session.player.currentTime }, transport: PlayerTransport(
+                title: { session.loadedItem?.name ?? String(localized: "Film", comment: "Now Playing title when a film has no name") },
+                isPaused: { !session.player.isPlaying },
+                duration: { session.player.duration },
+                controls: LocalPlaybackControls(
+                    play: { session.player.play() },
+                    pause: { session.player.pause() },
+                    seek: { session.player.seek(to: $0) },
+                    stop: {
+                        session.player.pause()
+                        #if os(visionOS)
+                        dismissWindow()
+                        #else
+                        dismissPresentation()
+                        #endif
+                    })))
+            )
             #if os(visionOS)
             .modifier(PictureCompareOpener())
             #endif
@@ -1126,6 +1145,11 @@ struct TVFilmSoundSettings: View {
 /// the bar.
 struct FilmTransport: View {
     let player: FilmPlayer
+    /// Closes the player after its film was sent to another device (outside visionOS windows).
+    @Environment(\.dismiss) private var dismissPresentation
+    #if os(visionOS)
+    @DismissWindowProxy private var dismissWindow
+    #endif
     var stereoEnabled = false
     var onToggle3D: (() -> Void)?
     /// Smooth Motion's state while AI 3D plays (nil hides the row).
@@ -1352,12 +1376,26 @@ struct FilmTransport: View {
             AudioEQMenu(onOpenChanged: { menuChanged("Equalizer", $0) })
             #endif
             SleepTimerMenu(onOpenChanged: { menuChanged("Sleep Timer", $0) })
-            DirectHandoffMenu(makePayload: {
-                guard let item = session.loadedItem, !item.id.hasPrefix("local:") else { return nil }
-                return .libraryItem(id: item.id, title: item.name, positionSeconds: player.currentTime)
-            }, onSent: {
-                player.pause()
-            })
+            DirectHandoffMenu(transfer: PeerVideoTransfer(
+                makePayload: {
+                    guard let item = session.loadedItem, !item.id.hasPrefix("local:") else { return nil }
+                    return .libraryItem(id: item.id, title: item.name, positionSeconds: player.currentTime)
+                },
+                pause: {
+                    guard player.isPlaying else { return false }
+                    player.pause()
+                    return true
+                },
+                resume: { player.play() },
+                stop: {
+                    player.pause()
+                    #if os(visionOS)
+                    dismissWindow()
+                    #else
+                    dismissPresentation()
+                    #endif
+                }
+            ))
         }
         if shows(2) {
             recenterButton

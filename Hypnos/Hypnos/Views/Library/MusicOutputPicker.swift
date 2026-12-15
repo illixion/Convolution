@@ -58,10 +58,9 @@ struct RemoteMusicTargetBanner: View {
 /// Output picker for video and film players: AirPlay glyph, paired and nearby Convolution devices.
 /// Always shown (it used to vanish until a device was paired, leaving no way to start pairing).
 struct DirectHandoffMenu: View {
-    let makePayload: () -> PeerHandoffPayload?
-    var onSent: (() -> Void)? = nil
+    let transfer: PeerVideoTransfer
 
     var body: some View {
-        PlaybackDevicePicker(purpose: .video(makePayload: makePayload, onSent: onSent))
+        PlaybackDevicePicker(purpose: .video(transfer))
     }
 }

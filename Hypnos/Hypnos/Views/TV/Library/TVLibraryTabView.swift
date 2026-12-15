@@ -35,6 +35,12 @@ struct TVLibraryTabView: View {
             await model.start()
             await openAutoOpenItemIfRequested()
             await openTopShelfItemIfRequested()
+            await openHandoffIfRequested()
+        }
+        // A title a paired device sent (`PeerDeviceManager`): `TVRootView` brings this tab
+        // forward, and this plays it where the sender was. It used to only switch tabs.
+        .onReceive(NotificationCenter.default.publisher(for: .libraryHandoffArrived)) { _ in
+            Task { await openHandoffIfRequested() }
         }
         .refreshesLibraryOnForeground()
         .onReceive(NotificationCenter.default.publisher(for: .tvTopShelfLibraryPlay)) { notification in
@@ -62,6 +68,15 @@ struct TVLibraryTabView: View {
         else { return }
         path.append(item)
         #endif
+    }
+
+    private func openHandoffIfRequested() async {
+        guard let request = LibraryHandoff.take(), let library = LibraryService.current(),
+              let item = try? await library.item(id: request.itemId)
+        else { return }
+        path = NavigationPath()
+        path.append(item)
+        if request.play { await playback.play(item, startAt: request.startSeconds) }
     }
 
     private func openTopShelfItemIfRequested() async {

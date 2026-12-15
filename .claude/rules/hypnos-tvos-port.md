@@ -43,8 +43,9 @@ almost none of their views, whose gestures and chrome are touch/gaze-shaped:
   (`TVTab.swift`, a small tvOS-only enum — not an extra case on the shared
   `Tab`, which is keyed to `RAVEA11y`/`RAVETabItem` and the visionOS/iOS
   developer-tab rules). No Windows tab (one scene, nothing to summon).
-  Console (RAVEConsole's live log) appears while Settings → Developer → Show
-  Debug Console is on.
+  Now Playing (`NowPlayingHubView`: this Apple TV's players and music, and each paired
+  device's, with their controls). The Console (RAVEConsole's live log) is a page under
+  Settings → Developer, not a tab (2026-12-15).
 - **`TVFiltersTabView`** — what `FiltersTabView` offers for the library in
   force, laid out like the Settings tab: a page of rows showing their value
   (Saved Views, Search, Sort, then Galleries or Groups, Tags, Studios,
@@ -126,6 +127,18 @@ almost none of their views, whose gestures and chrome are touch/gaze-shaped:
   Subtitles. Verified in the simulator on the dev seed's `Subtitle Window`
   (streamed embedded SRT over an HLS remux) and `Twin Horizon` (direct-play
   MP4).
+  **Now Playing and remote control (2026-12-15).** The equalizer's stream path mutes the AVPlayer, and
+  MediaRemote never makes a muted player the Now Playing app, so nothing showed in Control Center or the
+  iPhone's Apple TV remote. `TVPlayerNowPlaying` publishes title, series, artwork and timeline to the app's
+  default center itself and routes play, pause, ±10 s and scrubbing to the player (`updatesNowPlayingInfoCenter`
+  doesn't exist on tvOS; its artwork closure must be nonisolated or MediaPlayer's queue traps on it). The player
+  feeds `LocalPlaybackRegistry`, so a paired phone can control it (`PeerRequest.video`), and Send to Device moves
+  the title (pause, send at the paused playhead, close here). A **Zoom** menu (Fit, Fill, Stretch; `tvPlayer.zoom`)
+  sets the controller's `videoGravity`; subtitles follow the screen rather than the picture when it fills. **The
+  transport bar is set only when its menus change** (`refreshTransportBar`'s signature): it used to be reassigned
+  for every observed change, AI captions' status and the speaker download percentage included, the likely cause
+  of a swipe's scrubbing showing seconds late on the Apple TV (reported 2026-12-15; the fix is not yet confirmed
+  on the device, the simulator can't run AI captions). Status text is refreshed at most every 15 s.
   A Stash scene also gets a **Rating** menu in the transport bar
   (`TVSceneRating`: No Rating or one to five stars, saved like the quick
   actions' rating); its details are already in the Info panel.

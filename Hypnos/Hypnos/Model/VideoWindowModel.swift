@@ -1296,6 +1296,7 @@ final class VideoWindowModel {
     /// is different: someone pressed Play on a film, and a muted start read
     /// as the stream having no audio at all.
     private static func startsMuted(_ video: GalleryVideo, appModel: AppModel) -> Bool {
+        if HarnessSilence.active { return true }
         if LibraryPlaybackCoordinator.jellyfinItemId(fromVideoIdentity: video.identity) != nil {
             return false
         }

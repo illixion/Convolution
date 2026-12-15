@@ -71,7 +71,6 @@ struct TVRootView: View {
             switch tab {
             case .library: LibraryService.isAvailable
             case .filters: appModel.effectiveLibrarySource.offersFilters
-            case .console: appModel.showDebugConsole
             default: true
             }
         }
@@ -89,6 +88,10 @@ struct TVRootView: View {
         .peerPairingApprovalHost()
         .onReceive(NotificationCenter.default.publisher(for: .libraryHandoffArrived)) { _ in
             if LibraryService.isAvailable { selectedTab = .library }
+        }
+        // Playback just moved to a paired device: show it there, with its controls.
+        .onReceive(NotificationCenter.default.publisher(for: .peerNowPlayingRequested)) { _ in
+            selectedTab = .nowPlaying
         }
         .handleIncomingMediaURLs(appModel: appModel)
         .task {
@@ -162,8 +165,8 @@ struct TVRootView: View {
         #endif
         case .settings:
             TVSettingsView()
-        case .console:
-            RAVEConsoleScreen()
+        case .nowPlaying:
+            NowPlayingHubView()
         }
     }
 }

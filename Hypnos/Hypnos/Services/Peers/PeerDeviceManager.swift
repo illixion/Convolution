@@ -82,11 +82,21 @@ final class OutgoingPairingSession: Identifiable {
     }
 }
 
-/// Represents a local active video/film/link player for stateless handoff queries.
-struct LocalHandoffEntry: Equatable, Sendable {
-    var target: LibraryHandoff.Target
-    var positionSeconds: Double
-    var updatedAt: Date
+/// Moving what a player plays to a paired device (`PeerDeviceManager.transfer`).
+struct PeerVideoTransfer {
+    /// Read after `pause`, so the receiver starts at the exact frame this player stopped on.
+    var makePayload: @MainActor () -> PeerHandoffPayload?
+    /// Pauses this player; true if it was playing.
+    var pause: @MainActor () -> Bool
+    /// Plays on here: the device couldn't take it.
+    var resume: @MainActor () -> Void
+    /// Closes this player once the device has it.
+    var stop: @MainActor () -> Void
+}
+
+extension Notification.Name {
+    /// Posted with a peer id after playback moved to that device: the Now Playing screen shows it.
+    static let peerNowPlayingRequested = Notification.Name("Hypnos.PeerNowPlayingRequested")
 }
 
 @MainActor
@@ -119,7 +129,6 @@ final class PeerDeviceManager {
     @ObservationIgnored private var activePairingServer: RAVEPairingServer<PeerGrant>?
     @ObservationIgnored private var started = false
     @ObservationIgnored private var refreshingStatuses = false
-    @ObservationIgnored private var localHandoffs: [UUID: LocalHandoffEntry] = [:]
     @ObservationIgnored private var remoteMusicClient: PeerClientSession?
     @ObservationIgnored private var outgoingObserverTask: Task<Void, Never>?
 
@@ -182,7 +191,7 @@ final class PeerDeviceManager {
         direct.setListening(true)
         self.directPairing = direct
 
-        let server = PeerAPIServer(store: store, port: HypnosPeerConfig.defaultAPIPort) { [weak self] peerID, grants, request, connID in
+        let server = PeerAPIServer(store: store, port: HypnosPeerConfig.apiPort) { [weak self] peerID, grants, request, connID in
             guard let self else {
                 return .error(code: "unavailable", message: "Peer service stopped.")
             }
@@ -342,7 +351,7 @@ final class PeerDeviceManager {
             peerID: localDeviceID,
             peerName: Self.localDeviceName,
             platform: .current,
-            apiPort: HypnosPeerConfig.defaultAPIPort,
+            apiPort: HypnosPeerConfig.apiPort,
             addresses: PeerLocalAddresses.reachableIPv4(),
             token: inboundToken,
             grants: inboundGrants
@@ -521,7 +530,7 @@ final class PeerDeviceManager {
                 peerID: localDeviceID,
                 peerName: Self.localDeviceName,
                 platform: .current,
-                apiPort: HypnosPeerConfig.defaultAPIPort,
+                apiPort: HypnosPeerConfig.apiPort,
                 addresses: PeerLocalAddresses.reachableIPv4()
             )
 
@@ -559,30 +568,38 @@ final class PeerDeviceManager {
             }
             JellyfinMusicSession.shared.applyRemoteCommand(command)
             return .musicSnapshot(JellyfinMusicSession.shared.localSnapshot())
+
+        case .video(let command):
+            guard grants.contains(.control) else {
+                return .error(code: "forbidden", message: "Remote control privilege is not enabled for this device.")
+            }
+            guard LocalPlaybackRegistry.shared.perform(command) else {
+                return .error(code: "idle", message: String(localized: "Nothing is playing on \(Self.localDeviceName).", comment: "Remote control error; the argument is a device name"))
+            }
+            AppLogger.app.info("Peer video command \(command.logName, privacy: .public)")
+            // Controls act on the next runloop turn (a seek lands later still): answer with
+            // what the command asked for rather than a state that hasn't caught up.
+            var status = currentLocalStatus()
+            if var video = status.video {
+                switch command {
+                case .play: video.isPaused = false
+                case .pause: video.isPaused = true
+                case .toggle: video.isPaused.toggle()
+                case .seek(let seconds): video.positionSeconds = max(0, seconds)
+                case .skip(let seconds): video.positionSeconds = max(0, video.positionSeconds + seconds)
+                case .stop: status.video = nil; status.activeHandoff = nil
+                }
+                if case .stop = command {} else { status.video = video }
+            }
+            return .status(status)
         }
     }
 
     // MARK: - Stateless Handoff
 
-    func registerLocalHandoff(player: UUID, target: LibraryHandoff.Target, position: Double) {
-        localHandoffs[player] = LocalHandoffEntry(target: target, positionSeconds: position, updatedAt: Date())
-    }
-
-    func clearLocalHandoff(player: UUID) {
-        localHandoffs.removeValue(forKey: player)
-    }
-
     private func currentLocalStatus() -> PeerPlaybackStatus {
-        let newestVideo = localHandoffs.values.max(by: { $0.updatedAt < $1.updatedAt })
-        var activeHandoff: PeerHandoffPayload?
-        if let newestVideo {
-            switch newestVideo.target {
-            case .libraryItem(let id, let title, _):
-                activeHandoff = .libraryItem(id: id, title: title, positionSeconds: newestVideo.positionSeconds)
-            case .link(let url, let title):
-                activeHandoff = .link(url: url, title: title, positionSeconds: newestVideo.positionSeconds)
-            }
-        }
+        let local = LocalPlaybackRegistry.shared.current
+        var activeHandoff = local?.handoffPayload
         let musicSnap: PeerMusicSnapshot? = JellyfinMusicSession.shared.isRemote ? nil : (
             JellyfinMusicSession.shared.current != nil ? JellyfinMusicSession.shared.localSnapshot() : nil
         )
@@ -600,9 +617,13 @@ final class PeerDeviceManager {
             platform: .current,
             activeHandoff: activeHandoff,
             music: musicSnap,
-            updatedAt: Date()
+            updatedAt: Date(),
+            video: local?.snapshot
         )
     }
+
+    /// What this device answers a paired device's `.status` with (the Now Playing screen's own row, and the harness).
+    var localStatus: PeerPlaybackStatus { currentLocalStatus() }
 
     /// Queries all paired peers in parallel for their current stateless playback status.
     func refreshPeerStatuses() async {
@@ -632,7 +653,7 @@ final class PeerDeviceManager {
                     defer { Task { await client.close() } }
                     guard let reply = try? await client.send(.status, timeout: .seconds(3)),
                           case .status(let status) = reply,
-                          status.activeHandoff != nil else { return nil }
+                          status.activeHandoff != nil || status.video != nil else { return nil }
                     return status
                 }
             }
@@ -673,15 +694,107 @@ final class PeerDeviceManager {
                 return true
             }
         } catch {
+            AppLogger.app.warning("Handoff send failed: \(error.logCode, privacy: .public) over \(self.resolvedAddresses(for: peer).count, privacy: .public) addresses")
             lastActionMessage = String(localized: "Couldn't reach \(peer.name).", comment: "Handoff error")
             return false
         }
     }
 
+    /// Moves a playing title to `peer`: pause here, send it at the paused playhead, then close it here
+    /// (two devices never play, or report progress for, the same title) and show the peer's Now Playing.
+    /// A send that timed out may still have arrived, so the peer is asked before playing on here.
+    @discardableResult
+    func transfer(_ transfer: PeerVideoTransfer, to peer: PairedPeer) async -> Bool {
+        let wasPlaying = transfer.pause()
+        guard let payload = transfer.makePayload() else {
+            if wasPlaying { transfer.resume() }
+            return false
+        }
+        var delivered = await sendHandoff(payload, to: peer)
+        if !delivered, let status = await fetchStatus(of: peer), status.activeHandoff?.sameTitle(as: payload) == true {
+            delivered = true
+            lastActionMessage = String(localized: "Sent to \(peer.name).", comment: "Handoff success")
+        }
+        AppLogger.app.info("Handoff to a paired \(peer.platform.rawValue, privacy: .public) \(delivered ? "delivered" : "failed", privacy: .public)")
+        guard delivered else {
+            if wasPlaying { transfer.resume() }
+            return false
+        }
+        transfer.stop()
+        // After the player has gone: a tab change made while the Apple TV's player cover was still
+        // closing was dropped, and the sender stayed on the title's page.
+        let peerID = peer.id
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(700))
+            NotificationCenter.default.post(name: .peerNowPlayingRequested, object: peerID)
+        }
+        return true
+    }
+
+    /// One peer's playback status, or nil when it can't be reached.
+    func fetchStatus(of peer: PairedPeer) async -> PeerPlaybackStatus? {
+        guard let token = store.outboundToken(for: peer), !token.isEmpty else { return nil }
+        let client = PeerClientSession(
+            peerID: peer.id,
+            addresses: resolvedAddresses(for: peer),
+            port: peer.apiPort,
+            credential: RAVECompanionCredential(token: token, deviceID: localDeviceID)
+        )
+        defer { Task { await client.close() } }
+        guard let reply = try? await client.send(.status, timeout: .seconds(3)),
+              case .status(let status) = reply else { return nil }
+        return status
+    }
+
+    /// Drives the video or film playing on `peer`. Returns its status after the command, or nil
+    /// (with `lastActionMessage` saying why).
+    func sendVideoCommand(_ command: PeerVideoCommand, to peer: PairedPeer) async -> PeerPlaybackStatus? {
+        guard peer.canControlRemote else {
+            lastActionMessage = String(localized: "\(peer.name) hasn't granted remote control privileges.", comment: "Remote control error")
+            return nil
+        }
+        guard let token = store.outboundToken(for: peer), !token.isEmpty else {
+            lastActionMessage = String(localized: "Missing credentials for \(peer.name).", comment: "Remote control error")
+            return nil
+        }
+        let client = PeerClientSession(
+            peerID: peer.id,
+            addresses: resolvedAddresses(for: peer),
+            port: peer.apiPort,
+            credential: RAVECompanionCredential(token: token, deviceID: localDeviceID)
+        )
+        defer { Task { await client.close() } }
+        do {
+            switch try await client.send(.video(command), timeout: .seconds(5)) {
+            case .status(let status):
+                replacePeerStatus(status)
+                return status
+            case .error(_, let message):
+                lastActionMessage = message
+            default:
+                break
+            }
+        } catch {
+            lastActionMessage = String(localized: "Couldn't reach \(peer.name).", comment: "Remote control error")
+        }
+        return nil
+    }
+
+    /// Puts one peer's fresh status in `peerStatuses` (or takes it out when nothing plays there).
+    func replacePeerStatus(_ status: PeerPlaybackStatus) {
+        var statuses = peerStatuses.filter { $0.peerID != status.peerID }
+        if status.activeHandoff != nil || status.video != nil { statuses.append(status) }
+        statuses.sort { $0.updatedAt > $1.updatedAt }
+        if statuses != peerStatuses { peerStatuses = statuses }
+    }
+
     private func receiveDirectHandoff(_ payload: PeerHandoffPayload) {
+        AppLogger.app.info("Handoff received: \(payload.kindName, privacy: .public) at \(payload.positionSeconds, format: .fixed(precision: 1), privacy: .public) s")
         switch payload {
-        case .libraryItem(let id, _, _):
-            LibraryHandoff.receiveDirect(itemId: id, play: true)
+        case .libraryItem(let id, _, let position):
+            // Anything playing here gives way to what was sent.
+            for entry in LocalPlaybackRegistry.shared.entries.values { entry.controls.pause() }
+            LibraryHandoff.receiveDirect(itemId: id, play: true, startSeconds: position)
         case .link(let url, _, _):
             NotificationCenter.default.post(name: SceneDelegate.sharedURLNotification, object: url)
         case .music(let queue, let currentIndex, let positionSeconds, let isPlaying):
@@ -818,6 +931,20 @@ final class PeerDeviceManager {
             )
         }
     }
+
+    #if DEBUG
+    /// Trusts a peer without the six-digit pairing, for the remote-control harness
+    /// (`scripts/peer-remote-harness.sh`, two simulators on one Mac). DEBUG builds only.
+    func seedPeerForTesting(id: String, name: String, platform: PeerPlatform, port: UInt16, address: String,
+                            inboundToken: String, outboundToken: String) {
+        let peer = PairedPeer(id: id, name: name, platform: platform, apiPort: port,
+                              lanAddresses: [], tailscaleAddresses: [], otherAddresses: [address],
+                              outboundGrants: [.handoff, .control], inboundGrants: [.handoff, .control],
+                              pairedAt: Date())
+        peers = store.upsert(peer, outboundToken: outboundToken, inboundToken: inboundToken)
+        apiServer?.reloadKeys()
+    }
+    #endif
 
     // MARK: - Helpers
 

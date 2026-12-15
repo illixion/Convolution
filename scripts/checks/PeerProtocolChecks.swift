@@ -83,7 +83,9 @@ import Foundation
             .music(.play(tracks: [song], startIndex: 0, startPosition: 12.5)),
             .music(.setVolume(0.75)),
             .subscribeMusic,
-            .unsubscribeMusic
+            .unsubscribeMusic,
+            .video(.play), .video(.pause), .video(.toggle), .video(.seek(seconds: 200)),
+            .video(.skip(seconds: -10)), .video(.stop),
         ]
         for req in reqs {
             let data = try! PeerWireFraming.encode(PeerWireMessage.request(id: "x", body: req))
@@ -125,5 +127,39 @@ import Foundation
             preconditionFailure("Unexpected status decode")
         }
         print("PeerPlaybackStatus and PeerMusicSnapshot round-trip: PASS")
+
+        // 4. Video control: a status carries the video playing, and an older peer's status (no `video`
+        //    key) still decodes.
+        let sampled = Date(timeIntervalSinceNow: -4)
+        let video = PeerVideoSnapshot(title: "Episode", subtitle: "Show", positionSeconds: 100, durationSeconds: 600,
+                                      isPaused: false, sampledAt: sampled)
+        precondition(abs(video.position(at: sampled.addingTimeInterval(4)) - 104) < 0.001)
+        var paused = video
+        paused.isPaused = true
+        precondition(paused.position(at: Date()) == 100)
+        var nearEnd = video
+        nearEnd.positionSeconds = 598
+        precondition(nearEnd.position(at: sampled.addingTimeInterval(10)) == 600)
+        var withVideo = status
+        withVideo.video = video
+        let videoData = try! JSONEncoder().encode(withVideo)
+        let decodedVideo = try! JSONDecoder().decode(PeerPlaybackStatus.self, from: videoData)
+        precondition(decodedVideo.video?.title == "Episode" && decodedVideo.video?.durationSeconds == 600)
+        var legacy = try! JSONSerialization.jsonObject(with: videoData) as! [String: Any]
+        legacy.removeValue(forKey: "video")
+        let legacyStatus = try! JSONDecoder().decode(PeerPlaybackStatus.self,
+                                                     from: try! JSONSerialization.data(withJSONObject: legacy))
+        precondition(legacyStatus.video == nil)
+        print("PeerVideoSnapshot extrapolates the playhead and statuses decode with or without it: PASS")
+
+        // 5. A handoff and the status it is checked against after a timed-out send.
+        let sent = PeerHandoffPayload.libraryItem(id: "ep-1", title: "Episode", positionSeconds: 12)
+        precondition(sent.sameTitle(as: .libraryItem(id: "ep-1", title: "Other", positionSeconds: 400)))
+        precondition(!sent.sameTitle(as: .libraryItem(id: "ep-2", title: "Episode", positionSeconds: 12)))
+        let link = PeerHandoffPayload.link(url: URL(string: "hypnos://play?url=x&t=5")!, title: "Clip", positionSeconds: 5)
+        precondition(link.sameTitle(as: .link(url: URL(string: "hypnos://play?url=x&t=50")!, title: "Clip", positionSeconds: 50)))
+        precondition(!link.sameTitle(as: .link(url: URL(string: "hypnos://play?url=y&t=5")!, title: "Clip", positionSeconds: 5)))
+        precondition(sent.kindName == "libraryItem" && link.kindName == "link")
+        print("Handoff payloads match by title, whatever the position: PASS")
     }
 }

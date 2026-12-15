@@ -357,7 +357,10 @@ struct TVLibraryDetailView: View {
         // Mirrors `tvLibraryAutoOpenItemId` (`TVLibraryTabView`): with no
         // remote-button injection on the tvOS simulator, this is the only
         // way to drive a press of Play for verification.
+        // Read once, as `libraryAutoPlay` is elsewhere: this runs again whenever the page reloads
+        // (a player closing, a handoff opening the page), and played the title over again each time.
         if HypnosDefaults.store.bool(forKey: "tvLibraryAutoPlay"), let target = playTarget {
+            HypnosDefaults.store.removeObject(forKey: "tvLibraryAutoPlay")
             await playback.play(target)
         }
         #endif

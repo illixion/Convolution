@@ -15,6 +15,8 @@ enum Tab: String, CaseIterable {
     #if HYPNOS_YOUTUBE
     case youtube = "YouTube"
     #endif
+    /// What plays on this device and on paired ones, with their controls.
+    case nowPlaying = "Now Playing"
     case filters = "Filters"
     case windows = "Windows"
     case settings = "Settings"
@@ -37,6 +39,7 @@ enum Tab: String, CaseIterable {
         #if HYPNOS_YOUTUBE
         case .youtube: return "play.rectangle"
         #endif
+        case .nowPlaying: return "play.circle"
         case .filters: return "line.3.horizontal.decrease.circle"
         case .windows: return "macwindow.on.rectangle"
         case .settings: return "gearshape"
@@ -54,6 +57,7 @@ enum Tab: String, CaseIterable {
         #if HYPNOS_YOUTUBE
         case .youtube: return "YouTube"
         #endif
+        case .nowPlaying: return LocalizedStringResource("Now Playing", comment: "Tab title: what plays on this and paired devices")
         case .filters: return LocalizedStringResource("Filters", comment: "Tab title: filters for the grids and media on this device")
         case .windows: return LocalizedStringResource("Windows", comment: "Tab title: the list of the app's open windows")
         case .settings: return LocalizedStringResource("Settings", comment: "Tab title")
