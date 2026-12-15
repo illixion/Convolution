@@ -248,6 +248,8 @@ struct SubtitleActivity: Equatable {
 /// rather than being cut off.
 struct SubtitleActivityBadge: View {
     let activity: SubtitleActivity
+    /// Room around the badge: the picture's edge, or none in an ornament that pads it.
+    var outerPadding: CGFloat = 32
 
     var body: some View {
         HStack(spacing: 14) {
@@ -272,7 +274,7 @@ struct SubtitleActivityBadge: View {
         .frame(maxWidth: 560, alignment: .leading)
         .background(.black.opacity(0.65), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .foregroundStyle(.white)
-        .padding(32)
+        .padding(outerPadding)
         .accessibilityElement(children: .combine)
         .allowsHitTesting(false)
     }
@@ -283,6 +285,8 @@ struct SubtitleOverlay: View {
     var pictureAspect: CGFloat?
     /// Room kept under the lower cues for controls over the picture.
     var bottomInset: CGFloat = 0
+    /// Another wait to show in the same corner, under the subtitles' (Stable Audio getting ready).
+    var otherActivity: SubtitleActivity?
     let filmTime: @MainActor () -> Double
 
     var body: some View {
@@ -291,12 +295,20 @@ struct SubtitleOverlay: View {
         }
         .subtitleStyled()
         .overlay(alignment: .topTrailing) {
-            if let activity = controller.activity {
-                SubtitleActivityBadge(activity: activity)
-                    .transition(.opacity)
+            VStack(alignment: .trailing, spacing: 12) {
+                if let activity = controller.activity {
+                    SubtitleActivityBadge(activity: activity, outerPadding: 0)
+                        .transition(.opacity)
+                }
+                if let otherActivity {
+                    SubtitleActivityBadge(activity: otherActivity, outerPadding: 0)
+                        .transition(.opacity)
+                }
             }
+            .padding(32)
         }
         .animation(.easeInOut(duration: 0.25), value: controller.activity)
+        .animation(.easeInOut(duration: 0.25), value: otherActivity)
     }
 }
 

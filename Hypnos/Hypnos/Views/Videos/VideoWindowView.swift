@@ -436,7 +436,8 @@ struct VideoWindowView: View {
                         // placed at the top went past the window's edge.
                         SubtitleOverlay(controller: windowModel.subtitles,
                                         pictureAspect: windowModel.videoAspectRatio,
-                                        bottomInset: subtitleLift) { windowModel.currentTime }
+                                        bottomInset: subtitleLift,
+                                        otherActivity: flatPictureStableAudioActivity) { windowModel.currentTime }
                     }
                 }
 
@@ -630,6 +631,9 @@ struct VideoWindowView: View {
             canMount: !appModel.allWindowsHidden,
             showsInfo: showsPlaybackInfo,
             stereo: windowModel.showsStereoPicture,
+            // Over a stereo picture SwiftUI can't draw, so its caption badge comes here too.
+            activity: windowModel.stableAudioActivity
+                ?? (windowModel.showsStereoPicture ? windowModel.subtitles.activity : nil),
             subtitles: bandSubtitles,
             prompt: hudPromptKey.inHUD ? nil : ornamentPrompt,
             filmTime: { windowModel.currentTime },
@@ -963,6 +967,16 @@ struct VideoWindowView: View {
     /// The panel shows under Settings → Videos → Playback Info.
     private var showsPlaybackInfo: Bool {
         windowModel.playbackInfo.isShown(playbackInfoVisibility)
+    }
+
+    /// Stable Audio's badge in the flat picture's corner; on visionOS it hangs in the chrome's
+    /// top-right ornament instead, where a stereo picture can't cover it.
+    private var flatPictureStableAudioActivity: SubtitleActivity? {
+        #if os(visionOS)
+        nil
+        #else
+        windowModel.stableAudioActivity
+        #endif
     }
 
     private var playbackInfoPanel: some View {

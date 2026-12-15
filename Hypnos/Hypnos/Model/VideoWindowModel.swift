@@ -320,6 +320,13 @@ final class VideoWindowModel {
     var stableAudioPairs: [Int: Int] = [:]
     /// The volume popover's Stable Audio switch (`StableAudioSetting`).
     var stableAudioOn = StableAudioSetting.isOn
+    /// Stable Audio is on but not heard yet: the remux is still making the copy's
+    /// segment at the playhead, or the EQ stream hasn't taken the sound over
+    /// (`watchStableAudioPreparation`). Shown as a badge in the picture's corner.
+    var stableAudioPreparing = false
+    /// The remux's count of levelled Stable segments when the switch picked a copy.
+    @ObservationIgnored var stableAudioSwitchMark: Int?
+    @ObservationIgnored var stableAudioWatchTask: Task<Void, Never>?
     /// Track index played before Stable Audio auto-switched to a surround
     /// counterpart, so turning Stable Audio off restores it (cleared on
     /// manual track selection or video switch).
@@ -1551,6 +1558,9 @@ final class VideoWindowModel {
     /// Switch videos while carrying the window's AI 3D and Smooth Motion
     /// choices. The WebVideoPlayerView reloads because its `videoURL` changes.
     func switchToVideo(_ newVideo: GalleryVideo) {
+        stableAudioWatchTask?.cancel()
+        stableAudioSwitchMark = nil
+        stableAudioPreparing = false
         let carriesAI3D = pseudo3DEnabled
         let carriesSmoothMotion = smoothMotionOverride
         let carriesUpscaling = aiUpscalingOverride

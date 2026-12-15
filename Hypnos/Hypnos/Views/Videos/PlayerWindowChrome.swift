@@ -20,6 +20,8 @@ extension View {
     ///   - canMount: false when nothing of the window may show (every window hidden).
     ///   - showsInfo: the playback info panel is wanted (Settings → Videos → Playback Info).
     ///   - stereo: a 3D picture is showing, which the chrome stands further off.
+    ///   - activity: a wait to show over the top-right corner (Stable Audio getting ready),
+    ///     under the info panel, whether or not the rest of the chrome is up.
     ///   - subtitles: the subtitles hung under the picture, above the strip.
     ///   - prompt: the skip button and notices beside the strip; nil while the HUD has them.
     ///   - onStripHeight: the strip stack's height, for a window that sizes itself around it.
@@ -28,6 +30,7 @@ extension View {
         canMount: Bool = true,
         showsInfo: Bool,
         stereo: Bool,
+        activity: SubtitleActivity? = nil,
         subtitles: SubtitleController?,
         prompt: AnyView?,
         filmTime: @escaping @MainActor () -> Double,
@@ -67,12 +70,22 @@ extension View {
             // How the picture gets here, over the other top corner.
             .playerChromeOrnament(
                 isPresented: isPresented && canMount && showsInfo,
+                keepsMounted: canMount && activity != nil,
                 attachmentAnchor: .scene(.topTrailing),
                 contentAlignment: .topTrailing
             ) { shown in
-                info().padding(20)
-                    .modifier(PlayerChromeReveal(shown: shown, edge: .top))
-                    .offset(z: stereo ? PlayerChromeAnimation.stereoTitleLift : 0)
+                VStack(alignment: .trailing, spacing: 12) {
+                    if showsInfo {
+                        info().modifier(PlayerChromeReveal(shown: shown, edge: .top))
+                    }
+                    if let activity {
+                        SubtitleActivityBadge(activity: activity, outerPadding: 0)
+                            .transition(.opacity)
+                    }
+                }
+                .padding(20)
+                .animation(.easeInOut(duration: 0.25), value: activity)
+                .offset(z: stereo ? PlayerChromeAnimation.stereoTitleLift : 0)
             }
     }
 }

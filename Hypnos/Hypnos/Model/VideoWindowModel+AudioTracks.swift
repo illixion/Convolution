@@ -301,6 +301,9 @@ extension VideoWindowModel {
     /// present) and otherwise applying real-time dynamics compression.
     func setStableAudio(_ on: Bool) {
         stableAudioOn = on
+        if on, StableAudioSetting.useML, let model = SpeechEnhancementModelManager.compiledModelURL() {
+            SpeechSeparatorPool.shared.prewarm(model)
+        }
         StableAudioSetting.isOn = on
         AudioEQ.shared.stableAudioEnabled = on
         objectAudioPlayer.stableAudioEnabled = on
@@ -339,9 +342,17 @@ extension VideoWindowModel {
                 }
                 let isPrelevelled = stableAudioPairs[target] != nil
                     || rawNames[finalOption]?.hasSuffix(AudioRendition.stableSuffix) == true
+                // A copy the remux still has to make with the speech model: wait for its next segment.
+                if finalOption != playing, isPrelevelled, StableAudioSetting.useML,
+                   SpeechEnhancementModelManager.compiledModelURL() != nil {
+                    stableAudioSwitchMark = StableAudioActivity.shared.segmentsReady
+                }
                 AudioEQ.shared.setStableAudioBypass(isPrelevelled, for: item)
                 await AudioEQ.shared.refreshAttachment(for: item, player: audioPlayer)
+                watchStableAudioPreparation()
             } else {
+                stableAudioSwitchMark = nil
+                watchStableAudioPreparation()
                 AudioEQ.shared.setStableAudioBypass(false, for: item)
                 let restore = preStableAudioTrackIndex
                 preStableAudioTrackIndex = nil
@@ -356,6 +367,62 @@ extension VideoWindowModel {
                 await AudioEQ.shared.refreshAttachment(for: item, player: audioPlayer)
             }
         }
+    }
+
+    // MARK: - Stable Audio getting ready
+
+    /// What the badge in the picture's corner says while Stable Audio is on and not heard yet.
+    var stableAudioActivity: SubtitleActivity? {
+        guard stableAudioOn, !objectAudioActive else { return nil }
+        if StableAudioActivity.shared.modelLoading {
+            return SubtitleActivity(title: String(localized: "Loading the speech model for Stable Audio…",
+                                                  comment: "Badge in the picture's corner while the AI speech model loads"))
+        }
+        if stableAudioPreparing {
+            return SubtitleActivity(title: String(localized: "Preparing Stable Audio…",
+                                                  comment: "Badge in the picture's corner until Stable Audio is heard"))
+        }
+        return nil
+    }
+
+    /// Follows the switch until Stable Audio is what plays (or 90 s), for `stableAudioPreparing`.
+    func watchStableAudioPreparation() {
+        stableAudioWatchTask?.cancel()
+        guard stableAudioOn else {
+            stableAudioPreparing = false
+            return
+        }
+        stableAudioWatchTask = Task { [weak self] in
+            let deadline = ContinuousClock.now + .seconds(90)
+            // The selection and the EQ's attachment settle first.
+            try? await Task.sleep(for: .milliseconds(300))
+            while !Task.isCancelled, ContinuousClock.now < deadline {
+                guard let self else { return }
+                let waiting = self.isWaitingForStableAudio
+                if waiting != self.stableAudioPreparing {
+                    if !waiting, self.stableAudioSwitchMark != nil {
+                        // The segment is made; the player switches to it a moment later.
+                        try? await Task.sleep(for: .seconds(1))
+                        guard !Task.isCancelled else { return }
+                        self.stableAudioSwitchMark = nil
+                    }
+                    self.stableAudioPreparing = waiting
+                }
+                if !waiting { return }
+                try? await Task.sleep(for: .milliseconds(250))
+            }
+            self?.stableAudioSwitchMark = nil
+            self?.stableAudioPreparing = false
+        }
+    }
+
+    private var isWaitingForStableAudio: Bool {
+        guard stableAudioOn, let item = audioPlayer?.currentItem else { return false }
+        // A remux's copy: until the remux has levelled a segment since the switch.
+        if let mark = stableAudioSwitchMark { return StableAudioActivity.shared.segmentsReady <= mark }
+        // The EQ stream (an HLS stream, or a file with AI speech separation): until its sound plays.
+        guard StableAudioSetting.useML, let stream = AudioEQ.shared.streamPlayback(for: item) else { return false }
+        return !stream.isSounding && stream.failure == nil
     }
 
     private func setAudioTracks(_ tracks: [VideoAudioTrack], selected: VideoAudioTrack.ID?) {

@@ -69,28 +69,30 @@ extension MatroskaRemuxService {
     }
 
     /// Core ML speech-separation processor for MatroskaRemux `(Stable)` segments
-    /// when AI Speech Separation is enabled and the model is installed.
+    /// when AI Speech Separation is enabled and the model is installed. Called as a
+    /// session opens, so the model is loaded then (`prewarm`), not when the switch
+    /// is turned on or the first Stable segment is asked for.
     static func mlStableAudioProcessor() -> (@Sendable (_ channels: inout [[Float]], _ sampleRate: Int) -> Bool)? {
         guard StableAudioSetting.useML,
               let modelURL = SpeechEnhancementModelManager.compiledModelURL() else {
             return nil
         }
         let duckingDB = StableAudioSetting.duckingDB
-        // Idle separators. Segments can be transcoded at the same time (a seek, the player's
-        // read-ahead), and a separator holds one stream's state, so each call checks one out.
-        let idle = OSAllocatedUnfairLock<[SpeechSeparator]>(initialState: [])
+        SpeechSeparatorPool.shared.prewarm(modelURL)
         return { channels, sampleRate in
             guard sampleRate == Int(SpeechSeparator.sampleRate), !channels.isEmpty else {
                 return false
             }
-            guard let separator = idle.withLock({ $0.popLast() })
-                ?? (try? SpeechSeparator(compiledModelURL: modelURL)) else { return false }
-            defer { idle.withLock { $0.append(separator) } }
+            // Segments can be made at the same time (a seek, the player's read-ahead), and a
+            // separator holds one stream's state, so each call checks one out of the shared pool.
+            guard let separator = try? SpeechSeparatorPool.shared.checkOut(modelURL) else { return false }
+            defer { SpeechSeparatorPool.shared.checkIn(separator, modelURL: modelURL) }
             // The remux decodes to ALAC's order: the centre first, the LFE last (6, 7, 8 channels).
             // A whole segment with its priming, from a fresh state.
             do {
                 try separator.processPlanar(&channels, roles: .alac(channelCount: channels.count),
                                             bedDuckMaxDB: duckingDB)
+                StableAudioActivity.noteSegmentReady()
                 return true
             } catch {
                 return false
