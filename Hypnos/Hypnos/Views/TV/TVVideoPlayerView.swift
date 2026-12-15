@@ -813,6 +813,11 @@ private struct TVAVPlayerViewControllerRepresentable: UIViewControllerRepresenta
             timeControlObservation = player.observe(\.timeControlStatus, options: [.new]) { [weak self] player, _ in
                 let status = player.timeControlStatus
                 let waiting = status == .waitingToPlayAtSpecifiedRate && player.reasonForWaitingToPlay != .noItemToPlay
+                // What the player says at every state change, with where it is and what it has buffered
+                // (a stall shows as waiting with an empty buffer; a hitch as a short pause at one position).
+                let item = player.currentItem
+                let loaded = item?.loadedTimeRanges.map { "\(String(format: "%.1f", $0.timeRangeValue.start.seconds))+\(String(format: "%.1f", $0.timeRangeValue.duration.seconds))" }.joined(separator: ",") ?? "-"
+                AppLogger.videoWindow.info("[tvOS] Player state \(status.rawValue, privacy: .public) reason \(player.reasonForWaitingToPlay?.rawValue ?? "none", privacy: .public) t=\(player.currentTime().seconds, format: .fixed(precision: 2), privacy: .public) rate=\(player.rate, privacy: .public) bufEmpty=\(item?.isPlaybackBufferEmpty ?? false, privacy: .public) keepUp=\(item?.isPlaybackLikelyToKeepUp ?? false, privacy: .public) loaded=[\(loaded, privacy: .public)]")
                 DispatchQueue.main.async {
                     MainActor.assumeIsolated { self?.playbackStateChanged(paused: status == .paused, waiting: waiting) }
                 }

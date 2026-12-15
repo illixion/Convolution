@@ -1,3 +1,4 @@
+import os
 import AVFoundation
 import CoreML
 import FluidAudio
@@ -162,7 +163,13 @@ actor ParakeetRecognizer {
         step = max(Self.minimumStep, min(Self.maximumStep, seconds * 2.5))
         if passes <= 3 || passes % 10 == 0 {
             let audio = Double(samples.count) / Self.sampleRate
-            diagnostic?("AI captions: Parakeet pass \(passes): \(String(format: "%.1f", audio)) s of audio in \(String(format: "%.2f", seconds)) s on \(units)")
+            // Memory left before the system ends the app (Apple TV: the models alone cost over 1 GB).
+            #if os(macOS)
+            let headroom = ""
+            #else
+            let headroom = ", memory available \(os_proc_available_memory() / 1_048_576) MB"
+            #endif
+            diagnostic?("AI captions: Parakeet pass \(passes): \(String(format: "%.1f", audio)) s of audio in \(String(format: "%.2f", seconds)) s on \(units)\(headroom)")
         }
         let end = bufferStart + Double(samples.count) / Self.sampleRate
         recognizedThrough = end
