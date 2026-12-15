@@ -481,7 +481,6 @@ private struct TVAVPlayerViewControllerRepresentable: UIViewControllerRepresenta
         // (`UIBackgroundModes` audio). Said outright rather than left to the
         // default, which has differed between AVKit's platforms.
         controller.allowsPictureInPicturePlayback = true
-        controller.videoGravity = TVPictureZoom.saved.gravity
         // The transport bar's speed menu, with the same choices as the
         // other players. It sets the player's `defaultRate`, which `play()`
         // starts at: a loop, a looper's next copy and a swapped-in stream
@@ -1037,7 +1036,7 @@ private struct TVAVPlayerViewControllerRepresentable: UIViewControllerRepresenta
         @MainActor private func refreshTransportBar() {
             guard let controller else { return }
             TVTransportBarStats.refreshes += 1
-            let items: [UIMenuElement] = [qualityMenu(), subtitleMenu(), ratingMenu(), loopItem(), pictureMenu(controller),
+            let items: [UIMenuElement] = [qualityMenu(), subtitleMenu(), ratingMenu(), loopItem(),
                                           AudioEQTVMenu.make(coverage: audioEQResult), SleepTimerTVMenu.make(), handoffMenu()]
                 .compactMap { $0 }
             let stable = items.map { Self.signature($0, volatile: false) }.joined(separator: "|")
@@ -1074,24 +1073,6 @@ private struct TVAVPlayerViewControllerRepresentable: UIViewControllerRepresenta
                 return text
             }
             return String(describing: type(of: element))
-        }
-
-        /// How the picture fills the screen: Fit (the whole picture, bars where the shapes differ),
-        /// Fill (zoomed to cover the screen, edges cropped) or Stretch. The remote's own player has no
-        /// zoom; this is the transport bar's way to it, remembered for the next video.
-        @MainActor private func pictureMenu(_ controller: AVPlayerViewController) -> UIMenu {
-            let current = TVPictureZoom.saved
-            let actions = TVPictureZoom.allCases.map { zoom in
-                UIAction(title: zoom.title, image: UIImage(systemName: zoom.symbol), state: zoom == current ? .on : .off) {
-                    [weak self, weak controller] _ in
-                    TVPictureZoom.saved = zoom
-                    controller?.videoGravity = zoom.gravity
-                    self?.picture?.zoom = zoom
-                    self?.refreshTransportBar()
-                }
-            }
-            return UIMenu(title: String(localized: "Zoom", comment: "Apple TV player menu: how the picture fills the screen"),
-                          image: UIImage(systemName: current.symbol), children: actions)
         }
 
         @MainActor private func handoffMenu() -> UIMenu? {
@@ -1300,9 +1281,6 @@ extension PlayerDetails {
 @Observable
 private final class TVPlayerPicture {
     var aspect: CGFloat?
-    var zoom = TVPictureZoom.saved
-    /// The shape subtitles sit inside: the picture when it fits the screen, the screen when it fills it.
-    var subtitleAspect: CGFloat? { zoom == .fit ? aspect : nil }
 }
 
 /// How often the transport bar was asked to refresh and how often it was rebuilt (`peerDebug` endpoint).
@@ -1310,42 +1288,6 @@ private final class TVPlayerPicture {
 enum TVTransportBarStats {
     static var refreshes = 0
     static var rebuilds = 0
-}
-
-/// How the Apple TV player's picture fills the screen (its Zoom menu), saved for the next video.
-enum TVPictureZoom: String, CaseIterable {
-    case fit, fill, stretch
-
-    static let key = "tvPlayer.zoom"
-
-    static var saved: TVPictureZoom {
-        get { HypnosDefaults.store.string(forKey: key).flatMap(TVPictureZoom.init(rawValue:)) ?? .fit }
-        set { HypnosDefaults.store.set(newValue.rawValue, forKey: key) }
-    }
-
-    var gravity: AVLayerVideoGravity {
-        switch self {
-        case .fit: .resizeAspect
-        case .fill: .resizeAspectFill
-        case .stretch: .resize
-        }
-    }
-
-    var title: String {
-        switch self {
-        case .fit: String(localized: "Fit", comment: "Apple TV player zoom: whole picture with bars")
-        case .fill: String(localized: "Fill (Zoom In)", comment: "Apple TV player zoom: cover the screen, cropping the edges")
-        case .stretch: String(localized: "Stretch", comment: "Apple TV player zoom: stretch to the screen's shape")
-        }
-    }
-
-    var symbol: String {
-        switch self {
-        case .fit: "rectangle.arrowtriangle.2.inward"
-        case .fill: "plus.magnifyingglass"
-        case .stretch: "arrow.left.and.right"
-        }
-    }
 }
 
 /// The subtitles hosted in the player's content overlay, and Auto quality's
@@ -1357,7 +1299,7 @@ private struct TVSubtitleLayer: View {
     let time: @MainActor () -> Double
 
     var body: some View {
-        SubtitleOverlay(controller: controller, pictureAspect: picture.subtitleAspect, filmTime: time)
+        SubtitleOverlay(controller: controller, pictureAspect: picture.aspect, filmTime: time)
             .overlay(alignment: .top) {
                 if let notice = quality?.notice {
                     StreamQualityNotice(text: notice)
