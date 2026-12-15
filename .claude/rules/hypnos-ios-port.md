@@ -80,3 +80,15 @@ Moved out of `CLAUDE.md` (the compile check and the "compile both platforms" rul
   (`VideoWindowView.subtitleLift`): the bar lies over the foot of a landscape
   picture and hid the last line (checked on an iPhone 17 simulator).
 - `HypnosUITests` stays visionOS-only.
+
+## Pinch to fill (videos)
+
+On iPhone and iPad a pinch on a playing video switches between fit and fill, as the system player
+does (`Views/PictureFill.swift`; the video window and the film player). Fill scales the picture about
+its centre until it covers the **window**, not the view's frame: the players lay the picture out inside
+the safe area, and filling that left bars at the status bar and home indicator. Subtitles stay in the
+fitted picture's rect, so they stay on screen. The free pinch zoom (Settings → Videos → Pinch to Zoom
+Videos) is visionOS and macOS only now. DEBUG `-UITestDefault player.startsFilled=1` starts players
+filled, to check the geometry without a gesture. Open: in the simulator a half side-by-side 3D file
+(dev seed `Twin Horizon`, 1920x1080 shown at 32:9) kept bars when filled, as if scaled for 16:9; not yet
+traced to which player or aspect value.

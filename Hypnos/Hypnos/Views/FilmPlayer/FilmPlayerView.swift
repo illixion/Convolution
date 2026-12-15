@@ -50,6 +50,8 @@ struct FilmPlayerView: View {
     private var player: FilmPlayer { session.player }
     /// Skip Intro / Skip Credits for the loaded Library title.
     @State private var skipper = MediaSegmentSkipper()
+    /// iPhone and iPad: pinched out to cover the screen (`PictureFill`).
+    @State private var fillsScreen = PictureFill.startsFilled
     /// Said for a few seconds when Auto lowers the object audio's quality for the connection.
     @State private var audioNotice: String?
     @State private var audioNoticeTask: Task<Void, Never>?
@@ -701,6 +703,9 @@ struct FilmPlayerView: View {
         ZStack(alignment: .bottom) {
             Color.black.ignoresSafeArea()
             FilmVideoView(player: player.video)
+                // Pinched out to cover the screen (`PictureFill`); the
+                // subtitles stay inside the fitted picture, on screen.
+                .pictureFill(fillsScreen, aspect: nil)
                 .background {
                     FilmStageView(player: player) { HeadphoneHeadTracker.shared.orientation }
                 }
@@ -710,6 +715,8 @@ struct FilmPlayerView: View {
                 // picture against the top of the screen.
                 .aspectRatio(pictureAspect, contentMode: .fit)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .contentShape(.rect)
+                .pictureFillGesture($fillsScreen)
             FilmTransport(player: player, markedRanges: skipper.markedRanges, scrubPreview: skipper.scrubPreview).padding(16)
         }
         .overlay(alignment: .bottomTrailing) {

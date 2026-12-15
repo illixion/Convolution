@@ -203,13 +203,20 @@ struct VideoWindowView: View {
 
     /// Pinch zoom of a flat picture (Settings → Pinch to Zoom Videos).
     @State private var zoom = ZoomPanState()
+    /// iPhone and iPad: pinched out to cover the screen (`PictureFill`).
+    @State private var fillsScreen = PictureFill.startsFilled
 
     /// The stereo picture is a RealityKit plane a SwiftUI scale can't reach,
     /// so zoom is for the flat renderers only.
     private var isZoomAvailable: Bool {
+        #if os(iOS)
+        // A pinch fills the screen here instead (`PictureFill`).
+        false
+        #else
         appModel.pinchToZoomVideos
             && !appModel.allWindowsHidden
             && !windowModel.showsStereoPicture
+        #endif
     }
 
     /// A new stereo player per video, attempt and mode: the engine takes its
@@ -388,6 +395,8 @@ struct VideoWindowView: View {
                 // the RealityView container would invert the stereo pair too.
                 .scaleEffect(x: (windowModel.isFlipped && !windowModel.showsStereoPicture) ? -1 : 1, y: 1)
                 .zoomPanTransform(zoom)
+                .pictureFill(fillsScreen && !windowModel.showsStereoPicture,
+                             aspect: windowModel.videoAspectRatio)
                 .opacity(
                     windowModel.playbackRenderer == .nativeMetal
                         ? windowModel.effectiveVideoAdjustments.opacity
@@ -415,6 +424,8 @@ struct VideoWindowView: View {
                 // After the tap target, which covers the picture and would
                 // otherwise take the touches first. Subtitles stay unzoomed.
                 .zoomPanGestures($zoom, enabled: isZoomAvailable)
+                .pictureFillGesture($fillsScreen,
+                                    enabled: !appModel.allWindowsHidden && !windowModel.showsStereoPicture)
                 .onChange(of: video.id) { _, _ in zoom.reset() }
                 .overlay {
                     // Subtitles for the flat renderers. A stereo picture has

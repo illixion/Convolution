@@ -194,7 +194,12 @@ struct VideoSettingsPage: View {
             } footer: {
                 Text("Videos always start playing automatically; turn this off to open them with sound. Applies to video windows and the gallery long-press preview.")
             }
-            #if !os(tvOS)
+            #if os(iOS)
+            Section {
+            } footer: {
+                Text("Pinch out on a playing video to fill the screen, cropping its edges; pinch in to see the whole picture again.")
+            }
+            #elseif !os(tvOS)
             Section {
                 Toggle("Pinch to Zoom Videos", isOn: $appModel.pinchToZoomVideos)
             }
