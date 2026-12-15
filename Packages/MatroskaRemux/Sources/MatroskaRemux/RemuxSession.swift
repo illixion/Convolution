@@ -206,6 +206,18 @@ public actor RemuxSession {
     /// Re-encoded video of recent segments (`videoFrames`).
     private var transcodedVideo: [Int: Task<[MatroskaFrame], Error>] = [:]
     private var transcodedOrder: [Int] = []
+    /// Decoded (and for a Stable copy, levelled) audio of recent segments, in
+    /// flight or done, by rendition and segment (`transcodedAudioFrames`). A
+    /// player that gives up waiting asks again; without this each request
+    /// started its own transcode (six at once for one slow Stable segment on
+    /// the headset, each loading the speech model).
+    private var transcodedAudio: [TranscodedAudioKey: Task<[AudioFrame], Never>] = [:]
+    private var transcodedAudioOrder: [TranscodedAudioKey] = []
+
+    private struct TranscodedAudioKey: Hashable {
+        let rendition: UInt64
+        let segment: Int
+    }
 
     /// Bytes read from the source while serving segments (for the caller's
     /// logs).
@@ -955,24 +967,7 @@ public actor RemuxSession {
         var seen = Set<Int64>()
         frames = frames.sorted { $0.time < $1.time }.filter { seen.insert($0.time).inserted }
         if let transcode = plan.transcode, !frames.isEmpty {
-            var priming: [AudioFrame] = []
-            let primingSeconds = plan.stable ? max(transcode.primingSeconds, StableAudio.primingSeconds)
-                : transcode.primingSeconds
-            if primingSeconds > 0, k > 0 {
-                let from = frames[0].time - Int64(primingSeconds * Double(plan.sampleRate))
-                priming = ((try await audioOf(k - 1)).audio[number] ?? []).map(plan.retimed)
-                    .filter { $0.time >= from && $0.time < frames[0].time }
-                    .sorted { $0.time < $1.time }
-            }
-            let sourceFrames = frames
-            let primingFrames = priming
-            let channels = plan.channels
-            let stableRate = plan.stable ? plan.sampleRate : nil
-            let stableAudioProcessor = options.stableAudioProcessor
-            frames = await Task.detached(priority: .userInitiated) {
-                Self.transcoded(sourceFrames, priming: primingFrames, with: transcode, channels: channels,
-                                stable: stableRate, stableAudioProcessor: stableAudioProcessor)
-            }.value
+            frames = try await transcodedAudioFrames(plan, k, transcode: transcode, frames: frames)
         }
 
         func placeholder(_ duration: Int64) -> FragmentSample {
@@ -1013,6 +1008,48 @@ public actor RemuxSession {
             samples[samples.count - 1].duration = UInt32(clamping: Int64(samples[samples.count - 1].duration) + target - runEnd)
         }
         return [Fragment(baseDecodeTime: UInt64(max(0, base)), samples: samples)]
+    }
+
+    /// `frames` (a segment's, on the plan's timeline) decoded, levelled for a
+    /// Stable copy and cut into ALAC packets, once: requests for a segment
+    /// already in flight or recently made share its result.
+    private func transcodedAudioFrames(_ plan: AudioPlan, _ k: Int, transcode: AudioTranscode,
+                                       frames: [AudioFrame]) async throws -> [AudioFrame] {
+        let key = TranscodedAudioKey(rendition: plan.renditionNumber, segment: k)
+        if let task = transcodedAudio[key] {
+            transcodedAudioOrder.removeAll { $0 == key }
+            transcodedAudioOrder.append(key)
+            return await task.value
+        }
+        let number = plan.track.number
+        var priming: [AudioFrame] = []
+        let primingSeconds = plan.stable ? max(transcode.primingSeconds, StableAudio.primingSeconds)
+            : transcode.primingSeconds
+        if primingSeconds > 0, k > 0 {
+            let from = frames[0].time - Int64(primingSeconds * Double(plan.sampleRate))
+            priming = ((try await audioOf(k - 1)).audio[number] ?? []).map(plan.retimed)
+                .filter { $0.time >= from && $0.time < frames[0].time }
+                .sorted { $0.time < $1.time }
+        }
+        // Another request may have started it while the priming was read.
+        if let task = transcodedAudio[key] { return await task.value }
+        let sourceFrames = frames
+        let primingFrames = priming
+        let channels = plan.channels
+        let stableRate = plan.stable ? plan.sampleRate : nil
+        let stableAudioProcessor = options.stableAudioProcessor
+        let task = Task.detached(priority: .userInitiated) {
+            Self.transcoded(sourceFrames, priming: primingFrames, with: transcode, channels: channels,
+                            stable: stableRate, stableAudioProcessor: stableAudioProcessor)
+        }
+        transcodedAudio[key] = task
+        transcodedAudioOrder.append(key)
+        // A few segments per rendition: what AVPlayer re-asks for after a
+        // timeout, a seek back, or its video and audio requests apart.
+        while transcodedAudioOrder.count > max(1, options.cachedTranscodedSegments) * max(1, audio.count) {
+            transcodedAudio[transcodedAudioOrder.removeFirst()] = nil
+        }
+        return await task.value
     }
 
     /// A segment's frames decoded and cut into ALAC packets over the same
@@ -1173,6 +1210,8 @@ public actor RemuxSession {
         cacheGeneration += 1
         transcodedVideo.removeAll()
         transcodedOrder.removeAll()
+        transcodedAudio.removeAll()
+        transcodedAudioOrder.removeAll()
         parsed.removeAll()
         parsedOrder.removeAll()
         parsedAudio.removeAll()

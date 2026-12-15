@@ -346,6 +346,40 @@ struct StableRenditionTests {
         #expect(main.playlistLanguage == "en")
         #expect(stable.name == "Main Stereo (Stable)")
     }
+    /// A player that gives up waiting for a slow Stable segment asks again; every request
+    /// shares the one transcode instead of starting its own (each loading a speech model).
+    @Test func repeatedRequestsShareOneTranscode() async throws {
+        let calls = Counter()
+        var options = RemuxOptions()
+        options.audioDecoding = SystemAudioDecoding.decoding
+        options.stableAudio = .offered
+        options.stableAudioProcessor = { _, _ in
+            calls.increment()
+            Thread.sleep(forTimeInterval: 0.2)
+            return true
+        }
+        let session = try await Fixtures.open("ac3-51-tones.mkv", options: options)
+        let stable = try #require(session.audioRenditions.first { $0.name.hasSuffix(AudioRendition.stableSuffix) })
+        let segments = try await withThrowingTaskGroup(of: Data?.self) { group in
+            for _ in 0 ..< 6 { group.addTask { try await session.audioSegment(track: stable.trackNumber, 0) } }
+            var out: [Data?] = []
+            for try await data in group { out.append(data) }
+            return out
+        }
+        #expect(calls.value == 1)
+        #expect(Set(segments.compactMap { $0 }).count == 1)
+        // Asked again later, it comes from the recent ones.
+        _ = try await session.audioSegment(track: stable.trackNumber, 0)
+        #expect(calls.value == 1)
+    }
 }
+
+private final class Counter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+    var value: Int { lock.withLock { count } }
+    func increment() { lock.withLock { count += 1 } }
+}
+
 
 #endif
