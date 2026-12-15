@@ -99,7 +99,8 @@ enum StreamEQAudio {
 }
 
 /// Accumulates `AVAssetReaderTrackOutput` sample buffers into ~1.0 s (48,000 frame)
-/// `AVAudioPCMBuffer` chunks so `SpeechSeparator` processes full 100-frame windows.
+/// `AVAudioPCMBuffer` chunks (fewer, larger hand-offs to the EQ stream's reader; the
+/// speech separator itself takes chunks of any size as one stream).
 private nonisolated final class AssetReaderChunkStream: @unchecked Sendable {
     private let reader: AVAssetReader
     private let output: AVAssetReaderTrackOutput

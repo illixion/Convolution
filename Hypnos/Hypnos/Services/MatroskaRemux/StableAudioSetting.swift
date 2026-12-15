@@ -76,22 +76,21 @@ extension MatroskaRemuxService {
             return nil
         }
         let duckingDB = StableAudioSetting.duckingDB
-        let state = OSAllocatedUnfairLock<SpeechSeparator?>(initialState: nil)
+        // Idle separators. Segments can be transcoded at the same time (a seek, the player's
+        // read-ahead), and a separator holds one stream's state, so each call checks one out.
+        let idle = OSAllocatedUnfairLock<[SpeechSeparator]>(initialState: [])
         return { channels, sampleRate in
             guard sampleRate == Int(SpeechSeparator.sampleRate), !channels.isEmpty else {
                 return false
             }
-            let separator: SpeechSeparator? = state.withLock { cached in
-                if let cached { return cached }
-                let created = try? SpeechSeparator(compiledModelURL: modelURL)
-                cached = created
-                return created
-            }
-            guard let separator else { return false }
-            separator.reset()
-            let lfeIndex = channels.count >= 6 ? 5 : nil
+            guard let separator = idle.withLock({ $0.popLast() })
+                ?? (try? SpeechSeparator(compiledModelURL: modelURL)) else { return false }
+            defer { idle.withLock { $0.append(separator) } }
+            // The remux decodes to ALAC's order: the centre first, the LFE last (6, 7, 8 channels).
+            // A whole segment with its priming, from a fresh state.
             do {
-                try separator.processPlanar(&channels, lfeChannelIndex: lfeIndex, bedDuckMaxDB: duckingDB)
+                try separator.processPlanar(&channels, roles: .alac(channelCount: channels.count),
+                                            bedDuckMaxDB: duckingDB)
                 return true
             } catch {
                 return false
