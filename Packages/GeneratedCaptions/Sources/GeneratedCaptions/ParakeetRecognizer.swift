@@ -153,6 +153,15 @@ actor ParakeetRecognizer {
 
     func cancel() async { samples = [] }
 
+    /// Headroom, in MB, under which a pass ends captions instead of risking the app.
+    static let lowMemoryFloorMB = 200
+
+    struct LowMemory: LocalizedError {
+        var errorDescription: String? {
+            "AI captions were turned off because this device is almost out of memory. Close other apps, then turn them back on."
+        }
+    }
+
     private func recognize(final: Bool) async throws -> Output {
         var state = TdtDecoderState.make(decoderLayers: await manager.decoderLayerCount)
         let started = ContinuousClock.now
@@ -171,6 +180,16 @@ actor ParakeetRecognizer {
             #endif
             diagnostic?("AI captions: Parakeet pass \(passes): \(String(format: "%.1f", audio)) s of audio in \(String(format: "%.2f", seconds)) s on \(units)\(headroom)")
         }
+        // The Apple TV's limit (about 2.1 GB) leaves ~550 MB above the models: switch captions
+        // off with a reason while there is still room, rather than be ended by the system with
+        // the playback state lost (2026-12-16).
+        #if !os(macOS)
+        let available = os_proc_available_memory() / 1_048_576
+        if available < Self.lowMemoryFloorMB {
+            diagnostic?("AI captions: stopping, memory available \(available) MB")
+            throw LowMemory()
+        }
+        #endif
         let end = bufferStart + Double(samples.count) / Self.sampleRate
         recognizedThrough = end
         let length = Double(samples.count) / Self.sampleRate

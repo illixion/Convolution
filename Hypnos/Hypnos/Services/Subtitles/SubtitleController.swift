@@ -384,6 +384,8 @@ final class SubtitleController {
     init() {
         generated.onDiagnostic = { message in
             AppLogger.subtitles.info("\(message, privacy: .public)")
+            // Kept across a kill for memory, which takes the log buffer with it.
+            DebugTrace.breadcrumbs.mark("captions", message)
         }
         onScreen.onDiagnostic = { message in
             AppLogger.subtitles.info("\(message, privacy: .public)")

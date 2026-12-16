@@ -1872,6 +1872,7 @@ class AppModel {
         ) { _ in
             Task { @MainActor [weak self] in
                 guard let self else { return }
+                MemoryLedger.note("pressure.warning")
 
                 if self.respectMemoryAlerts {
                     AppLogger.appModel.warning("Memory warning received — downscaling long-backgrounded windows")
@@ -1920,6 +1921,7 @@ class AppModel {
             #endif
 
             if event.contains(.critical) {
+                MemoryLedger.note("pressure.critical")
                 AppLogger.appModel.warning("DispatchSource: critical memory pressure (respectMemoryAlerts=\(self.respectMemoryAlerts, privacy: .public))")
                 // Unclaimed spatial-3D handoffs are pure cache — the windows
                 // still showing an instance own it themselves.
