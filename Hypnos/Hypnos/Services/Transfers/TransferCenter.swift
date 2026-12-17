@@ -123,3 +123,35 @@ final class TransferCenter {
         return rows
     }
 }
+
+#if DEBUG
+extension TransferCenter {
+    /// `-UITestDefault transferDemoOffer=1`: the consent sheet with canned choices; Download starts a demo transfer.
+    static func demoOffer() -> DownloadOffer {
+        DownloadOffer(
+            title: "Demo Film (2026)",
+            purpose: "to share it",
+            startTitle: "Download and Share",
+            note: "A demo of the sheet.",
+            loadChoices: {
+                [DownloadChoice(id: "original", title: "Original quality", detail: "4K", bytes: 4_200_000_000),
+                 DownloadChoice(id: "mbps10", title: "1080p · 10 Mbps", detail: "Encoded by the server as you download", bytes: 1_100_000_000, isEstimate: true),
+                 DownloadChoice(id: "mbps4", title: "720p · 4 Mbps", detail: "Encoded by the server as you download", bytes: 450_000_000, isEstimate: true)]
+            },
+            start: { choice in
+                let id = TransferCenter.shared.begin(id: "demo-started", title: "Demo Film (2026)", detail: choice.id, cancel: {})
+                TransferCenter.shared.update(id, fraction: 0.2)
+            })
+    }
+
+    /// `-UITestDefault transferDemo=1`: two transfers that never finish, so a UI test can check the
+    /// capsule, its list, Cancel and Try Again without a server.
+    func startDemo() {
+        guard transfers.isEmpty else { return }
+        let a = begin(id: "demo-a", title: "Demo Film (2026)", detail: "Downloading to share", cancel: {})
+        update(a, fraction: 0.4)
+        let b = begin(id: "demo-b", title: "Demo Failure", detail: nil, retry: { TransferCenter.shared.finish("demo-b") }, cancel: {})
+        fail(b, message: "Couldn't reach the server.")
+    }
+}
+#endif

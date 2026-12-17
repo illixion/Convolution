@@ -86,6 +86,7 @@ struct HypnosApp: App {
         PeerDeviceManager.shared.start()
         #if DEBUG && os(macOS)
         LibraryDownloadHarness.runIfRequested()
+        TransferHarness.runIfRequested()
         #endif
         // AVFoundation only decodes VP9/AV1 once the app opts in to the
         // supplemental decoders, and Stash/Jellyfin sources are commonly

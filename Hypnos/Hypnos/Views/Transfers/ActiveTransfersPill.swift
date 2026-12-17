@@ -38,11 +38,15 @@ struct ActiveTransfersPill: View {
             }
             .buttonStyle(.plain)
             .glassBackgroundEffectIfAvailable()
+            .accessibilityIdentifier("transfers.pill")
             .accessibilityLabel(Text("Downloads"))
             .accessibilityValue(Text(headline(rows)))
             .popover(isPresented: $showsList) {
+                // A popover takes the list's ideal height, which a List reports as almost nothing:
+                // size it to its rows or only the first shows.
                 ActiveTransfersList()
-                    .frame(minWidth: 320, idealWidth: 380, minHeight: 120)
+                    .frame(minWidth: 320, idealWidth: 380, minHeight: 120,
+                           idealHeight: min(520, 70 + CGFloat(rows.count) * 92))
                     .presentationCompactAdaptation(.sheet)
             }
             .transition(.opacity.combined(with: .move(edge: .bottom)))
@@ -171,5 +175,14 @@ extension View {
     }
 }
 #endif
+
+#else
+
+import SwiftUI
+
+extension View {
+    /// tvOS has no downloads and no sharing.
+    func activeTransfersBar() -> some View { self }
+}
 
 #endif

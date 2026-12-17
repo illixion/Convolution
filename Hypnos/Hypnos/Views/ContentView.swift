@@ -95,8 +95,14 @@ struct ContentView: View {
         .deviceSetupSheet(appModel: appModel)
         .downloadOffer(Bindable(LibraryDownloads.shared).offer)
         #endif
-        #if !os(tvOS) && !os(visionOS)
+        #if os(macOS)
         .activeTransfersBar()
+        #endif
+        #if DEBUG && !os(tvOS)
+        .task {
+            if UserDefaults.standard.bool(forKey: "transferDemo") { TransferCenter.shared.startDemo() }
+            if UserDefaults.standard.bool(forKey: "transferDemoOffer") { LibraryDownloads.shared.offer = TransferCenter.demoOffer() }
+        }
         #endif
         #if os(visionOS)
         .ornament(
@@ -299,6 +305,8 @@ struct ContentView: View {
         // No `.tabBar` toolbar placement on macOS: the tabs are a sidebar.
         #if !os(macOS)
         .toolbarVisibility(showWelcome ? .hidden : .visible, for: .tabBar)
+        // Inside each tab's page, so the capsule sits above the floating tab bar rather than over it.
+        .activeTransfersBar()
         #endif
     }
 
