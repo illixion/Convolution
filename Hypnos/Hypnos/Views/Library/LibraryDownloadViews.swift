@@ -78,7 +78,7 @@ struct LibraryDownloadButton: View {
             .help(job.detail ?? String(localized: "Downloading"))
         } else {
             Button {
-                downloads.download(item)
+                downloads.requestDownload(item)
             } label: {
                 Label("Download", systemImage: "arrow.down.circle")
             }
@@ -90,10 +90,10 @@ struct LibraryDownloadButton: View {
         let downloaded = downloads.downloadedEpisodeCount(of: item)
         return Menu {
             Button(item.kind == .season ? "Download Season" : "Download All Episodes", systemImage: "arrow.down.circle") {
-                downloads.download(item)
+                downloads.requestDownload(item)
             }
             if let season, item.kind == .series {
-                Button(String(localized: "Download \(season.title)", comment: "Menu item; the argument is a season such as Season 2"), systemImage: "arrow.down.circle") { downloads.download(season) }
+                Button(String(localized: "Download \(season.title)", comment: "Menu item; the argument is a season such as Season 2"), systemImage: "arrow.down.circle") { downloads.requestDownload(season) }
             }
             if downloaded > 0 {
                 Button(String(localized: "Remove \(downloaded) Downloaded Episodes", comment: "Menu item; the number of downloaded episodes"), systemImage: "trash",
@@ -161,7 +161,7 @@ struct LibraryDownloadMenuItems: View {
     private var choices: some View {
         if item.kind == .series || item.kind == .season {
             Button(item.kind == .season ? "Download Season" : "Download All Episodes", systemImage: "arrow.down.circle") {
-                downloads.download(item)
+                downloads.requestDownload(item)
             }
             let downloaded = downloads.downloadedEpisodeCount(of: item)
             if downloaded > 0 {
@@ -177,7 +177,7 @@ struct LibraryDownloadMenuItems: View {
             }
             Button("Cancel Download", systemImage: "xmark", role: .destructive) { downloads.cancel(itemId: item.id) }
         } else {
-            Button("Download", systemImage: "arrow.down.circle") { downloads.download(item) }
+            Button("Download", systemImage: "arrow.down.circle") { downloads.requestDownload(item) }
         }
     }
 }

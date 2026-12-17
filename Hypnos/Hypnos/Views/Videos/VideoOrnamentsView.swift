@@ -148,7 +148,7 @@ struct VideoOrnamentsView: View {
             }
         }
         if room >= 3 {
-            shareButton
+            shareControls
             galleryButton
         }
     }
@@ -212,7 +212,7 @@ struct VideoOrnamentsView: View {
             infoButton
         }
         if room < 3 {
-            shareButton
+            shareControls
         }
         windowItems(close: {})
     }
@@ -511,6 +511,22 @@ struct VideoOrnamentsView: View {
 
     // MARK: - Share
 
+    @ViewBuilder
+    private var shareControls: some View {
+        shareButton
+        #if HYPNOS_YOUTUBE
+        if let id = windowModel.youTubeID, !windowModel.isYouTubeLive {
+            Button {
+                windowModel.downloadOffer = YouTubeDownload.offer(for: id, title: windowModel.video.title)
+            } label: {
+                OrnamentGlyph(title: String(localized: "Download", comment: "Button"), systemImage: "arrow.down.circle")
+            }
+            .modifier(OrnamentButtonStyle())
+            .help("Download")
+        }
+        #endif
+    }
+
     private var shareButton: some View {
         Button {
             Task { await windowModel.shareVideo() }
@@ -535,6 +551,7 @@ struct VideoOrnamentsView: View {
         .shareSheet(url: $windowModel.shareFileURL) {
             windowModel.startAutoHideTimer()
         }
+        .downloadOffer($windowModel.downloadOffer)
     }
 
     // MARK: - More Menu

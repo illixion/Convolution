@@ -43,6 +43,7 @@ struct TabBarOrnament: View {
     var body: some View {
         @Bindable var windowModel = windowModel
         VStack(spacing: 8) {
+            ActiveTransfersPill()
             if let current = music.current {
                 MusicMiniPlayerView(current: current, music: music) { showsNowPlaying = true }
                     .frame(width: musicControlWidth)

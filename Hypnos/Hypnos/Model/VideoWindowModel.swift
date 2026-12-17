@@ -760,6 +760,8 @@ final class VideoWindowModel {
 
     var isPreparingShare: Bool = false
     var shareFileURL: URL?
+    /// The size-and-quality question Share (or a YouTube download) puts up before fetching anything.
+    var downloadOffer: DownloadOffer?
 
     // MARK: - UI Visibility
 
@@ -966,6 +968,7 @@ final class VideoWindowModel {
         #endif
         armLoadStallWatch()
         armStartupQualityWatch()
+        subtitles.onlineQuery = OnlineSubtitleQuery(video: video)
         subtitles.load(SubtitleSource.forVideo(video))
         loadSharedFields()
     }
@@ -1587,6 +1590,7 @@ final class VideoWindowModel {
         formatPreview = nil
         startedVRAutomatically = false
         formatCompare = nil
+        subtitles.onlineQuery = OnlineSubtitleQuery(video: newVideo)
         subtitles.load(SubtitleSource.forVideo(newVideo))
         loadSharedFields()
         endHandled = false
@@ -2770,13 +2774,90 @@ final class VideoWindowModel {
             return
         }
 
-        do {
-            let (tempURL, _) = try await URLSession.shared.download(from: url)
-            let namedURL = ShareSheetHelper.prepareShareFile(from: tempURL, title: shareName, originalURL: url)
-            try? FileManager.default.removeItem(at: tempURL)
-            presentShareSheet(url: namedURL)
-        } catch {
-            AppLogger.videoWindow.error("Failed to download video for sharing: \(error.localizedDescription) (\(error.logCode, privacy: .public))")
+        // A file on a server: say how big it is and ask before fetching it.
+        // Nothing is downloaded until the offer is accepted.
+        cancelAutoHideTimer()
+        if let itemId = libraryItemId, let library = LibraryService.current() {
+            downloadOffer = jellyfinShareOffer(itemId: itemId, library: library, title: shareName)
+        } else if !url.pathExtension.lowercased().contains("m3u8"), !url.path.lowercased().hasSuffix(".m3u8") {
+            downloadOffer = await directShareOffer(url: url, title: shareName)
+        } else {
+            AppLogger.videoWindow.info("Share: a playlist stream has no file to share")
+        }
+    }
+
+    private func jellyfinShareOffer(itemId: String, library: JellyfinLibrary, title: String?) -> DownloadOffer {
+        let name = title ?? String(localized: "this video", comment: "Share offer title when the video has no name")
+        return DownloadOffer(
+            title: name,
+            purpose: String(localized: "to share it", comment: "Download offer purpose"),
+            startTitle: String(localized: "Download and Share", comment: "Button"),
+            note: String(localized: "Sharing sends a copy of the video file, so it has to be downloaded first.", comment: "Share offer"),
+            loadChoices: { try await LibraryDownloads.shared.choices(for: try await library.item(id: itemId)) },
+            start: { [weak self] choice in
+                guard let self else { return }
+                let quality = LibraryStreamQuality(rawValue: choice.id) ?? .original
+                Task { @MainActor in
+                    do {
+                        let item = try await library.item(id: itemId)
+                        let plan = try await library.downloadPlan(for: item, quality: quality)
+                        // A film with object audio or a disc has no single file to
+                        // send as a plan: its original is the file on the server.
+                        let request = plan.mediaRequest ?? library.downloadRequest(itemId: itemId)
+                        let ext = plan.mediaRequest == nil ? "mkv" : plan.fileExtension
+                        self.startShareDownload(request: request, expectedBytes: choice.bytes ?? plan.expectedBytes,
+                                                title: name, fileExtension: ext)
+                    } catch {
+                        AppLogger.videoWindow.error("Couldn't prepare a share download: \(error.localizedDescription) (\(error.logCode, privacy: .public))")
+                    }
+                }
+            })
+    }
+
+    private func directShareOffer(url: URL, title: String?) async -> DownloadOffer {
+        let name = title ?? url.lastPathComponent
+        var head = URLRequest(url: url)
+        head.httpMethod = "HEAD"
+        let length = (try? await URLSession.shared.data(for: head)).flatMap { $0.1.expectedContentLength > 0 ? $0.1.expectedContentLength : nil }
+        return DownloadOffer(
+            title: name,
+            purpose: String(localized: "to share it", comment: "Download offer purpose"),
+            startTitle: String(localized: "Download and Share", comment: "Button"),
+            note: String(localized: "Sharing sends a copy of the video file, so it has to be downloaded first.", comment: "Share offer"),
+            loadChoices: {
+                [DownloadChoice(id: "original", title: String(localized: "Original file", comment: "Download choice"), detail: nil, bytes: length)]
+            },
+            start: { [weak self] _ in
+                self?.startShareDownload(request: URLRequest(url: url), expectedBytes: length, title: name, fileExtension: url.pathExtension)
+            })
+    }
+
+    /// Fetches the file for the share sheet as a visible transfer (the
+    /// downloads capsule shows it and can cancel it), then opens the sheet.
+    private func startShareDownload(request: URLRequest, expectedBytes: Int64?, title: String, fileExtension: String) {
+        let download = ForegroundDownload()
+        let center = TransferCenter.shared
+        let id = center.begin(
+            title: title,
+            detail: String(localized: "Downloading to share", comment: "Download status"),
+            cancel: { download.cancel() })
+        Task { @MainActor in
+            do {
+                let result = try await download.run(request, expectedBytes: expectedBytes) { center.update(id, fraction: $0) }
+                let ext = fileExtension.isEmpty ? (result.suggestedName.map { ($0 as NSString).pathExtension } ?? "") : fileExtension
+                let original = URL(fileURLWithPath: "/" + title).appendingPathExtension(ext)
+                let named = ShareSheetHelper.prepareShareFile(from: result.file, title: title, originalURL: original)
+                try? FileManager.default.removeItem(at: result.file)
+                center.finish(id)
+                presentShareSheet(url: named)
+            } catch is CancellationError {
+                center.finish(id)
+            } catch let error as URLError where error.code == .cancelled {
+                center.finish(id)
+            } catch {
+                AppLogger.videoWindow.error("Failed to download video for sharing: \(error.localizedDescription) (\(error.logCode, privacy: .public))")
+                center.fail(id, message: error.localizedDescription)
+            }
         }
     }
 

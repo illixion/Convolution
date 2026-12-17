@@ -1800,7 +1800,7 @@ actor JellyfinLibrary: MediaServerLibrary {
     /// - anything else (MKV, WebM) as a server remux to MP4: the video copied
     ///   when Apple decodes its codec, the sound as AAC 5.1. The original
     ///   wouldn't play on the device at all.
-    func downloadPlan(for item: LibraryItem) async throws -> LibraryDownloadPlan {
+    func downloadPlan(for item: LibraryItem, quality: LibraryStreamQuality = .original) async throws -> LibraryDownloadPlan {
         let userId = try await resolveUserId()
         let info: JFPlaybackInfo = try await get("Items/\(item.id)/PlaybackInfo", query: [
             .init(name: "userId", value: userId),
@@ -1828,18 +1828,25 @@ actor JellyfinLibrary: MediaServerLibrary {
         let appleContainer = !containers.isDisjoint(with: ["mp4", "mov", "m4v"])
         let appleVideo = ["h264", "hevc", "h265"].contains(videoCodec ?? "")
         let appleAudio = audioCodecs.allSatisfy { ["aac", "ac3", "eac3", "mp3", "alac"].contains($0) }
-        if appleContainer, appleVideo, appleAudio {
+        if quality.maxBitrate == nil, appleContainer, appleVideo, appleAudio {
             // Embedded MP4 text tracks are read from the file itself.
             return LibraryDownloadPlan(playback: .video, mediaRequest: original, isRemux: false,
                                        expectedBytes: source?.Size, fileExtension: "mp4",
                                        subtitleTracks: textTracks.filter { external.contains($0.id) }, objectAudio: false)
         }
         let remux = Self.remuxURL(baseURL: baseURL, itemId: item.id, mediaSourceId: mediaSourceId,
-                                  sourceVideoCodec: videoCodec, token: authHeaderToken)
+                                  sourceVideoCodec: videoCodec, token: authHeaderToken, quality: quality)
         var request = URLRequest(url: remux)
         request.setValue(JellyfinClientIdentity.authorizationHeader(token: authHeaderToken), forHTTPHeaderField: "Authorization")
+        // A capped level is encoded on demand: its size is the cap over the
+        // runtime (a guide, the encode usually comes in under), never the source's.
+        let expected: Int64? = if let cap = quality.maxBitrate {
+            DownloadChoice.estimate(bitsPerSecond: cap, seconds: item.runtimeSeconds)
+        } else {
+            source?.Size
+        }
         return LibraryDownloadPlan(playback: .video, mediaRequest: request, isRemux: true,
-                                   expectedBytes: source?.Size, fileExtension: "mp4",
+                                   expectedBytes: expected, fileExtension: "mp4",
                                    subtitleTracks: textTracks, objectAudio: false)
     }
 
@@ -1856,28 +1863,34 @@ actor JellyfinLibrary: MediaServerLibrary {
     /// H.264 + E-AC-3 came back as H.264 copied + AAC, with an `mfra` index,
     /// so it seeks). No Content-Length: it is written as it is remuxed.
     static func remuxURL(baseURL: URL, itemId: String, mediaSourceId: String,
-                         sourceVideoCodec: String?, token: String) -> URL {
-        let videoCodec = switch sourceVideoCodec {
-        case "hevc", "h265": "hevc"
-        default: "h264"
-        }
-        let maxBitrate = 120_000_000
-        let audioBitrate = 640_000
-        return baseURL.appending(path: "Videos/\(itemId)/stream.mp4").appending(queryItems: [
+                         sourceVideoCodec: String?, token: String,
+                         quality: LibraryStreamQuality = .original) -> URL {
+        // A capped level is always an H.264 encode (HEVC would keep HDR only
+        // on some servers, see the Jellyfin notes); the original is copied.
+        let copiesHEVC = quality.maxBitrate == nil && (sourceVideoCodec == "hevc" || sourceVideoCodec == "h265")
+        let videoCodec = copiesHEVC ? "hevc" : "h264"
+        let maxBitrate = quality.maxBitrate ?? 120_000_000
+        let audioBitrate = quality.maxBitrate == nil ? 640_000 : quality.audioBitrate
+        var items: [URLQueryItem] = [
             .init(name: "static", value: "false"),
             .init(name: "MediaSourceId", value: mediaSourceId),
             .init(name: "DeviceId", value: JellyfinClientIdentity.deviceId),
             .init(name: "PlaySessionId", value: UUID().uuidString),
             .init(name: "VideoCodec", value: videoCodec),
             .init(name: "AudioCodec", value: "aac"),
-            .init(name: "TranscodingMaxAudioChannels", value: "6"),
-            .init(name: "MaxAudioChannels", value: "6"),
-            .init(name: "AllowVideoStreamCopy", value: "true"),
+            .init(name: "TranscodingMaxAudioChannels", value: String(quality.maxBitrate == nil ? 6 : quality.audioChannels)),
+            .init(name: "MaxAudioChannels", value: String(quality.maxBitrate == nil ? 6 : quality.audioChannels)),
+            .init(name: "AllowVideoStreamCopy", value: quality.maxBitrate == nil ? "true" : "false"),
             .init(name: "MaxStreamingBitrate", value: String(maxBitrate)),
             .init(name: "VideoBitrate", value: String(maxBitrate - audioBitrate)),
             .init(name: "AudioBitrate", value: String(audioBitrate)),
             .init(name: "hevc-rangetype", value: hevcRangeTypes),
-        ])
+        ]
+        if let width = quality.maxWidth, let height = quality.maxHeight {
+            items.append(.init(name: "MaxWidth", value: String(width)))
+            items.append(.init(name: "MaxHeight", value: String(height)))
+        }
+        return baseURL.appending(path: "Videos/\(itemId)/stream.mp4").appending(queryItems: items)
     }
 
     /// One authenticated GET, the body as it came: artwork, subtitles and

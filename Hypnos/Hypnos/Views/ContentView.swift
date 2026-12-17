@@ -93,6 +93,10 @@ struct ContentView: View {
         .environment(windowModel)
         #if !os(tvOS)
         .deviceSetupSheet(appModel: appModel)
+        .downloadOffer(Bindable(LibraryDownloads.shared).offer)
+        #endif
+        #if !os(tvOS) && !os(visionOS)
+        .activeTransfersBar()
         #endif
         #if os(visionOS)
         .ornament(

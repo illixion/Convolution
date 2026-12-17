@@ -92,6 +92,9 @@ final class LibraryDownloads {
     }
 
     private(set) var jobs: [String: LibraryDownloadJob] = [:]
+    /// The size-and-quality question on screen; nothing downloads until it
+    /// is answered. Presented once, by the main window.
+    var offer: DownloadOffer?
     /// Bumped whenever a download is added or removed.
     private(set) var revision = 0
     /// The account's download permission, once asked (nil until then).
@@ -105,6 +108,8 @@ final class LibraryDownloads {
     @ObservationIgnored private var mediaWaiters: [String: CheckedContinuation<Void, Error>] = [:]
     @ObservationIgnored private var expectedBytes: [String: Int64] = [:]
     @ObservationIgnored private var started = false
+    /// The level each queued or running job was asked for (absent = the original).
+    @ObservationIgnored private var qualities: [String: LibraryStreamQuality] = LibraryDownloads.savedQualities()
     /// Which server downloads come from; the macOS harness points it at the
     /// dev instance.
     @ObservationIgnored var libraryProvider: @MainActor () -> JellyfinLibrary? = { LibraryService.current() }
@@ -216,26 +221,82 @@ final class LibraryDownloads {
 
     // MARK: Actions
 
+    /// The Download buttons' entry point: asks how big it is and at what
+    /// quality, and downloads only once the person says so.
+    func requestDownload(_ item: LibraryItem) {
+        guard availability(for: item) == .available else { return }
+        offer = makeOffer(for: item)
+    }
+
     /// Queues a movie or episode; a show or season queues its episodes.
-    func download(_ item: LibraryItem) {
+    /// Called once the offer is accepted.
+    func download(_ item: LibraryItem, quality: LibraryStreamQuality = .original) {
         guard availability(for: item) == .available else { return }
         switch item.kind {
         case .movie, .episode:
-            enqueue(item)
+            enqueue(item, quality: quality)
         case .series, .season:
-            Task { await downloadEpisodes(of: item) }
+            Task { await downloadEpisodes(of: item, quality: quality) }
         default:
             break
         }
     }
 
-    private func downloadEpisodes(of container: LibraryItem) async {
+    private func makeOffer(for item: LibraryItem) -> DownloadOffer {
+        let isContainer = item.kind == .series || item.kind == .season
+        let title = item.episodeLabel.map { "\(item.seriesName ?? "") \($0) · \(item.title)" } ?? item.title
+        return DownloadOffer(
+            title: title,
+            purpose: String(localized: "for watching offline", comment: "Download offer purpose"),
+            note: isContainer ? String(localized: "The quality applies to every episode, and each one is downloaded in full. Sizes are per episode.",
+                                       comment: "Download offer for a show or season") : nil,
+            loadChoices: { [weak self] in try await self?.choices(for: item) ?? [] },
+            start: { [weak self] choice in
+                let quality = LibraryStreamQuality(rawValue: choice.id) ?? .original
+                self?.download(item, quality: quality)
+            })
+    }
+
+    /// The original first, then each capped level the title would actually
+    /// be encoded at, with the size the server's answer or the bit rate gives.
+    func choices(for item: LibraryItem) async throws -> [DownloadChoice] {
+        guard let library = libraryProvider() else { throw JellyfinLibraryError.notConfigured }
+        // A show or season is sized by its first episode's picture.
+        var sample = item
+        if item.kind == .series || item.kind == .season {
+            let seasons = item.kind == .season ? [item] : try await library.seasons(seriesId: item.id)
+            guard let season = seasons.first, let episode = try await library.episodes(seasonId: season.id).first else { return [] }
+            sample = episode
+        }
+        let plan = try await library.downloadPlan(for: sample, quality: .original)
+        let picture = await library.sourcePicture(itemId: sample.id)
+        let seconds = sample.runtimeSeconds
+        let originalTitle = plan.isRemux
+            ? String(localized: "Original quality (converted to MP4)", comment: "Download choice")
+            : String(localized: "Original quality", comment: "Download choice")
+        var choices = [DownloadChoice(id: LibraryStreamQuality.original.rawValue, title: originalTitle,
+                                      detail: picture?.classLabel, bytes: plan.expectedBytes, isEstimate: plan.isRemux)]
+        // Object-audio films and discs are fetched as they are: no encode to choose.
+        guard plan.playback == .video else { return choices }
+        let offered = LibraryStreamQuality.offered(sourceWidth: picture?.width, sourceHeight: picture?.height,
+                                                   sourceBitrate: picture?.bitrate)
+        for level in offered where level.maxBitrate != nil {
+            guard let maxBitrate = level.maxBitrate else { continue }
+            choices.append(DownloadChoice(
+                id: level.rawValue, title: level.title,
+                detail: String(localized: "Encoded by the server as you download", comment: "Download choice"),
+                bytes: DownloadChoice.estimate(bitsPerSecond: maxBitrate, seconds: seconds), isEstimate: true))
+        }
+        return choices
+    }
+
+    private func downloadEpisodes(of container: LibraryItem, quality: LibraryStreamQuality) async {
         guard let library = libraryProvider() else { return }
         do {
             let seasons = container.kind == .season ? [container] : try await library.seasons(seriesId: container.id)
             for season in seasons {
                 for episode in try await library.episodes(seasonId: season.id) where episode.canDownload != false {
-                    enqueue(episode)
+                    enqueue(episode, quality: quality)
                 }
             }
         } catch {
@@ -243,10 +304,11 @@ final class LibraryDownloads {
         }
     }
 
-    private func enqueue(_ item: LibraryItem) {
+    private func enqueue(_ item: LibraryItem, quality: LibraryStreamQuality = .original) {
         if LibraryOfflineStore.shared.record(for: item.id) != nil { return }
         if let job = jobs[item.id], job.isActive { return }
         jobs[item.id] = LibraryDownloadJob(id: item.id, item: item)
+        qualities[item.id] = quality == .original ? nil : quality
         order.removeAll { $0 == item.id }
         order.append(item.id)
         saveQueue()
@@ -257,7 +319,7 @@ final class LibraryDownloads {
         guard let job = jobs[itemId] else { return }
         jobs[itemId] = nil
         PendingDownload.remove(itemId: itemId)
-        enqueue(job.item)
+        enqueue(job.item, quality: qualities[itemId] ?? .original)
     }
 
     /// Stops a download and deletes what it fetched so far.
@@ -274,6 +336,7 @@ final class LibraryDownloads {
         PendingDownload.remove(itemId: itemId)
         try? FileManager.default.removeItem(at: LibraryOfflineStore.itemDirectory(itemId))
         jobs[itemId] = nil
+        qualities[itemId] = nil
         order.removeAll { $0 == itemId }
         saveQueue()
         runQueue()
@@ -356,6 +419,7 @@ final class LibraryDownloads {
         do {
             try await download(job.item)
             jobs[itemId] = nil
+            qualities[itemId] = nil
             order.removeAll { $0 == itemId }
             saveQueue()
             revision += 1
@@ -397,7 +461,7 @@ final class LibraryDownloads {
         if item.kind == .episode, let seriesId = item.seriesId {
             series = try? await library.item(id: seriesId)
         }
-        let plan = try await library.downloadPlan(for: item)
+        let plan = try await library.downloadPlan(for: item, quality: qualities[itemId] ?? .original)
         try Task.checkCancellation()
 
         let base = Self.basePath(for: item, series: series)
@@ -759,6 +823,14 @@ final class LibraryDownloads {
     private func saveQueue() {
         let items = order.compactMap { jobs[$0] }.filter { $0.phase == .queued || $0.phase == .preparing }.map(\.item)
         HypnosDefaults.store.set(try? JSONEncoder().encode(items), forKey: Self.queueKey)
+        HypnosDefaults.store.set(qualities.mapValues(\.rawValue), forKey: Self.qualityKey)
+    }
+
+    private static let qualityKey = "library.downloadQualities"
+
+    private static func savedQualities() -> [String: LibraryStreamQuality] {
+        guard let raw = HypnosDefaults.store.dictionary(forKey: qualityKey) as? [String: String] else { return [:] }
+        return raw.compactMapValues(LibraryStreamQuality.init(rawValue:))
     }
 
     private static func savedQueue() -> [LibraryItem] {
