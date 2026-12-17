@@ -883,6 +883,8 @@ final class VideoWindowModel {
     /// fails on a stream older than a moment resolves the video again
     /// (`recoverYouTubeStream`) instead of falling back to WebKit.
     @ObservationIgnored var youTubeStreamReadAt: Date?
+    /// When a hung YouTube stream was last resolved again (`checkForHungYouTubeStream`).
+    @ObservationIgnored var youTubeHangRecoveries: [Date] = []
     /// What comes after this video: YouTube's autoplay candidate and its
     /// related list, minus hidden channels (`VideoWindowModel+YouTubeNext`).
     var youTubeNext: YouTubeWatchNext?

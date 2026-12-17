@@ -126,6 +126,38 @@ extension VideoWindowModel {
         return true
     }
 
+    /// One wait this long is a hung stream, not a slow network (device,
+    /// 2026-12-17: a YouTube video sat buffering for minutes, seeking back
+    /// did nothing, and switching to 720p woke it). The ordinary stall
+    /// monitor only counts repeated short stalls and does nothing at all
+    /// under a chosen quality, so a variant whose segment request never
+    /// answers waited for good. First the stream is resolved again at the
+    /// playhead (new URLs, a new player item); if it hangs again within
+    /// two minutes the picture also drops a step, as the 720p switch did.
+    static let youTubeHangAfter: TimeInterval = 12
+
+    func checkForHungYouTubeStream(waitingSince: Date) {
+        guard youTubeID != nil, !isYouTubeLive, !isChangingQuality, playbackFailure == nil,
+              playbackRenderer != .resolving, !isScrubbing,
+              Date().timeIntervalSince(waitingSince) >= Self.youTubeHangAfter else { return }
+        let now = Date()
+        youTubeHangRecoveries.removeAll { now.timeIntervalSince($0) > 120 }
+        let repeated = !youTubeHangRecoveries.isEmpty
+        guard youTubeHangRecoveries.count < 3 else { return }
+        youTubeHangRecoveries.append(now)
+        let waited = Int(now.timeIntervalSince(waitingSince))
+        AppLogger.youtube.error("YouTube stream hung for \(waited, privacy: .public) s at \(self.currentTime, format: .fixed(precision: 1), privacy: .public) s; resolving again\(repeated ? " at a lower quality" : "", privacy: .public)")
+        if repeated {
+            // Settle on a lower rung than the one that hung, whatever was chosen.
+            let current = youTubeAutoServedHeight ?? youTubeChosenHeight ?? youTubeRenditions.first?.height ?? 0
+            if let lower = youTubeRenditions.first(where: { $0.height < current }) {
+                youTubeChosenHeight = lower.height
+                showQualityNotice("Quality lowered to \(YouTubeRendition.badge(lower.height)) to keep playing")
+            }
+        }
+        _ = refreshYouTubeStream(reason: "the stream hung while buffering")
+    }
+
     private func reopenYouTube(_ id: YouTubeVideoID, reason: String) {
         AppLogger.youtube.info("Resolving the video again: \(reason, privacy: .public)")
         playbackRenderer = .resolving

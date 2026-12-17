@@ -108,12 +108,16 @@ extension VideoWindowModel {
         stallPollTask?.cancel()
         stuckPlayerWatch.reset()
         guard waiting else { return }
+        let waitingSince = Date()
         stallPollTask = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(1))
                 guard !Task.isCancelled, let self, self.isBuffering else { return }
                 self.evaluateStall()
                 self.checkForStuckPlayer()
+                #if HYPNOS_YOUTUBE
+                self.checkForHungYouTubeStream(waitingSince: waitingSince)
+                #endif
             }
         }
     }

@@ -6,6 +6,7 @@
  spikes that used to sit at the top level of Settings for everyone.
  */
 
+import RAVEConsole
 import SwiftUI
 
 struct DeveloperSettingsPage: View {
@@ -18,7 +19,10 @@ struct DeveloperSettingsPage: View {
         SettingsPage("Developer") {
             Section {
                 NavigationLink {
-                    ConsoleTabView()
+                    // Pushed onto Settings' own stack: RAVEConsoleScreen brings a
+                    // NavigationStack of its own, and nesting that inside this one
+                    // made the row do nothing and then wedge the whole tab.
+                    RAVEConsoleView(onPopOut: { openWindow(id: HypnosSceneID.console) })
                         .navigationTitle(String(localized: "Console", comment: "Settings page: the app's live log"))
                 } label: {
                     Label(String(localized: "Console", comment: "Settings row: the app's live log"), systemImage: "apple.terminal")
