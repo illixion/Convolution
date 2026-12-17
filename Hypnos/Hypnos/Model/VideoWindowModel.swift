@@ -968,7 +968,7 @@ final class VideoWindowModel {
         #endif
         armLoadStallWatch()
         armStartupQualityWatch()
-        subtitles.onlineQuery = OnlineSubtitleQuery(video: video)
+        refreshOnlineSubtitleQuery()
         subtitles.load(SubtitleSource.forVideo(video))
         loadSharedFields()
     }
@@ -1134,6 +1134,18 @@ final class VideoWindowModel {
     }
 
     // MARK: - Library titles
+
+    /// What the subtitle finder searches for. A Library title's own `video.title` is just the episode's name
+    /// ("Quon Zhang"), which finds nothing, so its series, season and episode are fetched and swapped in.
+    private func refreshOnlineSubtitleQuery() {
+        let video = self.video
+        subtitles.onlineQuery = OnlineSubtitleQuery(video: video)
+        guard let itemId = libraryItemId, let library = LibraryService.current() else { return }
+        Task { [weak self] in
+            guard let item = try? await library.item(id: itemId), let self, self.video.identity == video.identity else { return }
+            self.subtitles.onlineQuery = OnlineSubtitleQuery(item: item)
+        }
+    }
 
     /// The Jellyfin item this window plays, when it came from the Library.
     var libraryItemId: String? {
@@ -1590,7 +1602,7 @@ final class VideoWindowModel {
         formatPreview = nil
         startedVRAutomatically = false
         formatCompare = nil
-        subtitles.onlineQuery = OnlineSubtitleQuery(video: newVideo)
+        refreshOnlineSubtitleQuery()
         subtitles.load(SubtitleSource.forVideo(newVideo))
         loadSharedFields()
         endHandled = false

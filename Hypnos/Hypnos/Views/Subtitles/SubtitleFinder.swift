@@ -125,6 +125,16 @@ extension OnlineSubtitleQuery {
         self.init(title: video.title ?? video.fileName ?? "", language: "en")
         fileName = video.fileName
     }
+
+    /// From a Library item: an episode searches as "Series S02E20" (its own title is the episode's name,
+    /// which SubDL can't place), a film as "Title Year".
+    init(item: LibraryItem, language: String = "en") {
+        self.init(title: item.kind == .episode ? item.seriesName ?? item.title : item.title,
+                  year: item.kind == .movie ? item.year : nil,
+                  season: item.kind == .episode ? item.seasonNumber : nil,
+                  episode: item.kind == .episode ? item.episodeNumber : nil,
+                  language: language)
+    }
 }
 
 /// The search itself, shared by every platform's finder.
