@@ -8,10 +8,13 @@
  (`SubtitleZip`). Nothing is sent but the title, year, season, episode and
  language. The result is handed to `SubtitleController.loadFile`.
 
- The response fields are read leniently: SubDL's own documentation sits
- behind a Cloudflare check, so what is decoded here is what its API is known
- to return (`subtitles[]` with `release_name`, `lang`, `author`, `url`, `hi`,
- `full_season`) and anything missing is left empty.
+ Checked against SubDL's API doc (subdl.com/api-doc, 2026-12-17): `GET
+ /api/v1/subtitles` with `api_key`, `film_name`, `type`, `season_number`,
+ `episode_number`, `year`, `languages`, `subs_per_page` (max 30); `subtitles[]`
+ carries `release_name`, `name`, `url`, `season`, `episode`, `hi`,
+ `full_season`; downloads are `https://dl.subdl.com` + `url` (300 a day per IP
+ without a paid key). The doc lists no per-subtitle language, so a missing one is
+ left empty and fields are read leniently.
  */
 
 import Foundation
@@ -91,6 +94,7 @@ enum OnlineSubtitleSearch {
             URLQueryItem(name: "type", value: query.isEpisode ? "tv" : "movie"),
             URLQueryItem(name: "languages", value: query.language.uppercased()),
             URLQueryItem(name: "subs_per_page", value: "30"),
+            URLQueryItem(name: "client", value: "custom_integration"),
         ]
         if let year = query.year { items.append(URLQueryItem(name: "year", value: String(year))) }
         if let season = query.season { items.append(URLQueryItem(name: "season_number", value: String(season))) }
