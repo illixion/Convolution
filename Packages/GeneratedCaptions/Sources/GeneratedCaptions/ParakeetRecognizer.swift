@@ -98,7 +98,16 @@ actor ParakeetRecognizer {
         case "gpu": (.cpuAndGPU, "cpu+gpu")
         case "all": (.all, "all")
         case "cpu": (.cpuOnly, "cpu")
-        default: (.cpuAndNeuralEngine, "cpu+ane")
+        case "ane": (.cpuAndNeuralEngine, "cpu+ane")
+        default:
+            #if os(tvOS)
+            // Measured on an Apple TV 4K (A12) on 2026-12-17, no player running: cpu+ane holds 1.45 GB for the
+            // loaded model (the system kills the app at 2.1 GB) and a pass takes ~1.0 s; cpu holds 46 MB and
+            // a pass takes ~0.5 s; cpu+gpu 533 MB and ~0.8 s.
+            (.cpuOnly, "cpu")
+            #else
+            (.cpuAndNeuralEngine, "cpu+ane")
+            #endif
         }
     }
 

@@ -17,6 +17,7 @@ import AVFoundation
 import CoreMedia
 import DebugTrace
 import Foundation
+import GeneratedCaptions
 import Synchronization
 import VergenceApple
 
@@ -213,6 +214,29 @@ enum VideoPlayerDebugEndpoints {
                 guard let model = VideoWindowModel.withNativePlayers.allObjects.first(where: \.offersStableAudio),
                       let on = args.bool("on") else { return await reply() }
                 model.setStableAudio(on)
+                try? await Task.sleep(for: .seconds(1))
+                return await reply()
+            },
+            .command("captionsMemoryProbe", "Loads the AI captions speech model on its own (no player), runs synthetic "
+                     + "passes, and reports the footprint after each step, then after releasing it. Slow the first "
+                     + "time (the model may download). Call `_memory` after for the peak.",
+                     parameters: [.integer("passes", "recognizer passes per round", default: 6, range: 1 ... 40),
+                                  .integer("reloads", "times to load, use and release the model", default: 1, range: 1 ... 4),
+                                  .string("units", "cpu, gpu, all or ane (default) for this run only")]) { args in
+                let lines = (try? await RAVEParakeetProbe.run(passes: args.int("passes") ?? 6,
+                                                               reloads: args.int("reloads") ?? 1,
+                                                               units: args.string("units")))
+                    ?? ["the probe failed"]
+                return ["steps": lines]
+            },
+            .command("videoAICaptions", "Turns AI captions on or off for the first video window that can make them, as "
+                     + "the Subtitles menu's AI Captions entry does. Returns the windows' state after it.",
+                     parameters: [.boolean("on", "AI captions on", required: true)]) { args in
+                guard let on = args.bool("on"),
+                      let model = VideoWindowModel.withNativePlayers.allObjects.first(where: \.subtitles.canGenerate)
+                else { return await reply() }
+                let active = model.subtitles.generated.enabled
+                if on != active { model.subtitles.selectGenerated() }
                 try? await Task.sleep(for: .seconds(1))
                 return await reply()
             },
