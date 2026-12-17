@@ -1,20 +1,24 @@
 /*
- Hypnos - find subtitles online (SubDL)
+ Hypnos - find subtitles online (SubDL API v2)
 
  For players with no file picker (Apple TV). SubDL's API is free with a key
  the viewer registers once (subdl.com) and pastes in Settings → Subtitles; it
- is kept in the Keychain. A search is by title (and season and episode), a
- result downloads as a ZIP holding one SRT, or a season's worth
- (`SubtitleZip`). Nothing is sent but the title, year, season, episode and
- language. The result is handed to `SubtitleController.loadFile`.
+ is kept in the Keychain and sent as `Authorization: Bearer`. Free keys get
+ 2,000 searches and 50 downloads a day.
 
- Checked against SubDL's API doc (subdl.com/api-doc, 2026-12-17): `GET
- /api/v1/subtitles` with `api_key`, `film_name`, `type`, `season_number`,
- `episode_number`, `year`, `languages`, `subs_per_page` (max 30); `subtitles[]`
- carries `release_name`, `name`, `url`, `season`, `episode`, `hi`,
- `full_season`; downloads are `https://dl.subdl.com` + `url` (300 a day per IP
- without a paid key). The doc lists no per-subtitle language, so a missing one is
- left empty and fields are read leniently.
+ A search asks `GET /api/v2/files/search` with the video's file name (or
+ "Series S02E16" / "Title Year" built from the Library item): SubDL parses it,
+ scopes TV to the episode and ranks each subtitle by how closely its release
+ name resembles the file (`match_score`, 0 to 1, shown as a percentage). When
+ that finds nothing, `GET /api/v2/subtitles/search` by title, season and episode.
+ A download is `GET /api/v2/subtitles/{n_id}/download` (a ZIP, read by
+ `SubtitleZip`, which picks the episode out of a season pack). Only the name,
+ season, episode and language leave the device. The result goes to
+ `SubtitleController.loadFile`.
+
+ Checked against subdl.com/developers on 2026-12-17. The v2 response bodies
+ for the two search calls are only partly shown there, so fields are read
+ leniently (`n_id` may be missing, then it comes from the v1-style `url`).
  */
 
 import Foundation
@@ -27,11 +31,13 @@ struct OnlineSubtitleQuery: Equatable, Sendable {
     var episode: Int?
     /// Two-letter code ("en").
     var language: String
+    /// The video's own file name, when it has one: the best way to find the matching release.
+    var fileName: String?
 
     var isEpisode: Bool { season != nil && episode != nil }
 
     /// From what the player shows: a Library episode or film, else the video's own title.
-    init(details: PlayerDetails?, fallbackTitle: String?, language: String) {
+    init(details: PlayerDetails?, fallbackTitle: String?, fileName: String? = nil, language: String) {
         let item = details?.libraryItem
         if let item, item.kind == .episode {
             title = item.seriesName ?? item.title
@@ -42,6 +48,14 @@ struct OnlineSubtitleQuery: Equatable, Sendable {
         }
         year = item?.kind == .movie ? item?.year : nil
         self.language = language
+        self.fileName = fileName
+    }
+
+    /// What `files/search` is asked: the real file name, else one made from the title.
+    var searchFileName: String {
+        if let fileName, !fileName.isEmpty { return fileName }
+        if let season, let episode { return String(format: "%@ S%02dE%02d", title, season, episode) }
+        return year.map { "\(title) \($0)" } ?? title
     }
 
     init(title: String, year: Int? = nil, season: Int? = nil, episode: Int? = nil, language: String) {
@@ -54,25 +68,30 @@ struct OnlineSubtitleQuery: Equatable, Sendable {
 }
 
 struct OnlineSubtitleResult: Identifiable, Hashable, Sendable {
-    var id: String { path }
-    var path: String
+    var id: String { nID }
     var release: String
     var language: String
     var author: String?
     var hearingImpaired: Bool
     var isFullSeason: Bool
+    /// SubDL's `n_id`, which the download endpoint is addressed by.
+    var nID: String
+    /// 0 to 1, how closely the release resembles the file searched for; nil when not ranked.
+    var matchScore: Double?
 }
 
 enum OnlineSubtitleError: LocalizedError {
     case noKey
     case rejectedKey
     case server(Int)
+    case message(String)
     case emptyArchive
 
     var errorDescription: String? {
         switch self {
         case .noKey: String(localized: "Add a free SubDL API key in Settings → Subtitles to search online.")
         case .rejectedKey: String(localized: "SubDL didn't accept the API key. Check it in Settings → Subtitles.")
+        case .message(let text): text
         case .server(let code): String(localized: "The subtitle site answered \(code).")
         case .emptyArchive: String(localized: "The download held no subtitle file this player can read (SRT or WebVTT).")
         }
@@ -82,37 +101,64 @@ enum OnlineSubtitleError: LocalizedError {
 enum OnlineSubtitleSearch {
     static var hasKey: Bool { !(KeychainStore.string(for: .subdlAPIKey) ?? "").isEmpty }
 
-    private static let apiBase = "https://api.subdl.com/api/v1/subtitles"
-    private static let downloadBase = "https://dl.subdl.com"
+    private static let base = "https://api.subdl.com/api/v2"
 
     static func search(_ query: OnlineSubtitleQuery) async throws -> [OnlineSubtitleResult] {
-        guard let key = KeychainStore.string(for: .subdlAPIKey), !key.isEmpty else { throw OnlineSubtitleError.noKey }
-        var components = URLComponents(string: apiBase)!
-        var items = [
-            URLQueryItem(name: "api_key", value: key),
-            URLQueryItem(name: "film_name", value: query.title),
-            URLQueryItem(name: "type", value: query.isEpisode ? "tv" : "movie"),
-            URLQueryItem(name: "languages", value: query.language.uppercased()),
-            URLQueryItem(name: "subs_per_page", value: "30"),
-            URLQueryItem(name: "client", value: "custom_integration"),
-        ]
-        if let year = query.year { items.append(URLQueryItem(name: "year", value: String(year))) }
-        if let season = query.season { items.append(URLQueryItem(name: "season_number", value: String(season))) }
-        if let episode = query.episode { items.append(URLQueryItem(name: "episode_number", value: String(episode))) }
+        let language = query.language.lowercased()
+        var byFile = [URLQueryItem(name: "filename", value: query.searchFileName),
+                      URLQueryItem(name: "languages", value: language),
+                      URLQueryItem(name: "subs_per_page", value: "30")]
+        if query.isEpisode { byFile.append(URLQueryItem(name: "type", value: "tv")) }
+        let ranked = try await results(path: "/files/search", items: byFile)
+        if !ranked.isEmpty { return ranked }
+        var byTitle = [URLQueryItem(name: "film_name", value: query.title),
+                       URLQueryItem(name: "languages", value: language),
+                       URLQueryItem(name: "type", value: query.isEpisode ? "tv" : "movie")]
+        if let season = query.season { byTitle.append(URLQueryItem(name: "season", value: String(season))) }
+        if let episode = query.episode { byTitle.append(URLQueryItem(name: "episode", value: String(episode))) }
+        return try await results(path: "/subtitles/search", items: byTitle)
+    }
+
+    private static func results(path: String, items: [URLQueryItem]) async throws -> [OnlineSubtitleResult] {
+        var components = URLComponents(string: base + path)!
         components.queryItems = items
-        var request = URLRequest(url: components.url!)
-        request.timeoutInterval = 20
-        let (data, response) = try await URLSession.shared.data(for: request)
-        if let http = response as? HTTPURLResponse {
-            if http.statusCode == 401 || http.statusCode == 403 { throw OnlineSubtitleError.rejectedKey }
-            guard http.statusCode == 200 else { throw OnlineSubtitleError.server(http.statusCode) }
-        }
+        let (data, _) = try await send(URLRequest(url: components.url!))
         return try decode(data)
     }
 
+    /// One authorised request; maps SubDL's errors to messages a viewer can act on.
+    private static func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse?) {
+        guard let key = KeychainStore.string(for: .subdlAPIKey), !key.isEmpty else { throw OnlineSubtitleError.noKey }
+        var request = request
+        request.timeoutInterval = 25
+        request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        let (data, response) = try await URLSession.shared.data(for: request)
+        let http = response as? HTTPURLResponse
+        if let http, http.statusCode != 200 {
+            if http.statusCode == 401 || http.statusCode == 403 { throw OnlineSubtitleError.rejectedKey }
+            if http.statusCode == 404 { return (Data(#"{"subtitles":[]}"#.utf8), http) }
+            struct Failure: Decodable { struct Detail: Decodable { var message: String? }; var error: Detail? }
+            if let message = (try? JSONDecoder().decode(Failure.self, from: data))?.error?.message {
+                throw OnlineSubtitleError.message(message)
+            }
+            throw OnlineSubtitleError.server(http.statusCode)
+        }
+        return (data, http)
+    }
+
     static func decode(_ data: Data) throws -> [OnlineSubtitleResult] {
+        struct Flexible: Decodable {
+            var text: String?
+            init(from decoder: Decoder) throws {
+                let box = try decoder.singleValueContainer()
+                if let string = try? box.decode(String.self) { text = string }
+                else if let number = try? box.decode(Int.self) { text = String(number) }
+            }
+        }
         struct Reply: Decodable {
             struct Subtitle: Decodable {
+                var n_id: Flexible?
                 var release_name: String?
                 var name: String?
                 var lang: String?
@@ -121,36 +167,34 @@ enum OnlineSubtitleSearch {
                 var url: String?
                 var hi: Bool?
                 var full_season: Bool?
+                var match_score: Double?
             }
-            var status: Bool?
-            var error: String?
             var subtitles: [Subtitle]?
         }
         let reply = try JSONDecoder().decode(Reply.self, from: data)
-        if reply.status == false, (reply.subtitles ?? []).isEmpty, let error = reply.error, error.lowercased().contains("key") {
-            throw OnlineSubtitleError.rejectedKey
-        }
-        return (reply.subtitles ?? []).compactMap { subtitle in
-            guard let path = subtitle.url, !path.isEmpty else { return nil }
-            return OnlineSubtitleResult(path: path,
-                                        release: subtitle.release_name ?? subtitle.name ?? path,
+        let found: [OnlineSubtitleResult] = (reply.subtitles ?? []).compactMap { subtitle in
+            // v1-style "/subtitle/3197651-3213944.zip" carries the id when n_id is absent.
+            let fromURL = subtitle.url.flatMap { path -> String? in
+                let file = (path as NSString).lastPathComponent
+                return file.isEmpty ? nil : (file as NSString).deletingPathExtension
+            }
+            guard let nID = subtitle.n_id?.text ?? fromURL, !nID.isEmpty else { return nil }
+            return OnlineSubtitleResult(release: subtitle.release_name ?? subtitle.name ?? nID,
                                         language: (subtitle.language ?? subtitle.lang ?? "").lowercased(),
                                         author: subtitle.author,
                                         hearingImpaired: subtitle.hi ?? false,
-                                        isFullSeason: subtitle.full_season ?? false)
+                                        isFullSeason: subtitle.full_season ?? false,
+                                        nID: nID, matchScore: subtitle.match_score)
         }
+        // Best release match first; the server's order among equals.
+        return found.enumerated().sorted { ($0.element.matchScore ?? -1, -$0.offset) > ($1.element.matchScore ?? -1, -$1.offset) }.map(\.element)
     }
 
     /// Downloads a result and writes the subtitle file in it to the caches folder,
     /// named after the release so the track menu shows something readable.
     static func download(_ result: OnlineSubtitleResult, for query: OnlineSubtitleQuery) async throws -> URL {
-        guard let url = URL(string: downloadBase + (result.path.hasPrefix("/") ? "" : "/") + result.path) else {
-            throw URLError(.badURL)
-        }
-        var request = URLRequest(url: url)
-        request.timeoutInterval = 30
-        let (data, response) = try await URLSession.shared.data(for: request)
-        if let http = response as? HTTPURLResponse, http.statusCode != 200 { throw OnlineSubtitleError.server(http.statusCode) }
+        let escaped = result.nID.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? result.nID
+        let (data, _) = try await send(URLRequest(url: URL(string: "\(base)/subtitles/\(escaped)/download")!))
         return try SubtitleDownloads.write(data, named: result.release, season: query.season, episode: query.episode)
     }
 }

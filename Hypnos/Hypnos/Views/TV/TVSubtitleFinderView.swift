@@ -109,6 +109,7 @@ struct TVSubtitleFinderView: View {
     private func detail(of result: OnlineSubtitleResult) -> String {
         var parts = [result.language.uppercased()]
         if result.hearingImpaired { parts.append("SDH") }
+        if let score = result.matchScore { parts.append("\(Int((score * 100).rounded()))% match") }
         if result.isFullSeason { parts.append("Season pack") }
         if let author = result.author, !author.isEmpty { parts.append(author) }
         return parts.filter { !$0.isEmpty }.joined(separator: " · ")

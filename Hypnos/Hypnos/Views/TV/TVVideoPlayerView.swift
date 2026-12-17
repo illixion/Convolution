@@ -160,6 +160,7 @@ struct TVVideoPlayerView: View {
                                                       subtitleSource: { [remuxSource] in
                                                           SubtitleSource.forVideo(video, remuxing: remuxSource)
                                                       },
+                                                      videoFileName: video.fileName,
                                                       quality: quality, rating: rating,
                                                       displayCriteria: displayCriteria,
                                                       onProgress: { position, duration, paused in
@@ -420,6 +421,8 @@ private struct TVAVPlayerViewControllerRepresentable: UIViewControllerRepresenta
     /// Where the video's subtitle tracks come from; read once, when the
     /// player is made.
     var subtitleSource: @MainActor () -> SubtitleSource? = { nil }
+    /// The video's own file name, for the online subtitle search's release matching.
+    var videoFileName: String? = nil
     /// The Quality menu's model, told how the stream is doing.
     var quality: TVPlayerQuality?
     /// A Stash scene's rating, for the Rating menu.
@@ -502,6 +505,7 @@ private struct TVAVPlayerViewControllerRepresentable: UIViewControllerRepresenta
         coordinator.controller = controller
         coordinator.item = item
         coordinator.subtitles = subtitles
+        coordinator.videoFileName = videoFileName
         subtitles.bindAnalysisPlayer(player, buffering: { [weak player] held in player?.setAnalysisBuffering(held) })
         coordinator.quality = quality
         // The player's clock doesn't tick while a stream is stuck loading, so the
@@ -788,6 +792,7 @@ private struct TVAVPlayerViewControllerRepresentable: UIViewControllerRepresenta
         }
         weak var controller: AVPlayerViewController?
         var subtitles: SubtitleController?
+        var videoFileName: String?
         var quality: TVPlayerQuality?
         var rating: TVSceneRating?
         var handoffTarget: (@MainActor (Double) -> LibraryHandoff.Target?)?
@@ -1175,7 +1180,7 @@ private struct TVAVPlayerViewControllerRepresentable: UIViewControllerRepresenta
         @MainActor private func presentSubtitleFinder() {
             guard let controller, let subtitles, controller.presentedViewController == nil else { return }
             let language = SubtitlePreference.languageCode ?? Locale.current.language.languageCode?.identifier ?? "en"
-            let query = OnlineSubtitleQuery(details: shownInfo, fallbackTitle: nil, language: language)
+            let query = OnlineSubtitleQuery(details: shownInfo, fallbackTitle: nil, fileName: videoFileName, language: language)
             let finder = TVSubtitleFinderView(
                 query: query, season: query.season, episode: query.episode,
                 load: { url in
