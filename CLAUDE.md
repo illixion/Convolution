@@ -79,11 +79,12 @@ appletvsimulator; device family adds `3`, alongside iOS/iPadOS's `1,2,7`).
 Compile check:
 
 ```bash
-xcodebuild -project Hypnos/Hypnos.xcodeproj -target Hypnos -sdk appletvos \
-  SDKROOT=appletvos SUPPORTED_PLATFORMS='appletvos appletvsimulator' \
-  TARGETED_DEVICE_FAMILY=3 TVOS_DEPLOYMENT_TARGET=26.2 CODE_SIGNING_ALLOWED=NO \
-  SYMROOT=<scratch dir> build
+xcodebuild -quiet -project Hypnos/Hypnos.xcodeproj -scheme Hypnos -destination 'generic/platform=tvOS Simulator' \
+  -derivedDataPath build/dd-tv build CODE_SIGNING_ALLOWED=NO
 ```
+
+(The old `-target … -sdk appletvos` form fails with `Unable to resolve module dependency: 'DebugLog'`:
+it can't resolve the package products. Use the scheme. Delete `build/dd-tv` afterwards.)
 
 **Always compile all three platforms before committing.** tvOS is the
 strictest of the three SDKs here — several APIs the iOS build happily links
