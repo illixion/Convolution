@@ -966,6 +966,7 @@ final class VideoWindowModel {
         #endif
         armLoadStallWatch()
         armStartupQualityWatch()
+        subtitles.onlineQuery = OnlineSubtitleQuery(video: video)
         subtitles.load(SubtitleSource.forVideo(video))
         loadSharedFields()
     }
@@ -1587,6 +1588,7 @@ final class VideoWindowModel {
         formatPreview = nil
         startedVRAutomatically = false
         formatCompare = nil
+        subtitles.onlineQuery = OnlineSubtitleQuery(video: newVideo)
         subtitles.load(SubtitleSource.forVideo(newVideo))
         loadSharedFields()
         endHandled = false

@@ -251,6 +251,8 @@ enum SubtitlePreference {
 @Observable
 final class SubtitleController {
     let generated = RAVEGeneratedCaptions()
+    /// What "Find Subtitles…" searches for the video this controller serves; its owner sets it.
+    var onlineQuery: OnlineSubtitleQuery?
     private(set) var canGenerate = false
     /// Translated subtitles (iOS and macOS; a no-op shell elsewhere).
     let translator = SubtitleTranslator()

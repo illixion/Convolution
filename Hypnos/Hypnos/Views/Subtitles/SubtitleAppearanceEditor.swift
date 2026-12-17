@@ -145,16 +145,13 @@ struct SubtitleAppearanceEditor: View {
 struct SubtitleSettingsPage: View {
     var body: some View {
         SettingsPage("Subtitles") {
-            #if os(tvOS)
             SubtitleOnlineSearchSection()
-            #endif
             SubtitleAppearanceEditor()
         }
     }
 }
 
-#if os(tvOS)
-/// The free SubDL API key behind the player's Find Subtitles (Apple TV only: other platforms pick a file).
+/// The free SubDL key behind the player's Find Subtitles, on every platform.
 private struct SubtitleOnlineSearchSection: View {
     @State private var key = KeychainStore.string(for: .subdlAPIKey) ?? ""
 
@@ -162,13 +159,15 @@ private struct SubtitleOnlineSearchSection: View {
         Section {
             TextField("SubDL API Key", text: $key)
                 .autocorrectionDisabled()
+                #if !os(macOS)
                 .textInputAutocapitalization(.never)
+                #endif
                 .onSubmit(save)
                 .onDisappear(perform: save)
         } header: {
             Text("Find Subtitles Online")
         } footer: {
-            Text("The player's Subtitles menu can search SubDL for the title playing. Register free at subdl.com, copy the API key from your account, and enter it here. It stays in this Apple TV's Keychain. You can also send a file from a phone, with no key.")
+            Text("The player's Subtitles menu can search SubDL for the title playing. Register free at subdl.com, copy the API key from your account, and enter it here. It stays in this device's Keychain. Without a key, Find Subtitles shows how to get one.")
         }
     }
 
@@ -177,7 +176,6 @@ private struct SubtitleOnlineSearchSection: View {
         _ = KeychainStore.set(trimmed.isEmpty ? nil : trimmed, for: .subdlAPIKey)
     }
 }
-#endif
 
 /// The saved look over a picture-like backdrop, as it will be drawn.
 private struct SubtitlePreview: View {
