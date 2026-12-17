@@ -1119,7 +1119,8 @@ private struct TVAVPlayerViewControllerRepresentable: UIViewControllerRepresenta
         /// Off and each track, then the timing offset while one shows.
         /// Absent until the tracks are listed, and for a video with none.
         @MainActor private func subtitleMenu() -> UIMenu? {
-            guard let subtitles, !subtitles.tracks.isEmpty || subtitles.canGenerate else { return nil }
+            // Always there: "Find Subtitles…" is the only way to bring in a file on an Apple TV.
+            guard let subtitles else { return nil }
             let selected = subtitles.selected
             var items: [UIMenuElement] = [
                 UIAction(title: "Off", state: selected == nil ? .on : .off) { _ in subtitles.select(nil) },
@@ -1149,7 +1150,13 @@ private struct TVAVPlayerViewControllerRepresentable: UIViewControllerRepresenta
                                       attributes: track.isPlayable ? [] : .disabled,
                                       state: selected == track ? .on : .off) { _ in subtitles.select(track) })
             }
+            items.append(UIAction(title: "Find Subtitles…", image: UIImage(systemName: "magnifyingglass")) { [weak self] _ in
+                self?.presentSubtitleFinder()
+            })
             if selected != nil {
+                items.append(UIAction(title: "Sync Subtitles", subtitle: "Click the remote's left and right edge", image: UIImage(systemName: "slider.horizontal.3")) { [weak self] _ in
+                    self?.presentSubtitleSync()
+                })
                 items.append(UIMenu(title: String(format: "Timing %+.1f s", subtitles.delay), options: .displayInline, children: [
                     UIAction(title: "Earlier", image: UIImage(systemName: "backward")) { _ in subtitles.delay -= 0.5 },
                     UIAction(title: "Later", image: UIImage(systemName: "forward")) { _ in subtitles.delay += 0.5 },
@@ -1161,6 +1168,33 @@ private struct TVAVPlayerViewControllerRepresentable: UIViewControllerRepresenta
             return UIMenu(title: "Subtitles",
                           image: UIImage(systemName: selected == nil ? "captions.bubble" : "captions.bubble.fill"),
                           children: items)
+        }
+
+        /// Shows the subtitle finder over the player: a SubDL search and a page a phone can send a
+        /// file to. The file it brings is read by `SubtitleController.loadFile` and shown at once.
+        @MainActor private func presentSubtitleFinder() {
+            guard let controller, let subtitles, controller.presentedViewController == nil else { return }
+            let language = SubtitlePreference.languageCode ?? Locale.current.language.languageCode?.identifier ?? "en"
+            let query = OnlineSubtitleQuery(details: shownInfo, fallbackTitle: nil, language: language)
+            let finder = TVSubtitleFinderView(
+                query: query, season: query.season, episode: query.episode,
+                load: { url in
+                    await subtitles.loadFile(at: url)
+                    return subtitles.fileError
+                },
+                close: { [weak controller] in controller?.presentedViewController?.dismiss(animated: true) })
+            controller.present(UIHostingController(rootView: finder), animated: true)
+        }
+
+        /// A transparent screen over the playing picture that takes the remote's clicks and swipes
+        /// as timing steps (`TVSubtitleSyncController`).
+        @MainActor private func presentSubtitleSync() {
+            guard let controller, let subtitles, controller.presentedViewController == nil else { return }
+            let sync = TVSubtitleSyncController(subtitles: subtitles) { [weak controller] in
+                guard let player = controller?.player else { return }
+                if player.timeControlStatus == .paused { player.play() } else { player.pause() }
+            }
+            controller.present(sync, animated: true)
         }
 
         /// Quality: a Library title's levels or a YouTube video's renditions,

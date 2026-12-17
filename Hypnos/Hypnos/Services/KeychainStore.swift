@@ -44,6 +44,8 @@ enum KeychainStore {
         case analysisCoordinatorPairingToken
         /// The sleep timer's Home Assistant long-lived access token (`SleepHome`).
         case homeAssistantToken
+        /// The viewer's free SubDL API key (`OnlineSubtitleSearch`).
+        case subdlAPIKey
         #if HYPNOS_GEN3D
         /// The bearer token of Gen3DServer, the private image-to-3D gateway.
         case gen3dToken

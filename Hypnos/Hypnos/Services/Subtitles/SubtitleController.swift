@@ -194,6 +194,12 @@ enum SubtitlePreference {
     private static let hearingImpairedKey = "subtitles.hearingImpaired"
     private static let forcedKey = "subtitles.forced"
 
+    /// The language of the last track chosen, as a two-letter code; nil when none was or subtitles were turned off.
+    static var languageCode: String? {
+        guard let code = HypnosDefaults.store.string(forKey: key), !code.isEmpty, code != "off" else { return nil }
+        return code
+    }
+
     /// Remembers `track`'s language and kind, or "off" for nil.
     static func remember(_ track: LibrarySubtitleTrack?) {
         let defaults = HypnosDefaults.store
