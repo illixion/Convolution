@@ -102,6 +102,15 @@ public class PluginConfiguration : MediaBrowser.Model.Plugins.BasePluginConfigur
 
     /// <summary>The coordinator token (<c>vergenced token add jellyfin --grants play</c>).</summary>
     public string AnalysisCoordinatorToken { get; set; } = string.Empty;
+
+    /// <summary>A SubDL API key (subdl.com, free). With one, the server offers SubDL as a subtitle source and downloads each subtitle once for every device.</summary>
+    public string SubdlApiKey { get; set; } = string.Empty;
+
+    /// <summary>SubDL's API base. Empty means https://api.subdl.com/api/v2; set it to point the provider at a stand-in for tests.</summary>
+    public string SubdlBaseUrl { get; set; } = string.Empty;
+
+    /// <summary>Downloads allowed per UTC day (a free SubDL key has 50). The rest are refused with a message, so a runaway library scan can't burn the account.</summary>
+    public int SubdlDailyDownloads { get; set; } = 45;
 }
 
 public class PluginServiceRegistrator : IPluginServiceRegistrator
@@ -114,5 +123,6 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<SubtitleStreamService>();
         serviceCollection.AddSingleton<SmoothMotionService>();
         serviceCollection.AddSingleton<SmoothMotionCoordinator>();
+        serviceCollection.AddSingleton<MediaBrowser.Controller.Subtitles.ISubtitleProvider, SubdlSubtitleProvider>();
     }
 }

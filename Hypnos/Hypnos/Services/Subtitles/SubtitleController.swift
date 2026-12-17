@@ -554,6 +554,14 @@ final class SubtitleController {
         }
     }
 
+    /// Lists the source's tracks again, after the server gained one, and returns the ones that are new.
+    func refreshTracks() async -> [LibrarySubtitleTrack] {
+        guard let source, let found = try? await source.tracks() else { return [] }
+        let known = Set(tracks.map(\.id))
+        tracks = found + pickedTracks
+        return found.filter { !known.contains($0.id) }
+    }
+
     // MARK: Files the viewer picked
 
     /// Whether a player's control bar has a Subtitles menu: something to

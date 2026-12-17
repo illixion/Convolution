@@ -17,7 +17,13 @@ struct TVSubtitleFinderView: View {
     @State var query: OnlineSubtitleQuery
     let season: Int?
     let episode: Int?
-    /// Reads the file and shows it; returns an error message, or nil on success.
+    /// Searches whichever way applies: the Jellyfin server's SubDL provider, else SubDL directly.
+    let search: @MainActor (OnlineSubtitleQuery) async throws -> [OnlineSubtitleResult]
+    /// Brings a result in and shows it; returns an error message, or nil on success.
+    let add: @MainActor (OnlineSubtitleResult, OnlineSubtitleQuery) async -> String?
+    /// Says where a chosen subtitle ends up ("kept on your server for every device"), once known.
+    let destination: @MainActor () -> String?
+    /// Reads a file that arrived from a phone and shows it; returns an error message, or nil on success.
     let load: @MainActor (URL) async -> String?
     let close: @MainActor () -> Void
 
@@ -42,7 +48,7 @@ struct TVSubtitleFinderView: View {
         .task {
             server.onFile = { data, name in receive(data, name: name) }
             server.start()
-            if OnlineSubtitleSearch.hasKey { await search() }
+            await runSearch()
         }
         .onDisappear { server.stop() }
     }
@@ -56,17 +62,14 @@ struct TVSubtitleFinderView: View {
                 Button("Language: \(Self.languages.first { $0.code == query.language }?.name ?? query.language.uppercased())") {
                     let index = Self.languages.firstIndex { $0.code == query.language } ?? -1
                     query.language = Self.languages[(index + 1) % Self.languages.count].code
-                    Task { await search() }
+                    Task { await runSearch() }
                 }
-                Button("Search Again") { Task { await search() } }
+                Button("Search Again") { Task { await runSearch() } }
             }
             if let working { Label(working, systemImage: "arrow.down.circle") }
             if let message { Text(message).foregroundStyle(.orange) }
             if searching {
                 ProgressView()
-            } else if !OnlineSubtitleSearch.hasKey {
-                Text("Add a free SubDL API key in Settings → Subtitles to search online, or send a file from your phone.")
-                    .foregroundStyle(.secondary)
             } else if results.isEmpty, message == nil {
                 Text("Nothing found. Try another language, or send a file from your phone.").foregroundStyle(.secondary)
             }
@@ -83,6 +86,7 @@ struct TVSubtitleFinderView: View {
                     }
                 }
             }
+            if let note = destination() { Text(note).font(.caption).foregroundStyle(.secondary) }
             Button("Close", action: close)
         }
     }
@@ -115,14 +119,13 @@ struct TVSubtitleFinderView: View {
         return parts.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
-    private func search() async {
-        guard OnlineSubtitleSearch.hasKey else { return }
+    private func runSearch() async {
         searching = true
         message = nil
         results = []
         defer { searching = false }
         do {
-            results = try await OnlineSubtitleSearch.search(query)
+            results = try await search(query)
         } catch {
             message = error.localizedDescription
         }
@@ -132,12 +135,7 @@ struct TVSubtitleFinderView: View {
         working = String(localized: "Downloading…")
         message = nil
         defer { working = nil }
-        do {
-            let url = try await OnlineSubtitleSearch.download(result, for: query)
-            if let error = await load(url) { message = error } else { close() }
-        } catch {
-            message = error.localizedDescription
-        }
+        if let error = await add(result, query) { message = error } else { close() }
     }
 
     private func receive(_ data: Data, name: String) {

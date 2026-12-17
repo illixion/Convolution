@@ -89,7 +89,7 @@ enum OnlineSubtitleError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .noKey: String(localized: "Add a free SubDL API key in Settings → Subtitles to search online.")
+        case .noKey: String(localized: "Add a free SubDL API key in Settings → Subtitles (or in the Jellyfin plugin's settings) to search online.")
         case .rejectedKey: String(localized: "SubDL didn't accept the API key. Check it in Settings → Subtitles.")
         case .message(let text): text
         case .server(let code): String(localized: "The subtitle site answered \(code).")

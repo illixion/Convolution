@@ -161,6 +161,7 @@ struct TVVideoPlayerView: View {
                                                           SubtitleSource.forVideo(video, remuxing: remuxSource)
                                                       },
                                                       videoFileName: video.fileName,
+                                                      jellyfinItemId: LibraryPlaybackCoordinator.jellyfinItemId(fromVideoIdentity: video.identity),
                                                       quality: quality, rating: rating,
                                                       displayCriteria: displayCriteria,
                                                       onProgress: { position, duration, paused in
@@ -423,6 +424,8 @@ private struct TVAVPlayerViewControllerRepresentable: UIViewControllerRepresenta
     var subtitleSource: @MainActor () -> SubtitleSource? = { nil }
     /// The video's own file name, for the online subtitle search's release matching.
     var videoFileName: String? = nil
+    /// The Jellyfin item playing, when it is one: its server can fetch and keep subtitles for every device.
+    var jellyfinItemId: String? = nil
     /// The Quality menu's model, told how the stream is doing.
     var quality: TVPlayerQuality?
     /// A Stash scene's rating, for the Rating menu.
@@ -506,6 +509,7 @@ private struct TVAVPlayerViewControllerRepresentable: UIViewControllerRepresenta
         coordinator.item = item
         coordinator.subtitles = subtitles
         coordinator.videoFileName = videoFileName
+        coordinator.jellyfinItemId = jellyfinItemId
         subtitles.bindAnalysisPlayer(player, buffering: { [weak player] held in player?.setAnalysisBuffering(held) })
         coordinator.quality = quality
         // The player's clock doesn't tick while a stream is stuck loading, so the
@@ -793,6 +797,7 @@ private struct TVAVPlayerViewControllerRepresentable: UIViewControllerRepresenta
         weak var controller: AVPlayerViewController?
         var subtitles: SubtitleController?
         var videoFileName: String?
+        var jellyfinItemId: String?
         var quality: TVPlayerQuality?
         var rating: TVSceneRating?
         var handoffTarget: (@MainActor (Double) -> LibraryHandoff.Target?)?
@@ -1181,8 +1186,49 @@ private struct TVAVPlayerViewControllerRepresentable: UIViewControllerRepresenta
             guard let controller, let subtitles, controller.presentedViewController == nil else { return }
             let language = SubtitlePreference.languageCode ?? Locale.current.language.languageCode?.identifier ?? "en"
             let query = OnlineSubtitleQuery(details: shownInfo, fallbackTitle: nil, fileName: videoFileName, language: language)
+            // A Jellyfin item whose server has a SubDL key: the server searches, downloads once and keeps the
+            // file as one of the item's tracks, so no other device spends a download on it. Otherwise SubDL
+            // is asked directly with this Apple TV's own key and the file is shown here only.
+            final class Route { var viaServer = false }
+            let route = Route()
+            let itemId = jellyfinItemId
             let finder = TVSubtitleFinderView(
                 query: query, season: query.season, episode: query.episode,
+                search: { query in
+                    if let itemId, let library = LibraryService.current(),
+                       let status = await library.subdlStatus(), status.configured {
+                        route.viaServer = true
+                        return try await library.remoteSubtitleSearch(itemId: itemId, language: query.language)
+                    }
+                    route.viaServer = false
+                    return try await OnlineSubtitleSearch.search(query)
+                },
+                add: { result, query in
+                    if route.viaServer, let itemId, let library = LibraryService.current() {
+                        do {
+                            try await library.downloadRemoteSubtitle(itemId: itemId, subtitleId: result.nID)
+                        } catch {
+                            return error.localizedDescription
+                        }
+                        let added = await subtitles.refreshTracks()
+                        if let track = added.last {
+                            subtitles.select(track)
+                            return nil
+                        }
+                        if let status = await library.subdlStatus(), status.remaining == 0 {
+                            return String(localized: "The server has used today's \(status.dailyBudget) SubDL downloads. Try again tomorrow, or send a file from your phone.")
+                        }
+                        return String(localized: "The server didn't add that subtitle. Try another one.")
+                    }
+                    do {
+                        let url = try await OnlineSubtitleSearch.download(result, for: query)
+                        await subtitles.loadFile(at: url)
+                        return subtitles.fileError
+                    } catch {
+                        return error.localizedDescription
+                    }
+                },
+                destination: { route.viaServer ? String(localized: "Saved on your Jellyfin server, so every device has it.") : nil },
                 load: { url in
                     await subtitles.loadFile(at: url)
                     return subtitles.fileError

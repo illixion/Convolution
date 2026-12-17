@@ -1292,6 +1292,56 @@ actor JellyfinLibrary: MediaServerLibrary {
         return data
     }
 
+    // MARK: SubDL through the server (the plugin's subtitle provider)
+
+    /// What the plugin says about its SubDL provider (`SubdlSubtitles/Status`); nil without the plugin.
+    struct SubdlServerStatus: Decodable, Sendable {
+        var configured: Bool
+        var downloadsToday: Int
+        var dailyBudget: Int
+        var remaining: Int
+    }
+
+    func subdlStatus() async -> SubdlServerStatus? {
+        try? await get("SubdlSubtitles/Status")
+    }
+
+    /// Jellyfin's `Items/{id}/RemoteSearch/Subtitles/{language}`, answered by the plugin's SubDL provider
+    /// (and any other subtitle provider the server has), best release match first.
+    func remoteSubtitleSearch(itemId: String, language: String) async throws -> [OnlineSubtitleResult] {
+        struct Remote: Decodable {
+            var Id: String
+            var Name: String?
+            var Author: String?
+            var Comment: String?
+            var CommunityRating: Double?
+            var HearingImpaired: Bool?
+            var ThreeLetterISOLanguageName: String?
+        }
+        let three = Locale.Language(identifier: language).languageCode?.identifier(.alpha3) ?? language
+        let found: [Remote] = try await get("Items/\(itemId)/RemoteSearch/Subtitles/\(three)")
+        return found.map {
+            OnlineSubtitleResult(release: $0.Name ?? $0.Id, language: ($0.ThreeLetterISOLanguageName ?? "").lowercased(),
+                                 author: $0.Author, hearingImpaired: $0.HearingImpaired ?? false,
+                                 isFullSeason: $0.Comment == "Season pack", nID: $0.Id,
+                                 matchScore: $0.CommunityRating.map { $0 / 10 })
+        }
+    }
+
+    /// Has the server fetch and keep a subtitle for the item (`POST …/RemoteSearch/Subtitles/{id}`, 204).
+    /// It joins the item's tracks for every device. Jellyfin answers 204 even when the provider refused
+    /// (a used-up budget), so the caller checks the track list.
+    func downloadRemoteSubtitle(itemId: String, subtitleId: String) async throws {
+        let path = "Items/\(itemId)/RemoteSearch/Subtitles/\(subtitleId)"
+        var request = URLRequest(url: baseURL.appending(path: path))
+        request.httpMethod = "POST"
+        request.setValue(JellyfinClientIdentity.authorizationHeader(token: authHeaderToken), forHTTPHeaderField: "Authorization")
+        request.timeoutInterval = 60
+        let (_, response) = try await URLSession.shared.data(for: request)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? -1
+        guard (200..<300).contains(status) else { throw JellyfinLibraryError.http(path: "Items/RemoteSearch/Subtitles", status: status) }
+    }
+
     /// The plugin's `FilmSubtitles/{id}/{index}.vtt?startSeconds=` (see
     /// `JellyfinPlugin/README.md` → Subtitles): ffmpeg seeks to the start
     /// and the cues stream as the file reads, instead of Jellyfin's

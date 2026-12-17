@@ -610,6 +610,12 @@ fetched in any order, or played straight through by ffmpeg and AVPlayer
 (seeks included), holds every frame once at its own time (within 2 ticks of
 1/96000 s) and every audio packet, joined across runs.
 
+## SubDL subtitles (one download for every device)
+
+With a SubDL API key in the plugin's settings (`SubdlApiKey`, free at subdl.com: 2,000 searches and 50 downloads a day), the server offers **SubDL (Convolution)** as a subtitle provider (`SubdlSubtitleProvider`, an `ISubtitleProvider`; on Jellyfin 12 it has to be registered with the plugin's service registrator, the host's own discovery of provider classes finds nothing). Jellyfin's own routes then use it, and so does any client: `GET Items/{id}/RemoteSearch/Subtitles/{lang}` lists releases (SubDL's `files/search` with the file's name, ranked by `match_score`, else its title search; the season and episode come from the item) and `POST Items/{id}/RemoteSearch/Subtitles/{id}` downloads one. Jellyfin saves it as an ordinary external subtitle of the item (next to the file or in its metadata folder, per the library's "save subtitles with media"), so every device sees it as a track from then on, and `Stream.vtt` serves it. The downloaded archive is also kept in the plugin's cache by SubDL's id, so the same subtitle asked for again, for a repeat or another item, costs no download. A season pack gives the item's episode, the plain file before the SDH one.
+
+`SubdlDailyDownloads` (default 45) caps the downloads per UTC day so a library-wide fetch can't use the account's 50; past it the provider refuses. **Jellyfin answers 204 to a refused download**, so `GET SubdlSubtitles/Status` (`configured`, `downloadsToday`, `dailyBudget`, `remaining`) is how a client says why nothing arrived. `SubdlBaseUrl` points the provider at another server (tests use a stand-in). The user needs Jellyfin's subtitle-management permission. Checked 2026-12-17 on a throwaway Jellyfin 12.2 container against a stand-in SubDL server: search, ranking, download, the pack pick, the cached repeat, the budget; not against the real SubDL from the plugin.
+
 ## Subtitles
 
 Jellyfin's own `Videos/{id}/{source}/Subtitles/{n}/Stream.vtt` extracts an
