@@ -27,6 +27,8 @@ struct SubtitleMenu: View {
     #if !os(tvOS)
     @State private var showsFileImporter = false
     @State private var showsAppearance = false
+    @State private var showsFinder = false
+    @State private var finder: SubtitleFinderModel?
     #endif
     /// The menu opened or closed, for a caller that has to move a stereo
     /// picture out of its way (the same signal the video ornament's menus use).
@@ -116,6 +118,19 @@ struct SubtitleMenu: View {
                 Label("Choose Subtitle File…", systemImage: "doc.badge.plus")
             }
             .accessibilityIdentifier("player.subtitles.chooseFile")
+            Button {
+                close()
+                // The finder is made here, so its close can reach the sheet below.
+                let dismiss = $showsFinder
+                finder = controller.onlineFinder { dismiss.wrappedValue = false }
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(350))
+                    showsFinder = true
+                }
+            } label: {
+                Label("Find Subtitles…", systemImage: "magnifyingglass")
+            }
+            .accessibilityIdentifier("player.subtitles.find")
             if let error = controller.fileError {
                 Text(error).font(.caption).foregroundStyle(.red)
             }
@@ -150,6 +165,10 @@ struct SubtitleMenu: View {
         .onChange(of: showsFileImporter) { _, shown in onOpenChanged(shown) }
         .sheet(isPresented: $showsAppearance) { SubtitleAppearanceSheet() }
         .onChange(of: showsAppearance) { _, shown in onOpenChanged(shown) }
+        .sheet(isPresented: $showsFinder) {
+            if let finder { SubtitleFinderSheet(model: finder) }
+        }
+        .onChange(of: showsFinder) { _, shown in onOpenChanged(shown) }
         #endif
         #if os(iOS) || os(macOS)
         .sheet(isPresented: $showsTranslate) { SubtitleTranslateSheet(controller: controller) }

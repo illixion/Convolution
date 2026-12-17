@@ -1192,8 +1192,8 @@ private struct TVAVPlayerViewControllerRepresentable: UIViewControllerRepresenta
             final class Route { var viaServer = false }
             let route = Route()
             let itemId = jellyfinItemId
-            let finder = TVSubtitleFinderView(
-                query: query, season: query.season, episode: query.episode,
+            let model = SubtitleFinderModel(
+                query: query,
                 search: { query in
                     if let itemId, let library = LibraryService.current(),
                        let status = await library.subdlStatus(), status.configured {
@@ -1228,12 +1228,14 @@ private struct TVAVPlayerViewControllerRepresentable: UIViewControllerRepresenta
                         return error.localizedDescription
                     }
                 },
-                destination: { route.viaServer ? String(localized: "Saved on your Jellyfin server, so every device has it.") : nil },
+                note: { route.viaServer ? String(localized: "Saved on your Jellyfin server, so every device has it.") : nil },
+                close: { [weak controller] in controller?.presentedViewController?.dismiss(animated: true) })
+            let finder = TVSubtitleFinderView(
+                model: model, season: query.season, episode: query.episode,
                 load: { url in
                     await subtitles.loadFile(at: url)
                     return subtitles.fileError
-                },
-                close: { [weak controller] in controller?.presentedViewController?.dismiss(animated: true) })
+                })
             controller.present(UIHostingController(rootView: finder), animated: true)
         }
 
