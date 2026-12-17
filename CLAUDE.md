@@ -49,7 +49,10 @@ object audio, MVC discs and fake-3D are not validated implementations.
 
 ## Build Commands
 
-Run this command to test your changes:
+Check every platform with `scripts/check-all-platforms.sh` (visionOS, iOS, tvOS, macOS through Apparition's
+`build-and-sign --no-deploy`: real signed builds, kept, and reused by the next install of the same sources;
+`--rebuild` forces a compile). It does not cover the flag variants below, which still use `xcodebuild`.
+The raw command, for one platform or a flag variant:
 ```bash
 xcodebuild -quiet -project Hypnos/Hypnos.xcodeproj -scheme Hypnos -destination 'generic/platform=visionOS' build CODE_SIGNING_ALLOWED=NO
 ```
