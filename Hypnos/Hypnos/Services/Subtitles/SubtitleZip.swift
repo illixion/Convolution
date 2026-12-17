@@ -44,13 +44,22 @@ enum SubtitleZip {
             String(format: "s0*%d[ ._-]?e0*%d(?![0-9])", season ?? 0, episode),
             String(format: "(?<![0-9])%d[x ]0*%d(?![0-9])", season ?? 0, episode),
             String(format: "(?<![a-z0-9])e(p(isode)?)?[ ._-]?0*%d(?![0-9])", episode),
+            // "16 Tom Keen.en.srt": the episode number leads the file name.
+            String(format: "^0*%d(?![0-9])", episode),
         ]
         for pattern in patterns {
-            if let match = all.first(where: { $0.name.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil }) {
-                return match
+            let matches = all.filter { entry in
+                let file = (entry.name as NSString).lastPathComponent
+                return file.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
             }
+            // A pack often holds a plain and an SDH copy: the plain one first.
+            if let best = matches.first(where: { !isHearingImpaired($0.name) }) ?? matches.first { return best }
         }
         return all.count == 1 ? all.first : nil
+    }
+
+    private static func isHearingImpaired(_ name: String) -> Bool {
+        name.range(of: "(^|[ ._-])(sdh|hi|cc)([ ._-]|$)", options: [.regularExpression, .caseInsensitive]) != nil
     }
 
     /// The bytes of one entry, or nil when it can't be read.
