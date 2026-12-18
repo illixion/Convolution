@@ -263,6 +263,8 @@ final class SubtitleController {
     @ObservationIgnored private var delayTask: Task<Void, Never>?
     @ObservationIgnored private var applyingSavedDelay = false
     private(set) var canGenerate = false
+    /// Puts a stored subtitle in step with the film's speech (`SubtitleAutoSync`).
+    @ObservationIgnored private(set) lazy var autoSync = SubtitleAutoSync(controller: self)
     /// Translated subtitles (iOS and macOS; a no-op shell elsewhere).
     let translator = SubtitleTranslator()
     /// Speaker 1 (and a line with no speaker) keeps the player's own colour;
@@ -450,6 +452,32 @@ final class SubtitleController {
             if let remux = try await MatroskaCaptionAudio.source(item: item, start: start) { return remux }
             return try await StreamCaptionAudio.source(item: item, start: start)
         })
+        if autoSyncPlayer !== player {
+            autoSyncPlayer = player
+            autoSync.setOpener(player.map(Self.speechReaderOpener(for:)))
+        }
+    }
+    @ObservationIgnored private weak var autoSyncPlayer: AVPlayer?
+
+    /// The audio an AVPlayer plays, for subtitle auto-sync: the same sources AI captions use, read with no
+    /// speech model. A stream is read a minute ahead (about what the player buffers itself), a file on this
+    /// device as far as it takes.
+    private static func speechReaderOpener(for player: AVPlayer) -> SpeechReaderOpener {
+        { [weak player] start in
+            guard let player, let item = player.currentItem else { return nil }
+            if let remux = try await MatroskaCaptionAudio.source(item: item, start: start) {
+                return (RAVESpeechActivityReader(source: remux, start: start), SubtitleAutoSync.streamLookahead)
+            }
+            if let stream = try await StreamCaptionAudio.source(item: item, start: start) {
+                return (RAVESpeechActivityReader(source: stream, start: start), SubtitleAutoSync.streamLookahead)
+            }
+            let asset = item.asset
+            if (asset as? AVURLAsset)?.url.pathExtension.lowercased() == "m3u8" { return nil }
+            let trackID = item.tracks.first { $0.isEnabled && $0.assetTrack?.mediaType == .audio }?.assetTrack?.trackID
+            let isLocal = (asset as? AVURLAsset)?.url.isFileURL == true
+            let reader = try await RAVESpeechActivityReader(asset: asset, trackID: trackID, start: start)
+            return (reader, isLocal ? SubtitleAutoSync.fileLookahead : SubtitleAutoSync.streamLookahead)
+        }
     }
     func bindGeneratedFilm(_ player: FilmPlayer) {
         let resume = generated.enabled
@@ -473,6 +501,17 @@ final class SubtitleController {
             })
         canGenerate = player.hasAudioScene
         if resume, canGenerate { generated.start() }
+        autoSyncPlayer = nil
+        // The film's object-audio scene, as AI captions read it.
+        let opener: SpeechReaderOpener = { [weak player] start in
+            guard let player else { return nil }
+            let filmSource = try player.captionAudioSource(start: start)
+            let source = RAVECaptionAudioSource {
+                try await filmSource.next().map { RAVECaptionAudioChunk(buffer: $0.buffer, time: $0.time) }
+            }
+            return (RAVESpeechActivityReader(source: source, start: start), SubtitleAutoSync.streamLookahead)
+        }
+        autoSync.setOpener(player.hasAudioScene ? opener : nil)
     }
     func selectGenerated() {
         guard canGenerate else { return }
@@ -485,6 +524,8 @@ final class SubtitleController {
         selectionMadeForSource = true
         viewerPicked = true
         activeSaved = nil
+        autoSync.cancel()
+        autoSync.clearNotice()
         selected = Self.generatedTrack
         cues = nil; error = nil; isFetching = false
         generated.start()
@@ -523,7 +564,15 @@ final class SubtitleController {
     /// Seconds; positive shows each cue later. A change to a stored subtitle's timing is kept with it
     /// (and, on the server, for every device).
     var delay: Double = 0 {
-        didSet { if delay != oldValue, !applyingSavedDelay { persistDelaySoon() } }
+        didSet {
+            guard delay != oldValue, !applyingSavedDelay else { return }
+            persistDelaySoon()
+            // The viewer's own timing: stop listening, and the notice no longer describes what is applied.
+            if !autoSync.isApplying {
+                autoSync.cancel()
+                autoSync.clearNotice()
+            }
+        }
     }
     /// The player's position, where a streamed track starts and what a seek
     /// is measured against. Set by the player that owns this controller.
@@ -640,6 +689,7 @@ final class SubtitleController {
                 delay = saved.delay
                 applyingSavedDelay = false
             }
+            considerAutoSync()
             AppLogger.subtitles.info("Subtitle file picked: \(cues.cues.count, privacy: .public) cues")
         } catch {
             fileError = error.localizedDescription
@@ -676,6 +726,18 @@ final class SubtitleController {
         AppLogger.subtitles.info("Stored subtitle restored, timing \(saved.delay, privacy: .public) s")
     }
 
+    /// Starts subtitle auto-sync for the stored subtitle showing, if there is one and it qualifies.
+    func considerAutoSync() {
+        guard let saved = activeSaved, let selected, let cues = pickedCues[selected.id] else { return }
+        autoSync.consider(saved, cues: cues.cues, delay: delay)
+    }
+
+    /// The auto-sync notice for the subtitle showing now.
+    var autoSyncNotice: SubtitleAutoSyncNotice? {
+        guard let notice = autoSync.notice, notice.subtitleID == activeSaved?.id else { return nil }
+        return notice
+    }
+
     /// Writes the timing of the stored subtitle on screen back to its store, a moment after the last change.
     private func persistDelaySoon() {
         guard let active = activeSaved else { return }
@@ -691,6 +753,8 @@ final class SubtitleController {
     /// Makes a picked file the shown track. Not remembered for later films:
     /// a file belongs to the video it was picked for.
     private func show(picked track: LibrarySubtitleTrack) {
+        autoSync.cancel()
+        autoSync.clearNotice()
         selectionMadeForSource = true
         translator.stop()
         generated.stop()
@@ -710,6 +774,8 @@ final class SubtitleController {
         selectionMadeForSource = true
         viewerPicked = true
         activeSaved = nil
+        autoSync.cancel()
+        autoSync.clearNotice()
         translator.stop()
         generated.stop()
         // A translation is the viewer's choice for this video, not their language.
@@ -742,6 +808,8 @@ final class SubtitleController {
         fileError = nil
         isFetching = false
         if !keep {
+            autoSync.cancel()
+            autoSync.clearNotice()
             restoreTask?.cancel()
             delayTask?.cancel()
             viewerPicked = false

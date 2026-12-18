@@ -217,6 +217,19 @@ struct SubtitleDelayControl: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(String(format: "Subtitle offset: %+.1f s", controller.delay)).font(.caption)
+            if let notice = controller.autoSyncNotice {
+                HStack(spacing: 8) {
+                    Label(notice.title, systemImage: "waveform.badge.checkmark")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                    Button("Undo") { controller.autoSync.undo() }
+                        .font(.caption)
+                        #if !os(tvOS)
+                        .buttonStyle(.borderless)
+                        #endif
+                        .accessibilityIdentifier("player.subtitles.autoSync.undo")
+                }
+            }
             #if os(tvOS)
             HStack {
                 Button("Earlier") { controller.delay -= 0.1 }
@@ -315,6 +328,10 @@ struct SubtitleOverlay: View {
         .subtitleStyled()
         .overlay(alignment: .topTrailing) {
             VStack(alignment: .trailing, spacing: 12) {
+                if let notice = controller.autoSyncNotice, controller.autoSync.showsBadge {
+                    SubtitleAutoSyncBadge(notice: notice) { controller.autoSync.undo() }
+                        .transition(.opacity)
+                }
                 if let activity = controller.activity {
                     SubtitleActivityBadge(activity: activity, outerPadding: 0)
                         .transition(.opacity)
@@ -328,6 +345,37 @@ struct SubtitleOverlay: View {
         }
         .animation(.easeInOut(duration: 0.25), value: controller.activity)
         .animation(.easeInOut(duration: 0.25), value: otherActivity)
+        .animation(.easeInOut(duration: 0.25), value: controller.autoSync.showsBadge)
+    }
+}
+
+/// "Synced automatically (−2.4 s) · Undo", for the picture's corner, for a few seconds after a stored
+/// subtitle's timing was corrected from the film's speech. Undo is also beside the timing control in the
+/// Subtitles menu (the only place on tvOS, where the corner can't take focus).
+struct SubtitleAutoSyncBadge: View {
+    let notice: SubtitleAutoSyncNotice
+    let undo: () -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "waveform.badge.checkmark")
+            Text(notice.title)
+                .font(.callout.weight(.medium))
+            #if !os(tvOS)
+            Text("·").foregroundStyle(.secondary)
+            Button("Undo", action: undo)
+                .buttonStyle(.borderless)
+                .font(.callout.weight(.semibold))
+                .accessibilityIdentifier("player.subtitles.autoSync.badgeUndo")
+            #endif
+        }
+        .padding(.horizontal, 18)
+        .padding(.vertical, 12)
+        .background(.black.opacity(0.65), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .foregroundStyle(.white)
+        #if os(tvOS)
+        .allowsHitTesting(false)
+        #endif
     }
 }
 

@@ -181,7 +181,7 @@ struct VoiceActivity {
     /// Gaps shorter than this are inside one stretch of speech.
     private static let bridge = 0.15
     /// A stretch shorter than this (a click, a door) is not speech.
-    private static let minimumSpan = 0.12
+    static let minimumSpan = 0.12
 
     mutating func add(_ samples: UnsafeBufferPointer<Float>, sampleRate: Double, at time: Double) {
         let frame = max(1, Int(sampleRate * Self.frameSeconds))

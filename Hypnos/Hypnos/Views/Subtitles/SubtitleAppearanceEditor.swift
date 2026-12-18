@@ -146,6 +146,7 @@ struct SubtitleSettingsPage: View {
     var body: some View {
         SettingsPage("Subtitles") {
             SubtitleOnlineSearchSection()
+            SubtitleAutoSyncSection()
             SubtitleAppearanceEditor()
         }
     }
@@ -174,6 +175,22 @@ private struct SubtitleOnlineSearchSection: View {
     private func save() {
         let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
         _ = KeychainStore.set(trimmed.isEmpty ? nil : trimmed, for: .subdlAPIKey)
+    }
+}
+
+/// Whether a downloaded subtitle is put in step with the film's speech by itself (`SubtitleAutoSync`).
+private struct SubtitleAutoSyncSection: View {
+    @AppStorage(SubtitleAutoSyncSetting.key, store: HypnosDefaults.store) private var isOn = true
+
+    var body: some View {
+        Section {
+            Toggle("Sync Downloaded Subtitles Automatically", isOn: $isOn)
+                .accessibilityIdentifier("settings.subtitles.autoSync")
+        } header: {
+            Text("Timing")
+        } footer: {
+            Text("When a subtitle found online is out of step with the film, Convolution listens for where people speak in the first few minutes and shifts the subtitle to match, if it is sure. The audio is analyzed on this device. The new timing is kept with the subtitle, and Undo puts it back.")
+        }
     }
 }
 

@@ -1184,6 +1184,12 @@ private struct TVAVPlayerViewControllerRepresentable: UIViewControllerRepresenta
                         subtitles.delay = 0
                     },
                 ]))
+                if let notice = subtitles.autoSyncNotice {
+                    items.append(UIAction(title: "Undo Automatic Sync", subtitle: notice.title,
+                                          image: UIImage(systemName: "arrow.uturn.backward")) { _ in
+                        subtitles.autoSync.undo()
+                    })
+                }
             }
             return UIMenu(title: "Subtitles",
                           image: UIImage(systemName: selected == nil ? "captions.bubble" : "captions.bubble.fill"),

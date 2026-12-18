@@ -406,14 +406,14 @@ private func isHLS(_ asset: AVAsset?) -> Bool {
 
 private enum CaptionSequenceRestart: Error { case changed }
 
-private struct CaptionFailure: LocalizedError {
+struct CaptionFailure: LocalizedError {
     var message: String
     init(_ message: String) { self.message = message }
     var errorDescription: String? { message }
 }
 
 /// CMSampleBuffer/AVAudioPCMBuffer are exclusively consumed on the worker actor.
-private struct CaptionAudioPacket: @unchecked Sendable {
+struct CaptionAudioPacket: @unchecked Sendable {
     var buffer: AVAudioPCMBuffer
     var time: Double
     var restarted = false
@@ -806,7 +806,7 @@ actor CaptionWorker {
         await analyzer?.cancelAndFinishNow()
         await parakeet?.cancel()
     }
-    private static func convert(_ input: AVAudioPCMBuffer, to format: AVAudioFormat, converter: inout AVAudioConverter?) throws -> AVAudioPCMBuffer {
+    static func convert(_ input: AVAudioPCMBuffer, to format: AVAudioFormat, converter: inout AVAudioConverter?) throws -> AVAudioPCMBuffer {
         if input.format == format { return input }
         if converter?.inputFormat != input.format || converter?.outputFormat != format { converter = AVAudioConverter(from: input.format, to: format) }
         guard let converter, let output = AVAudioPCMBuffer(pcmFormat: format,
@@ -822,7 +822,7 @@ actor CaptionWorker {
         if result == .error { throw error ?? CaptionFailure("Audio conversion failed.") }
         return output
     }
-    private static func pcm(_ sample: CMSampleBuffer) throws -> CaptionAudioPacket? {
+    static func pcm(_ sample: CMSampleBuffer) throws -> CaptionAudioPacket? {
         let frames = CMSampleBufferGetNumSamples(sample)
         guard frames > 0, let description = CMSampleBufferGetFormatDescription(sample) else { return nil }
         let format = AVAudioFormat(cmAudioFormatDescription: description)
