@@ -183,7 +183,7 @@ struct PairedDevicesSection: View {
 
             #if HYPNOS_YOUTUBE
             Toggle(
-                "Allow \(peer.name) to move its YouTube sign-in to or from this device",
+                "Allow \(peer.name) to send its YouTube sign-in to this device",
                 isOn: Binding(
                     get: { peer.inboundGrants.contains(.accounts) },
                     set: { manager.setInboundAccountsAllowed($0, for: peer.id) }

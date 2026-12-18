@@ -9,15 +9,15 @@
  mobile site's own scripts keep the cookies fresh, so the session lasts like
  a phone's would.
 
- Each device signs in for itself, or is handed the session of a paired
- Convolution once, on purpose (Settings → YouTube → Move Here / Move There,
- over the peer channel, and only when that device turned on Account Sync for
- this one: `exportSession`, `importSession`). A move, never a copy kept in
- step: Google rotates a session's tokens on each device that holds it, so two
- live copies drift apart and sign each other out (the user, 2026-12-19). The
- device that gives the session up signs out locally (`signOut` clears only
- this device's web storage and tells Google nothing), and the one that
- receives it owns it from then on.
+ Each device signs in for itself, or is handed an account once by a paired
+ Convolution (Settings → YouTube → Transfer Sign-In): the giver signs in to a
+ throwaway in-memory web session (`transferStore`), never to its own account,
+ and sends that session's cookies over the peer channel, only when the
+ receiver turned on Account Sync for it (`importSession`). The receiver owns
+ the session from then on and the giver drops it, so it is never live on two
+ devices: Google rotates a session's tokens per device, and two copies drift
+ apart and sign each other out (the user, 2026-12-19). The giver's own
+ account is never read or changed.
 
  Playback uses none of this, with one exception: `YouTubeInnertube.player`
  asks as YouTube's visionOS app, signed out, from its own ephemeral session,
@@ -119,19 +119,27 @@ final class YouTubeAccount {
         domain.hasSuffix("youtube.com") || domain.hasSuffix("google.com") || domain.contains(".google.")
     }
 
-    /// The account's cookies, for a paired device that was granted Account Sync. nil when signed out.
-    /// Only ever followed by `signOut` here (a move); never leave both devices holding it.
-    func exportSession() async -> PeerAccountSession? {
-        guard await refresh() else { return nil }
-        let cookies = await Self.cookies().filter { Self.isAccountDomain($0.domain) }.map { c in
+    #if canImport(WebKit)
+    /// A throwaway web session for signing in to hand the account to a paired device: in memory only
+    /// (never on disk) and apart from `dataStore`, so this device's own session is never read, changed
+    /// or signed out. Replaced by a fresh one once the account has been sent.
+    private(set) static var transferStore = WKWebsiteDataStore.nonPersistent()
+
+    static func resetTransferStore() { transferStore = WKWebsiteDataStore.nonPersistent() }
+
+    /// The cookies of the throwaway session, once it is signed in; nil before.
+    static func exportTransferSession() async -> PeerAccountSession? {
+        let all = await transferStore.httpCookieStore.allCookies().filter { isAccountDomain($0.domain) }
+        guard all.contains(where: { ($0.name == "SAPISID" || $0.name == "__Secure-3PAPISID") && ($0.expiresDate.map { $0 > Date() } ?? true) }) else { return nil }
+        return PeerAccountSession(cookies: all.map { c in
             PeerAccountSession.Cookie(
                 name: c.name, value: c.value, domain: c.domain, path: c.path, expires: c.expiresDate,
                 isSecure: c.isSecure, isHTTPOnly: c.isHTTPOnly, sameSite: c.sameSitePolicy?.rawValue)
-        }
-        return PeerAccountSession(cookies: cookies)
+        })
     }
+    #endif
 
-    /// Replaces this device's account with a paired device's. Refuses a session that carries no
+    /// Makes a paired device's account this device's own, replacing any it had: this device owns it from then on. Refuses a session that carries no
     /// sign-in cookie, and cookies for any domain but YouTube's and Google's. Returns whether it signed in.
     @discardableResult
     func importSession(_ session: PeerAccountSession) async -> Bool {

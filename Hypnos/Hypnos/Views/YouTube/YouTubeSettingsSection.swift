@@ -32,6 +32,7 @@ struct YouTubeSettingsSection: View {
     @Bindable private var peerManager = PeerDeviceManager.shared
     @State private var syncingWith: String?
     @State private var syncMessage: String?
+    @State private var transferReady = false
 
     var body: some View {
         if consentGranted {
@@ -47,7 +48,12 @@ struct YouTubeSettingsSection: View {
             LabeledContent("Account", value: account.isSignedIn == true ? "Signed in" : "Signed out")
                 .task { await account.refresh() }
                 .youTubeBrowser($browser) {
-                    Task { await account.refresh() }
+                    Task {
+                        await account.refresh()
+                        #if !os(tvOS)
+                        await refreshTransfer()
+                        #endif
+                    }
                 }
             if account.isSignedIn == true {
                 Button("Sign Out", role: .destructive) {
@@ -63,32 +69,35 @@ struct YouTubeSettingsSection: View {
             Text("Signing in adds your home page, subscriptions, Watch Later and history to the YouTube tab. They come from YouTube's own site, which keeps the account in this device's web storage; videos still play signed out. Signing out forgets it here; Google lists the session under your account's devices until you remove it there.")
         }
 
+        #if !os(tvOS)
         if !peerManager.peers.isEmpty {
             Section {
-                ForEach(peerManager.peers) { peer in
-                    HStack {
-                        Label(peer.name, systemImage: peer.platform.symbolName)
-                        Spacer()
-                        if syncingWith == peer.id {
-                            ProgressView()
-                        } else {
-                            Button("Move Here") { sync(peer, pull: true) }
-                            if account.isSignedIn == true {
-                                Button("Move There") { sync(peer, pull: false) }
+                Button(transferReady ? "Sign In Again…" : "Sign In to Transfer…") { browser = .transferSignIn }
+                if transferReady {
+                    ForEach(peerManager.peers) { peer in
+                        HStack {
+                            Label(peer.name, systemImage: peer.platform.symbolName)
+                            Spacer()
+                            if syncingWith == peer.id {
+                                ProgressView()
+                            } else {
+                                Button("Send To") { send(to: peer) }
                             }
                         }
+                        .disabled(syncingWith != nil)
                     }
-                    .disabled(syncingWith != nil)
                 }
                 if let syncMessage {
                     Text(syncMessage).font(.footnote).foregroundStyle(.secondary)
                 }
             } header: {
-                Text("Move YouTube Sign-In")
+                Text("Transfer Sign-In")
             } footer: {
-                Text("Sign in on one device, usually the iPhone, then move the session to another paired device. It travels over their private connection once, and the device that receives it owns it: the one that gave it up signs out (on that device only, Google isn't told). Google changes a session's tokens on every device that holds it, so it is moved, never kept on two. The other device has to allow it first, in Settings → Paired Devices.")
+                Text("Signs in to a throwaway session that this device doesn't keep, then sends it once to a paired device, which owns it from then on. This device's own YouTube account isn't read or changed. Google changes a session's tokens on every device that holds it, which is why it is handed over rather than shared. The other device has to allow it first, in Settings → Paired Devices.")
             }
+            .task { await refreshTransfer() }
         }
+        #endif
 
         Section {
             TextField("Backend (https://host/yt)", text: $backend.endpoint)
@@ -180,17 +189,21 @@ struct YouTubeSettingsSection: View {
         )
     }
 
-    private func sync(_ peer: PairedPeer, pull: Bool) {
+    #if !os(tvOS)
+    private func send(to peer: PairedPeer) {
         syncingWith = peer.id
         syncMessage = nil
         Task {
-            let line = pull ? await peerManager.pullYouTubeSession(from: peer)
-                            : await peerManager.pushYouTubeSession(to: peer)
-            await account.refresh()
-            syncMessage = line
+            syncMessage = await peerManager.sendYouTubeSession(to: peer)
+            await refreshTransfer()
             syncingWith = nil
         }
     }
+
+    private func refreshTransfer() async {
+        transferReady = await YouTubeAccount.exportTransferSession() != nil
+    }
+    #endif
 
     private func saveToken() {
         guard !tokenDraft.isEmpty else { return }

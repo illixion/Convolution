@@ -582,27 +582,6 @@ final class PeerDeviceManager {
             JellyfinMusicSession.shared.applyRemoteCommand(command)
             return .musicSnapshot(JellyfinMusicSession.shared.localSnapshot())
 
-        case .youTubeSession:
-            guard grants.contains(.accounts) else {
-                return .error(code: "forbidden", message: "Account Sync isn't turned on for this device.")
-            }
-            #if HYPNOS_YOUTUBE
-            return .youTubeSession(await YouTubeAccount.shared.exportSession())
-            #else
-            return .error(code: "unsupported", message: "This build has no YouTube.")
-            #endif
-
-        case .youTubeSessionForget:
-            guard grants.contains(.accounts) else {
-                return .error(code: "forbidden", message: "Account Sync isn't turned on for this device.")
-            }
-            #if HYPNOS_YOUTUBE
-            await YouTubeAccount.shared.signOut()
-            return .ok
-            #else
-            return .error(code: "unsupported", message: "This build has no YouTube.")
-            #endif
-
         case .youTubeSessionSend(let session):
             guard grants.contains(.accounts) else {
                 return .error(code: "forbidden", message: "Account Sync isn't turned on for this device.")
@@ -825,44 +804,18 @@ final class PeerDeviceManager {
         return nil
     }
 
-    /// Takes `peer`'s YouTube sign-in as this device's, then has `peer` forget it: one session, one owner,
-    /// because Google rotates a session's tokens on each device that holds it and two copies drift apart.
+    /// Sends the throwaway YouTube sign-in (`YouTubeAccount.transferStore`) to `peer`, which owns it from then
+    /// on; once it has taken it the throwaway session is dropped. This device's own account is not touched.
     /// Returns a line for the user.
-    func pullYouTubeSession(from peer: PairedPeer) async -> String {
-        #if HYPNOS_YOUTUBE
-        switch await accountRequest(.youTubeSession, to: peer) {
-        case .success(.youTubeSession(let session?)):
-            guard await YouTubeAccount.shared.importSession(session) else {
-                return String(localized: "\(peer.name)'s session couldn't be used.", comment: "Account sync result")
-            }
-            switch await accountRequest(.youTubeSessionForget, to: peer) {
-            case .success(.ok):
-                return String(localized: "YouTube sign-in moved here from \(peer.name).", comment: "Account sync result")
-            default:
-                return String(localized: "Signed in here, but \(peer.name) couldn't be told to sign out. Sign out there so only this device holds the session.", comment: "Account sync result")
-            }
-        case .success(.youTubeSession(nil)):
-            return String(localized: "\(peer.name) isn't signed in to YouTube.", comment: "Account sync result")
-        case .success(.error(_, let message)): return message
-        case .success: return String(localized: "Unexpected answer from \(peer.name).", comment: "Account sync result")
-        case .failure(let failure): return failure.message
-        }
-        #else
-        return ""
-        #endif
-    }
-
-    /// Hands this device's YouTube sign-in to `peer`, which owns it from then on; once it has taken it,
-    /// this device signs out locally. Returns a line for the user.
-    func pushYouTubeSession(to peer: PairedPeer) async -> String {
-        #if HYPNOS_YOUTUBE
-        guard let session = await YouTubeAccount.shared.exportSession() else {
-            return String(localized: "This device isn't signed in to YouTube.", comment: "Account sync result")
+    func sendYouTubeSession(to peer: PairedPeer) async -> String {
+        #if HYPNOS_YOUTUBE && canImport(WebKit)
+        guard let session = await YouTubeAccount.exportTransferSession() else {
+            return String(localized: "Sign in to transfer first.", comment: "Account sync result")
         }
         switch await accountRequest(.youTubeSessionSend(session), to: peer) {
         case .success(.ok):
-            await YouTubeAccount.shared.signOut()
-            return String(localized: "YouTube sign-in moved to \(peer.name).", comment: "Account sync result")
+            YouTubeAccount.resetTransferStore()
+            return String(localized: "YouTube sign-in sent to \(peer.name), which now owns it.", comment: "Account sync result")
         case .success(.error(_, let message)): return message
         case .success: return String(localized: "Unexpected answer from \(peer.name).", comment: "Account sync result")
         case .failure(let failure): return failure.message

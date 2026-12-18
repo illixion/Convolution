@@ -46,9 +46,8 @@ enum PeerGrant: String, Codable, Hashable, Sendable, CaseIterable {
     case handoff
     /// Remotely control music playback (queue, transport, volume) and initiate playback on this device.
     case control
-    /// Move the YouTube sign-in to or from this device (the one that gives it up signs out locally).
-    /// Gives full access to the account, so it is never part of pairing: each device turns it on per
-    /// peer, in Paired Devices.
+    /// Receive a YouTube sign-in from this peer, replacing this device's. Gives full access to the
+    /// account, so it is never part of pairing: each device turns it on per peer, in Paired Devices.
     case accounts
 
     var displayName: String {
@@ -223,12 +222,8 @@ enum PeerRequest: Codable, Sendable {
     case unsubscribeMusic
     /// Control the video or film playing on this device (requires `.control`). Answered with `.status`.
     case video(PeerVideoCommand)
-    /// The YouTube sign-in on this device (requires `.accounts`). Answered with `.youTubeSession`.
-    case youTubeSession
-    /// Hands the sender's YouTube sign-in to this device, which owns it from then on (requires `.accounts`).
+    /// Hands the sender's throwaway YouTube sign-in to this device, which owns it from then on (requires `.accounts`).
     case youTubeSessionSend(PeerAccountSession)
-    /// Sent by a device that took this one's sign-in: this device forgets it, locally only (requires `.accounts`).
-    case youTubeSessionForget
 }
 
 /// A web account's cookies, carried between two paired devices. Never logged.
@@ -282,8 +277,6 @@ enum PeerResponse: Codable, Sendable {
     case reciprocated(peerID: String, peerName: String, platform: PeerPlatform, apiPort: UInt16, addresses: [String])
     case status(PeerPlaybackStatus)
     case musicSnapshot(PeerMusicSnapshot)
-    /// The YouTube sign-in, or nil when this device isn't signed in.
-    case youTubeSession(PeerAccountSession?)
     case error(code: String, message: String)
 }
 

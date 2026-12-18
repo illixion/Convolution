@@ -83,14 +83,19 @@ private struct ClippingContainer: UIViewRepresentable {
 
 enum YouTubeBrowserPurpose: Identifiable, Hashable {
     case signIn
+    /// Signing in to a throwaway session (never on disk, never this device's account) whose cookies are
+    /// then sent to a paired device (`YouTubeAccount.transferStore`). Not offered on tvOS.
+    case transferSignIn
     /// Open the page the hidden one is stuck on, so the person can answer.
     case answer(URL)
 
     var id: Self { self }
 
+    var isSignIn: Bool { self == .signIn || self == .transferSignIn }
+
     var url: URL {
         switch self {
-        case .signIn: YouTubeAccount.signInURL
+        case .signIn, .transferSignIn: YouTubeAccount.signInURL
         case .answer(let url): url
         }
     }
@@ -98,6 +103,7 @@ enum YouTubeBrowserPurpose: Identifiable, Hashable {
     var title: String {
         switch self {
         case .signIn: "Sign In to YouTube"
+        case .transferSignIn: "Sign In to Transfer"
         case .answer: "YouTube"
         }
     }
@@ -122,7 +128,12 @@ extension View {
 struct YouTubeBrowserView: View {
     let purpose: YouTubeBrowserPurpose
     @Environment(\.dismiss) private var dismiss
-    @State private var page = YouTubeBrowserPage()
+    @State private var page: YouTubeBrowserPage
+
+    init(purpose: YouTubeBrowserPurpose) {
+        self.purpose = purpose
+        _page = State(initialValue: YouTubeBrowserPage(transfer: purpose == .transferSignIn))
+    }
 
     var body: some View {
         #if os(tvOS)
@@ -153,7 +164,7 @@ struct YouTubeBrowserView: View {
                     }
                 }
                 .safeAreaInset(edge: .bottom) {
-                    if purpose == .signIn {
+                    if purpose.isSignIn {
                         Text(hint)
                             .font(.footnote)
                             .foregroundStyle(.secondary)
@@ -172,7 +183,7 @@ struct YouTubeBrowserView: View {
 
     private var hint: String {
         #if os(tvOS)
-        purpose == .signIn
+        purpose.isSignIn
             ? "Swipe to move the pointer and click to press. Double-click to scroll instead. Passkeys can't be used here: choose \"Try another way\" and use your password. Press Menu when you're done."
             : "Swipe to move the pointer and click to press. Double-click to scroll instead. Press Menu when you're done."
         #else
@@ -185,11 +196,12 @@ struct YouTubeBrowserView: View {
     /// ended).
     private func run() async {
         page.load(purpose.url)
-        guard purpose == .signIn else { return }
+        guard purpose.isSignIn else { return }
         while !Task.isCancelled {
             try? await Task.sleep(for: .seconds(1))
             guard YouTubeAccount.isYouTubePage(page.currentURL), await page.saysSignedIn() else { continue }
-            await YouTubeAccount.shared.refresh()
+            // A transfer sign-in leaves this device's own account alone.
+            if purpose == .signIn { await YouTubeAccount.shared.refresh() }
             AppLogger.youtube.info("YouTube sign-in finished")
             dismiss()
             return
@@ -203,9 +215,9 @@ final class YouTubeBrowserPage {
     #if canImport(WebKit)
     let webView: WKWebView
 
-    init() {
+    init(transfer: Bool = false) {
         let configuration = WKWebViewConfiguration()
-        configuration.websiteDataStore = YouTubeAccount.dataStore
+        configuration.websiteDataStore = transfer ? YouTubeAccount.transferStore : YouTubeAccount.dataStore
         configuration.mediaTypesRequiringUserActionForPlayback = .all
         #if !os(macOS)
         configuration.allowsInlineMediaPlayback = true
@@ -227,7 +239,7 @@ final class YouTubeBrowserPage {
     #else
     let webView: UIView
 
-    init() {
+    init(transfer _: Bool = false) {
         webView = YouTubePageSession.makeLegacyWebView(frame: .zero)
     }
 
