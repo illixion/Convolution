@@ -1004,9 +1004,19 @@ private struct TVAVPlayerViewControllerRepresentable: UIViewControllerRepresenta
 
         /// The Info panel's title, subtitle, description and art, on every
         /// item the player has (a looper's copies included), when they change.
+        /// What the subtitle finder, and the stored subtitle restored when the video opens, search for.
+        @MainActor private func updateOnlineSubtitleQuery() {
+            guard let subtitles else { return }
+            let language = SubtitlePreference.languageCode ?? Locale.current.language.languageCode?.identifier ?? "en"
+            var query = OnlineSubtitleQuery(details: shownInfo, fallbackTitle: nil, fileName: videoFileName, language: language)
+            if query.jellyfinItemId == nil { query.jellyfinItemId = jellyfinItemId }
+            subtitles.onlineQuery = query
+        }
+
         @MainActor func showInfo(_ details: PlayerDetails?, artwork: UIImage?, on player: AVPlayer?) {
             guard let details, details != shownInfo || artwork !== shownArtwork else { return }
             shownInfo = details
+            updateOnlineSubtitleQuery()
             shownArtwork = artwork
             let metadata = details.externalMetadata(artwork: artwork)
             shownMetadata = metadata
@@ -1184,52 +1194,12 @@ private struct TVAVPlayerViewControllerRepresentable: UIViewControllerRepresenta
         /// file to. The file it brings is read by `SubtitleController.loadFile` and shown at once.
         @MainActor private func presentSubtitleFinder() {
             guard let controller, let subtitles, controller.presentedViewController == nil else { return }
-            let language = SubtitlePreference.languageCode ?? Locale.current.language.languageCode?.identifier ?? "en"
-            let query = OnlineSubtitleQuery(details: shownInfo, fallbackTitle: nil, fileName: videoFileName, language: language)
-            // A Jellyfin item whose server has a SubDL key: the server searches, downloads once and keeps the
-            // file as one of the item's tracks, so no other device spends a download on it. Otherwise SubDL
-            // is asked directly with this Apple TV's own key and the file is shown here only.
-            final class Route { var viaServer = false }
-            let route = Route()
-            let itemId = jellyfinItemId
-            let model = SubtitleFinderModel(
-                query: query,
-                search: { query in
-                    if let itemId, let library = LibraryService.current(),
-                       let status = await library.subdlStatus(), status.configured {
-                        route.viaServer = true
-                        return try await library.remoteSubtitleSearch(itemId: itemId, language: query.language)
-                    }
-                    route.viaServer = false
-                    return try await OnlineSubtitleSearch.search(query)
-                },
-                add: { result, query in
-                    if route.viaServer, let itemId, let library = LibraryService.current() {
-                        do {
-                            try await library.downloadRemoteSubtitle(itemId: itemId, subtitleId: result.nID)
-                        } catch {
-                            return error.localizedDescription
-                        }
-                        let added = await subtitles.refreshTracks()
-                        if let track = added.last {
-                            subtitles.select(track)
-                            return nil
-                        }
-                        if let status = await library.subdlStatus(), status.remaining == 0 {
-                            return String(localized: "The server has used today's \(status.dailyBudget) SubDL downloads. Try again tomorrow, or send a file from your phone.")
-                        }
-                        return String(localized: "The server didn't add that subtitle. Try another one.")
-                    }
-                    do {
-                        let url = try await OnlineSubtitleSearch.download(result, for: query)
-                        await subtitles.loadFile(at: url)
-                        return subtitles.fileError
-                    } catch {
-                        return error.localizedDescription
-                    }
-                },
-                note: { route.viaServer ? String(localized: "Saved on your Jellyfin server, so every device has it.") : nil },
+            // The same finder every platform uses: stored subtitles marked and shown at once, the Jellyfin
+            // server's store for a Library title whose server has a SubDL key, else this Apple TV's own.
+            updateOnlineSubtitleQuery()
+            let model = subtitles.onlineFinder(
                 close: { [weak controller] in controller?.presentedViewController?.dismiss(animated: true) })
+            let query = model.query
             let finder = TVSubtitleFinderView(
                 model: model, season: query.season, episode: query.episode,
                 load: { url in

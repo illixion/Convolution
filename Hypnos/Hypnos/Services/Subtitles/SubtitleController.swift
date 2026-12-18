@@ -252,7 +252,16 @@ enum SubtitlePreference {
 final class SubtitleController {
     let generated = RAVEGeneratedCaptions()
     /// What "Find Subtitles…" searches for the video this controller serves; its owner sets it.
-    var onlineQuery: OnlineSubtitleQuery?
+    var onlineQuery: OnlineSubtitleQuery? {
+        didSet { if onlineQuery != oldValue { scheduleSavedRestore() } }
+    }
+    /// The stored subtitle on screen, if one is: its timing changes are written back to its store.
+    private(set) var activeSaved: ActiveSavedSubtitle?
+    /// The viewer chose a track or a file themselves for this video, so a stored subtitle doesn't replace it.
+    @ObservationIgnored private var viewerPicked = false
+    @ObservationIgnored private var restoreTask: Task<Void, Never>?
+    @ObservationIgnored private var delayTask: Task<Void, Never>?
+    @ObservationIgnored private var applyingSavedDelay = false
     private(set) var canGenerate = false
     /// Translated subtitles (iOS and macOS; a no-op shell elsewhere).
     let translator = SubtitleTranslator()
@@ -474,6 +483,8 @@ final class SubtitleController {
         translator.stop()
         fetchTask?.cancel()
         selectionMadeForSource = true
+        viewerPicked = true
+        activeSaved = nil
         selected = Self.generatedTrack
         cues = nil; error = nil; isFetching = false
         generated.start()
@@ -509,8 +520,11 @@ final class SubtitleController {
         return nil
     }
     private(set) var error: String?
-    /// Seconds; positive shows each cue later.
-    var delay: Double = 0
+    /// Seconds; positive shows each cue later. A change to a stored subtitle's timing is kept with it
+    /// (and, on the server, for every device).
+    var delay: Double = 0 {
+        didSet { if delay != oldValue, !applyingSavedDelay { persistDelaySoon() } }
+    }
     /// The player's position, where a streamed track starts and what a seek
     /// is measured against. Set by the player that owns this controller.
     @ObservationIgnored var playhead: @MainActor () -> Double = { 0 }
@@ -591,7 +605,7 @@ final class SubtitleController {
     /// Reads an SRT or WebVTT file the viewer chose and shows it. It joins the
     /// track list under the file's name; picking the same name again
     /// replaces the earlier one. Works with no source at all.
-    func loadFile(at url: URL) async {
+    func loadFile(at url: URL, saved: ActiveSavedSubtitle? = nil) async {
         fileError = nil
         // Not security-scoped when the file is already in the app's container.
         let didAccess = url.startAccessingSecurityScopedResource()
@@ -619,10 +633,58 @@ final class SubtitleController {
             pickedCues[track.id] = cues
             tracks.append(track)
             show(picked: track)
+            activeSaved = saved
+            if saved == nil { viewerPicked = true }
+            if let saved {
+                applyingSavedDelay = true
+                delay = saved.delay
+                applyingSavedDelay = false
+            }
             AppLogger.subtitles.info("Subtitle file picked: \(cues.cues.count, privacy: .public) cues")
         } catch {
             fileError = error.localizedDescription
             AppLogger.subtitles.error("Subtitle file failed: \(error.localizedDescription) (\(error.logCode, privacy: .public))")
+        }
+    }
+
+    // MARK: Stored subtitles
+
+    /// Once the video's query is known (and again when it is refined), shows the SubDL subtitle stored for it
+    /// in the viewer's language, with the timing kept beside it, unless the viewer already chose something.
+    private func scheduleSavedRestore() {
+        restoreTask?.cancel()
+        guard let query = onlineQuery, !viewerPicked, activeSaved == nil,
+              !query.title.isEmpty || query.fileName?.isEmpty == false else { return }
+        restoreTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(400))
+            guard !Task.isCancelled else { return }
+            await self?.restoreSavedSubtitle(for: query)
+        }
+    }
+
+    private func restoreSavedSubtitle(for query: OnlineSubtitleQuery) async {
+        let language = OnlineSubtitleStores.twoLetter(SubtitlePreference.languageCode ?? Locale.current.language.languageCode?.identifier ?? "en")
+        let store = await OnlineSubtitleStores.store(for: query)
+        guard let saved = await store.saved(for: query).first(where: { $0.language == language }),
+              !Task.isCancelled, !viewerPicked, activeSaved == nil, onlineQuery == query else { return }
+        var result = OnlineSubtitleResult(release: saved.release, language: saved.language, author: nil, hearingImpaired: false,
+                                          isFullSeason: false, nID: saved.id, matchScore: nil)
+        result.isSaved = true
+        guard let url = try? await store.file(for: result, query: query),
+              !Task.isCancelled, !viewerPicked, activeSaved == nil, onlineQuery == query else { return }
+        await loadFile(at: url, saved: ActiveSavedSubtitle(store: store, id: saved.id, query: query, delay: saved.delay))
+        AppLogger.subtitles.info("Stored subtitle restored, timing \(saved.delay, privacy: .public) s")
+    }
+
+    /// Writes the timing of the stored subtitle on screen back to its store, a moment after the last change.
+    private func persistDelaySoon() {
+        guard let active = activeSaved else { return }
+        delayTask?.cancel()
+        let seconds = (delay * 1000).rounded() / 1000
+        delayTask = Task {
+            try? await Task.sleep(for: .seconds(1.5))
+            guard !Task.isCancelled else { return }
+            await active.store.setDelay(seconds, for: active.id, query: active.query)
         }
     }
 
@@ -646,6 +708,8 @@ final class SubtitleController {
             return
         }
         selectionMadeForSource = true
+        viewerPicked = true
+        activeSaved = nil
         translator.stop()
         generated.stop()
         // A translation is the viewer's choice for this video, not their language.
@@ -678,7 +742,13 @@ final class SubtitleController {
         fileError = nil
         isFetching = false
         if !keep {
+            restoreTask?.cancel()
+            delayTask?.cancel()
+            viewerPicked = false
+            activeSaved = nil
+            applyingSavedDelay = true
             delay = 0
+            applyingSavedDelay = false
             pickedTracks = []
             pickedCues = [:]
         }
@@ -966,4 +1036,12 @@ final class SubtitleController {
             content = cue.image.map { "image \($0.id)" } ?? cue.plainText
         }
     }
+}
+
+/// A stored SubDL subtitle that is showing: where its timing is written back to.
+struct ActiveSavedSubtitle: Sendable {
+    var store: any OnlineSubtitleStore
+    var id: String
+    var query: OnlineSubtitleQuery
+    var delay: Double
 }

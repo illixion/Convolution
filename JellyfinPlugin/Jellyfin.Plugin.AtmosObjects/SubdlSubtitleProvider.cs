@@ -218,6 +218,24 @@ public sealed class SubdlSubtitleProvider : ISubtitleProvider
         }
     }
 
+    /// <summary>
+    /// The subtitle file for a provider id (<c>nId|language|season|episode</c>) from the archive already in the
+    /// cache; null when it was never downloaded here. Never goes to SubDL, so it costs no download.
+    /// </summary>
+    public static (string Name, byte[] Bytes)? CachedFile(string id)
+    {
+        var parts = id.Split('|');
+        var path = Path.Combine(CacheRoot(), "subdl", Regex.Replace(parts[0], "[^A-Za-z0-9_-]", "_") + ".zip");
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+
+        int? season = parts.Length > 2 && int.TryParse(parts[2], out var s) ? s : null;
+        int? episode = parts.Length > 3 && int.TryParse(parts[3], out var e) ? e : null;
+        return SubtitleArchive.Pick(File.ReadAllBytes(path), season, episode);
+    }
+
     /// <summary>Downloads made today (UTC) from SubDL by this server.</summary>
     public static int DownloadsToday()
     {
@@ -231,7 +249,7 @@ public sealed class SubdlSubtitleProvider : ISubtitleProvider
         return lines.Length == 2 && lines[0] == DateTime.UtcNow.ToString("yyyy-MM-dd") && int.TryParse(lines[1], out var n) ? n : 0;
     }
 
-    private static string CacheRoot() =>
+    internal static string CacheRoot() =>
         string.IsNullOrWhiteSpace(Config.CacheDirectory)
             ? Path.Combine(Plugin.Instance!.DataFolderPath, "cache")
             : Config.CacheDirectory;

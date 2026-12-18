@@ -26,10 +26,15 @@ final class SubtitleFinderModel {
     /// Shown under the results: where a chosen subtitle ends up, once known.
     private let note: @MainActor () -> String?
 
+    /// The result id of the stored subtitle showing now, for the row's checkmark.
+    private let activeID: @MainActor () -> String?
+
     typealias Search = @MainActor (OnlineSubtitleQuery) async throws -> [OnlineSubtitleResult]
     typealias Add = @MainActor (OnlineSubtitleResult, OnlineSubtitleQuery) async -> String?
 
     private let search: Search
+    /// What is stored for the video (see `OnlineSubtitleStore`).
+    private let saved: @MainActor (OnlineSubtitleQuery) async -> [SavedSubtitle]
     private let add: Add
     private let close: @MainActor () -> Void
 
@@ -41,13 +46,17 @@ final class SubtitleFinderModel {
 
     init(query: OnlineSubtitleQuery,
          search: @escaping Search,
+         saved: @escaping @MainActor (OnlineSubtitleQuery) async -> [SavedSubtitle] = { _ in [] },
          add: @escaping Add,
          note: @escaping @MainActor () -> String? = { nil },
+         activeID: @escaping @MainActor () -> String? = { nil },
          close: @escaping @MainActor () -> Void) {
         self.query = query
         self.search = search
+        self.saved = saved
         self.add = add
         self.note = note
+        self.activeID = activeID
         self.close = close
     }
 
@@ -56,6 +65,9 @@ final class SubtitleFinderModel {
     }
 
     var noteText: String? { note() }
+
+    /// Whether this result is the stored subtitle showing now.
+    func isShowing(_ result: OnlineSubtitleResult) -> Bool { activeID() == result.nID }
 
     var queryLine: String {
         query.isEpisode ? "\(query.title) · S\(query.season ?? 0) E\(query.episode ?? 0)" : query.title
@@ -77,13 +89,38 @@ final class SubtitleFinderModel {
             message = String(localized: "There is no title to search for. Choose a file instead.")
             return
         }
+        let stored = await savedResults(query)
         do {
-            results = try await search(query)
+            results = Self.merging(try await search(query), stored: stored)
         } catch let error as OnlineSubtitleError {
-            if case .noKey = error { needsKey = true } else { message = error.localizedDescription }
+            // Stored subtitles need no key or network: show them, and the way to a key beside them.
+            results = Self.merging([], stored: stored)
+            if case .noKey = error { needsKey = stored.isEmpty } else { message = error.localizedDescription }
         } catch {
+            results = Self.merging([], stored: stored)
             message = error.localizedDescription
         }
+    }
+
+    /// Stored subtitles in the search's language, as results.
+    private func savedResults(_ query: OnlineSubtitleQuery) async -> [SavedSubtitle] {
+        let language = OnlineSubtitleStores.twoLetter(query.language)
+        return await saved(query).filter { $0.language == language }
+    }
+
+    /// Stored ones first (marked), then the search's, each stored subtitle once even when the search missed it.
+    static func merging(_ found: [OnlineSubtitleResult], stored: [SavedSubtitle]) -> [OnlineSubtitleResult] {
+        var byID = Dictionary(found.map { ($0.nID, $0) }, uniquingKeysWith: { first, _ in first })
+        var head: [OnlineSubtitleResult] = []
+        for saved in stored {
+            var result = byID.removeValue(forKey: saved.id)
+                ?? OnlineSubtitleResult(release: saved.release, language: saved.language, author: nil, hearingImpaired: false,
+                                        isFullSeason: false, nID: saved.id, matchScore: nil)
+            result.isSaved = true
+            result.savedDelay = saved.delay
+            head.append(result)
+        }
+        return head + found.filter { byID[$0.nID] != nil }
     }
 
     func pick(_ result: OnlineSubtitleResult) async {
@@ -97,33 +134,53 @@ final class SubtitleFinderModel {
 }
 
 extension SubtitleController {
-    /// The finder for this video: SubDL with this device's key, the chosen file shown here.
+    /// The finder for this video, the same on every platform: a stored subtitle is marked and shown at once;
+    /// a new one is downloaded into the video's store (the Jellyfin server's when the title is a Library
+    /// title and the server has a SubDL key, else this device's) and shown with its timing.
     @MainActor
     func onlineFinder(close: @escaping @MainActor () -> Void) -> SubtitleFinderModel {
         let language = SubtitlePreference.languageCode ?? Locale.current.language.languageCode?.identifier ?? "en"
         var query = onlineQuery ?? OnlineSubtitleQuery(title: "", language: language)
         query.language = language
+        // Chosen at the first search; both the search and the pick use the same store.
+        final class Route { var store: (any OnlineSubtitleStore)? }
+        let route = Route()
+        func store(_ query: OnlineSubtitleQuery) async -> any OnlineSubtitleStore {
+            if let kept = route.store { return kept }
+            let made = await OnlineSubtitleStores.store(for: query)
+            route.store = made
+            return made
+        }
         return SubtitleFinderModel(query: query,
-                                   search: { try await OnlineSubtitleSearch.search($0) },
+                                   search: { try await store($0).search($0) },
+                                   saved: { await store($0).saved(for: $0) },
                                    add: { [weak self] result, query in
                                        guard let self else { return nil }
                                        do {
-                                           let url = try await OnlineSubtitleSearch.download(result, for: query)
-                                           await self.loadFile(at: url)
+                                           let store = await store(query)
+                                           let url = try await store.file(for: result, query: query)
+                                           var delay = result.savedDelay
+                                           if !result.isSaved { delay = 0 }
+                                           await self.loadFile(at: url, saved: ActiveSavedSubtitle(store: store, id: result.nID, query: query, delay: delay))
+                                           if !result.isSaved { _ = await self.refreshTracks() }
                                            return self.fileError
                                        } catch {
                                            return error.localizedDescription
                                        }
                                    },
+                                   note: { route.store?.keptNote },
+                                   activeID: { [weak self] in self?.activeSaved?.id },
                                    close: close)
     }
 }
 
 extension OnlineSubtitleQuery {
     /// From a video the player plays: its title and, when it has one, its file name (the best match).
+    @MainActor
     init(video: GalleryVideo) {
         self.init(title: video.title ?? video.fileName ?? "", language: "en")
         fileName = video.fileName
+        jellyfinItemId = LibraryPlaybackCoordinator.jellyfinItemId(fromVideoIdentity: video.identity)
     }
 
     /// From a Library item: an episode searches as "Series S02E20" (its own title is the episode's name,
@@ -134,6 +191,7 @@ extension OnlineSubtitleQuery {
                   season: item.kind == .episode ? item.seasonNumber : nil,
                   episode: item.kind == .episode ? item.episodeNumber : nil,
                   language: language)
+        jellyfinItemId = item.id
     }
 }
 
@@ -163,9 +221,16 @@ struct SubtitleFinderContent: View {
                     LazyVStack(alignment: .leading, spacing: 12) {
                         ForEach(model.results) { result in
                             Button { Task { await model.pick(result) } } label: {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(result.release).lineLimit(2)
-                                    Text(Self.detail(of: result)).font(.caption).foregroundStyle(.secondary)
+                                HStack(alignment: .top, spacing: 12) {
+                                    if result.isSaved {
+                                        Image(systemName: model.isShowing(result) ? "checkmark.circle.fill" : "arrow.down.circle.fill")
+                                            .foregroundStyle(model.isShowing(result) ? Color.accentColor : Color.green)
+                                            .accessibilityLabel(model.isShowing(result) ? "Showing" : "Downloaded")
+                                    }
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(result.release).lineLimit(2)
+                                        Text(Self.detail(of: result)).font(.caption).foregroundStyle(.secondary)
+                                    }
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             }
@@ -183,6 +248,8 @@ struct SubtitleFinderContent: View {
         var parts = [result.language.uppercased()]
         if result.hearingImpaired { parts.append("SDH") }
         if let score = result.matchScore { parts.append("\(Int((score * 100).rounded()))% match") }
+        if result.isSaved { parts.append(String(localized: "Downloaded")) }
+        if result.isSaved, result.savedDelay != 0 { parts.append(String(format: "%+.1f s", result.savedDelay)) }
         if result.isFullSeason { parts.append("Season pack") }
         if let author = result.author, !author.isEmpty { parts.append(author) }
         return parts.filter { !$0.isEmpty }.joined(separator: " · ")

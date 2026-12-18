@@ -324,7 +324,9 @@ final class FilmSession {
             return false
         }
         loadedItem = item
-        subtitles.onlineQuery = OnlineSubtitleQuery(title: item.name, year: item.productionYear, language: "en")
+        var query = OnlineSubtitleQuery(title: item.name, year: item.productionYear, language: "en")
+        query.jellyfinItemId = item.id
+        subtitles.onlineQuery = query
         subtitles.load(disc?.subtitles.map { .disc($0, itemId: item.id) } ?? .jellyfin(itemId: item.id))
         subtitles.bindGeneratedFilm(player)
         if let disc {

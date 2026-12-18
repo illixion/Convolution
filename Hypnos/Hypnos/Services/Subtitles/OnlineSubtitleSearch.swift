@@ -33,6 +33,8 @@ struct OnlineSubtitleQuery: Equatable, Sendable {
     var language: String
     /// The video's own file name, when it has one: the best way to find the matching release.
     var fileName: String?
+    /// The Jellyfin item, when the video is a Library title: its server can keep the subtitle for every device.
+    var jellyfinItemId: String?
 
     var isEpisode: Bool { season != nil && episode != nil }
 
@@ -47,6 +49,7 @@ struct OnlineSubtitleQuery: Equatable, Sendable {
             title = item?.title ?? details?.title ?? fallbackTitle ?? ""
         }
         year = item?.kind == .movie ? item?.year : nil
+        jellyfinItemId = item?.id
         self.language = language
         self.fileName = fileName
     }
@@ -78,6 +81,10 @@ struct OnlineSubtitleResult: Identifiable, Hashable, Sendable {
     var nID: String
     /// 0 to 1, how closely the release resembles the file searched for; nil when not ranked.
     var matchScore: Double?
+    /// This subtitle is already stored (on the server or on this device): choosing it costs no download.
+    var isSaved = false
+    /// The timing correction kept with a stored subtitle, seconds.
+    var savedDelay: Double = 0
 }
 
 enum OnlineSubtitleError: LocalizedError {
@@ -206,7 +213,7 @@ enum SubtitleDownloads {
     }
 
     /// Writes `data` (an SRT or WebVTT file, or a ZIP holding one) as a file `loadFile` can read.
-    static func write(_ data: Data, named name: String, season: Int?, episode: Int?) throws -> URL {
+    static func write(_ data: Data, named name: String, season: Int?, episode: Int?, in directory: URL? = nil) throws -> URL {
         var contents = data
         var fileName = name
         if SubtitleZip.isZip(data) {
@@ -222,8 +229,9 @@ enum SubtitleDownloads {
         }
         // A file name only: no path separators from a site or a phone.
         let safe = fileName.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let url = folder.appendingPathComponent(String(safe.prefix(120)))
+        let target = directory ?? folder
+        try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
+        let url = target.appendingPathComponent(String(safe.prefix(120)))
         try contents.write(to: url, options: .atomic)
         return url
     }

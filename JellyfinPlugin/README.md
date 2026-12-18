@@ -616,6 +616,8 @@ With a SubDL API key in the plugin's settings (`SubdlApiKey`, free at subdl.com:
 
 `SubdlDailyDownloads` (default 45) caps the downloads per UTC day so a library-wide fetch can't use the account's 50; past it the provider refuses. **Jellyfin answers 204 to a refused download**, so `GET SubdlSubtitles/Status` (`configured`, `downloadsToday`, `dailyBudget`, `remaining`) is how a client says why nothing arrived. `SubdlBaseUrl` points the provider at another server (tests use a stand-in). The user needs Jellyfin's subtitle-management permission. Checked 2026-12-17 on a throwaway Jellyfin 12.2 container against a stand-in SubDL server: search, ranking, download, the pack pick, the cached repeat, the budget; not against the real SubDL from the plugin.
 
+Saved subtitles and timing (2026-12-18): `SubdlSavedController` keeps, per item, which SubDL subtitles the server holds and the timing correction viewers made (`subdl/saved.json` in the cache folder). `GET SubdlSubtitles/Items/{itemId}` lists them, `PUT …/Items/{itemId}?id=&language=&release=` records one after a RemoteSearch download (404 when the plugin never downloaded it, which is how a refused download shows), `GET …/File?id=` serves the SRT from the cached archive, `PUT …/Delay?id=&seconds=` stores the shared timing.
+
 ## Subtitles
 
 Jellyfin's own `Videos/{id}/{source}/Subtitles/{n}/Stream.vtt` extracts an

@@ -1342,6 +1342,55 @@ actor JellyfinLibrary: MediaServerLibrary {
         guard (200..<300).contains(status) else { throw JellyfinLibraryError.http(path: "Items/RemoteSearch/Subtitles", status: status) }
     }
 
+    // MARK: What the plugin remembers about an item's SubDL subtitles
+
+    /// One subtitle the server holds for an item (`SubdlSubtitles/Items/{id}`): which release, and the timing
+    /// correction every device shares.
+    struct ServerSavedSubtitle: Decodable, Sendable {
+        var Id: String
+        var Language: String
+        var Release: String
+        var Delay: Double
+    }
+
+    func savedSubtitles(itemId: String) async throws -> [ServerSavedSubtitle] {
+        try await get("SubdlSubtitles/Items/\(itemId)")
+    }
+
+    private func subdlRequest(_ path: String, method: String, query: [URLQueryItem]) -> URLRequest {
+        var request = JellyfinHTTP(baseURL: baseURL,
+            authorization: JellyfinClientIdentity.authorizationHeader(token: authHeaderToken)).request(path, query: query)
+        request.httpMethod = method
+        request.timeoutInterval = 30
+        return request
+    }
+
+    /// Tells the plugin the item now has this subtitle (after `downloadRemoteSubtitle`). False when the
+    /// plugin never downloaded it, which is how a refused download (used-up budget) shows.
+    func recordSavedSubtitle(itemId: String, subtitleId: String, language: String, release: String) async throws -> Bool {
+        let path = "SubdlSubtitles/Items/\(itemId)"
+        let (_, response) = try await URLSession.shared.data(for: subdlRequest(path, method: "PUT", query: [
+            .init(name: "id", value: subtitleId), .init(name: "language", value: language), .init(name: "release", value: release)]))
+        let status = (response as? HTTPURLResponse)?.statusCode ?? -1
+        if status == 404 { return false }
+        guard (200..<300).contains(status) else { throw JellyfinLibraryError.http(path: path, status: status) }
+        return true
+    }
+
+    func savedSubtitleData(itemId: String, subtitleId: String) async throws -> Data {
+        let path = "SubdlSubtitles/Items/\(itemId)/File"
+        let (data, response) = try await URLSession.shared.data(for: subdlRequest(path, method: "GET", query: [.init(name: "id", value: subtitleId)]))
+        let status = (response as? HTTPURLResponse)?.statusCode ?? -1
+        guard status == 200 else { throw JellyfinLibraryError.http(path: path, status: status) }
+        return data
+    }
+
+    func setSavedSubtitleDelay(itemId: String, subtitleId: String, seconds: Double) async {
+        let path = "SubdlSubtitles/Items/\(itemId)/Delay"
+        _ = try? await URLSession.shared.data(for: subdlRequest(path, method: "PUT", query: [
+            .init(name: "id", value: subtitleId), .init(name: "seconds", value: String(seconds))]))
+    }
+
     /// The plugin's `FilmSubtitles/{id}/{index}.vtt?startSeconds=` (see
     /// `JellyfinPlugin/README.md` → Subtitles): ffmpeg seeks to the start
     /// and the cues stream as the file reads, instead of Jellyfin's
