@@ -50,9 +50,12 @@ object audio, MVC discs and fake-3D are not validated implementations.
 ## Build Commands
 
 Check every platform with `scripts/check-all-platforms.sh` (visionOS, iOS, tvOS, macOS through Apparition's
-`build-and-sign --no-deploy`: real signed builds, kept, and reused by the next install of the same sources;
-`--rebuild` forces a compile). It does not cover the flag variants below, which still use `xcodebuild`.
-The raw command, for one platform or a flag variant:
+`build-and-sign --no-deploy --platforms`: the platforms build at the same time, as real signed builds, kept and reused
+by the next install of the same sources; `--rebuild` forces a compile). **Never write a `for` loop over `--platform`**:
+pass `--platforms A,B,...` (or the script). Name platforms to build fewer: `scripts/check-all-platforms.sh iOS tvOS`.
+The sideload-only flag variants below go through the same script, after `--`:
+`scripts/check-all-platforms.sh -- --set YOUTUBE_CONDITION=HYPNOS_YOUTUBE` (the flag names are in the bullets below).
+The raw `xcodebuild`, only when Apparition is not installed:
 ```bash
 xcodebuild -quiet -project Hypnos/Hypnos.xcodeproj -scheme Hypnos -destination 'generic/platform=visionOS' build CODE_SIGNING_ALLOWED=NO
 ```
