@@ -344,6 +344,14 @@ struct VideoWindowView: View {
                             .aspectRatio(windowModel.videoAspectRatio, contentMode: .fit)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                             .id("\(video.id)_native_\(windowModel.playbackAttempt)")
+                            // The picture is floating in Picture in Picture: don't show it twice.
+                            .overlay {
+                                if windowModel.pictureInPictureActive {
+                                    PictureInPicturePlaceholder { windowModel.togglePictureInPictureCommand?() }
+                                        .transition(.opacity)
+                                }
+                            }
+                            .animation(.easeInOut(duration: 0.2), value: windowModel.pictureInPictureActive)
 
                         case .webKit:
                             #if canImport(WebKit)
