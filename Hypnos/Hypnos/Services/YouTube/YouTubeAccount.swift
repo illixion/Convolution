@@ -9,8 +9,15 @@
  mobile site's own scripts keep the cookies fresh, so the session lasts like
  a phone's would.
 
- Each device signs in for itself. One session copied to two places, each
- page refreshing its cookies on its own side, can sign the other out.
+ Each device signs in for itself, or is handed the session of a paired
+ Convolution once, on purpose (Settings → YouTube → Move Here / Move There,
+ over the peer channel, and only when that device turned on Account Sync for
+ this one: `exportSession`, `importSession`). A move, never a copy kept in
+ step: Google rotates a session's tokens on each device that holds it, so two
+ live copies drift apart and sign each other out (the user, 2026-12-19). The
+ device that gives the session up signs out locally (`signOut` clears only
+ this device's web storage and tells Google nothing), and the one that
+ receives it owns it from then on.
 
  Playback uses none of this, with one exception: `YouTubeInnertube.player`
  asks as YouTube's visionOS app, signed out, from its own ephemeral session,
@@ -108,8 +115,64 @@ final class YouTubeAccount {
         AppLogger.youtube.info("YouTube account: signed out on this device")
     }
 
-    private static func isAccountDomain(_ domain: String) -> Bool {
+    nonisolated static func isAccountDomain(_ domain: String) -> Bool {
         domain.hasSuffix("youtube.com") || domain.hasSuffix("google.com") || domain.contains(".google.")
+    }
+
+    /// The account's cookies, for a paired device that was granted Account Sync. nil when signed out.
+    /// Only ever followed by `signOut` here (a move); never leave both devices holding it.
+    func exportSession() async -> PeerAccountSession? {
+        guard await refresh() else { return nil }
+        let cookies = await Self.cookies().filter { Self.isAccountDomain($0.domain) }.map { c in
+            PeerAccountSession.Cookie(
+                name: c.name, value: c.value, domain: c.domain, path: c.path, expires: c.expiresDate,
+                isSecure: c.isSecure, isHTTPOnly: c.isHTTPOnly, sameSite: c.sameSitePolicy?.rawValue)
+        }
+        return PeerAccountSession(cookies: cookies)
+    }
+
+    /// Replaces this device's account with a paired device's. Refuses a session that carries no
+    /// sign-in cookie, and cookies for any domain but YouTube's and Google's. Returns whether it signed in.
+    @discardableResult
+    func importSession(_ session: PeerAccountSession) async -> Bool {
+        let now = Date()
+        let cookies: [HTTPCookie] = session.cookies.compactMap { c in
+            guard Self.isAccountDomain(c.domain), c.expires.map({ $0 > now }) ?? true else { return nil }
+            var props: [HTTPCookiePropertyKey: Any] = [
+                .name: c.name, .value: c.value, .domain: c.domain, .path: c.path.isEmpty ? "/" : c.path,
+            ]
+            if let expires = c.expires { props[.expires] = expires }
+            if c.isSecure { props[.secure] = "TRUE" }
+            if c.isHTTPOnly { props[HTTPCookiePropertyKey("HttpOnly")] = "TRUE" }
+            if let sameSite = c.sameSite { props[.sameSitePolicy] = sameSite }
+            return HTTPCookie(properties: props)
+        }
+        guard cookies.contains(where: { $0.name == "SAPISID" || $0.name == "__Secure-3PAPISID" }) else {
+            AppLogger.youtube.info("YouTube account sync: the session held no sign-in")
+            return false
+        }
+        // The old session goes first: stale cookies beside new ones would mix two sessions.
+        for old in await Self.cookies() where Self.isAccountDomain(old.domain) { await Self.delete(old) }
+        for cookie in cookies { await Self.set(cookie) }
+        let signedIn = await refresh()
+        AppLogger.youtube.info("YouTube account sync: took \(cookies.count, privacy: .public) cookies, \(signedIn ? "signed in" : "not signed in", privacy: .public)")
+        return signedIn
+    }
+
+    private static func delete(_ cookie: HTTPCookie) async {
+        #if canImport(WebKit)
+        await dataStore.httpCookieStore.deleteCookie(cookie)
+        #else
+        HTTPCookieStorage.shared.deleteCookie(cookie)
+        #endif
+    }
+
+    private static func set(_ cookie: HTTPCookie) async {
+        #if canImport(WebKit)
+        await dataStore.httpCookieStore.setCookie(cookie)
+        #else
+        HTTPCookieStorage.shared.setCookie(cookie)
+        #endif
     }
 
     private static func cookies() async -> [HTTPCookie] {

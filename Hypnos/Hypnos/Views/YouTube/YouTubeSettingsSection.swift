@@ -29,6 +29,9 @@ struct YouTubeSettingsSection: View {
     @State private var surround = YouTubeSurround.isEnabled
     @AppStorage(YouTubeAutoplay.key, store: HypnosDefaults.store) private var autoplayNext = true
     @State private var blocked = YouTubeBlockedChannels.shared
+    @Bindable private var peerManager = PeerDeviceManager.shared
+    @State private var syncingWith: String?
+    @State private var syncMessage: String?
 
     var body: some View {
         if consentGranted {
@@ -56,7 +59,35 @@ struct YouTubeSettingsSection: View {
         } header: {
             Text("YouTube Account")
         } footer: {
+            // (the sync section below has its own footer)
             Text("Signing in adds your home page, subscriptions, Watch Later and history to the YouTube tab. They come from YouTube's own site, which keeps the account in this device's web storage; videos still play signed out. Signing out forgets it here; Google lists the session under your account's devices until you remove it there.")
+        }
+
+        if !peerManager.peers.isEmpty {
+            Section {
+                ForEach(peerManager.peers) { peer in
+                    HStack {
+                        Label(peer.name, systemImage: peer.platform.symbolName)
+                        Spacer()
+                        if syncingWith == peer.id {
+                            ProgressView()
+                        } else {
+                            Button("Move Here") { sync(peer, pull: true) }
+                            if account.isSignedIn == true {
+                                Button("Move There") { sync(peer, pull: false) }
+                            }
+                        }
+                    }
+                    .disabled(syncingWith != nil)
+                }
+                if let syncMessage {
+                    Text(syncMessage).font(.footnote).foregroundStyle(.secondary)
+                }
+            } header: {
+                Text("Move YouTube Sign-In")
+            } footer: {
+                Text("Sign in on one device, usually the iPhone, then move the session to another paired device. It travels over their private connection once, and the device that receives it owns it: the one that gave it up signs out (on that device only, Google isn't told). Google changes a session's tokens on every device that holds it, so it is moved, never kept on two. The other device has to allow it first, in Settings → Paired Devices.")
+            }
         }
 
         Section {
@@ -147,6 +178,18 @@ struct YouTubeSettingsSection: View {
             get: { categoryModes[category] ?? category.mode },
             set: { category.mode = $0; categoryModes[category] = $0 }
         )
+    }
+
+    private func sync(_ peer: PairedPeer, pull: Bool) {
+        syncingWith = peer.id
+        syncMessage = nil
+        Task {
+            let line = pull ? await peerManager.pullYouTubeSession(from: peer)
+                            : await peerManager.pushYouTubeSession(to: peer)
+            await account.refresh()
+            syncMessage = line
+            syncingWith = nil
+        }
     }
 
     private func saveToken() {

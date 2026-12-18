@@ -86,6 +86,8 @@ import Foundation
             .unsubscribeMusic,
             .video(.play), .video(.pause), .video(.toggle), .video(.seek(seconds: 200)),
             .video(.skip(seconds: -10)), .video(.stop),
+            .youTubeSession, .youTubeSessionForget,
+            .youTubeSessionSend(PeerAccountSession(cookies: [.init(name: "SAPISID", value: "v", domain: ".youtube.com", path: "/", expires: Date().addingTimeInterval(3600), isSecure: true, isHTTPOnly: false, sameSite: nil)])),
         ]
         for req in reqs {
             let data = try! PeerWireFraming.encode(PeerWireMessage.request(id: "x", body: req))

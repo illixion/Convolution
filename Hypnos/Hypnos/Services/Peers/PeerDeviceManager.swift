@@ -99,6 +99,11 @@ extension Notification.Name {
     static let peerNowPlayingRequested = Notification.Name("Hypnos.PeerNowPlayingRequested")
 }
 
+struct AccountSyncFailure: Error, Sendable {
+    let message: String
+    init(_ message: String) { self.message = message }
+}
+
 @MainActor
 @Observable
 final class PeerDeviceManager {
@@ -473,6 +478,14 @@ final class PeerDeviceManager {
 
     // MARK: - Managing Paired Peers
 
+    func setInboundAccountsAllowed(_ allowed: Bool, for peerID: String) {
+        peers = store.update(id: peerID) { peer in
+            if allowed { peer.inboundGrants.insert(.accounts) }
+            else { peer.inboundGrants.remove(.accounts) }
+        }
+        apiServer?.reloadKeys()
+    }
+
     func setInboundControlAllowed(_ allowed: Bool, for peerID: String) {
         peers = store.update(id: peerID) { peer in
             if allowed { peer.inboundGrants.insert(.control) }
@@ -568,6 +581,38 @@ final class PeerDeviceManager {
             }
             JellyfinMusicSession.shared.applyRemoteCommand(command)
             return .musicSnapshot(JellyfinMusicSession.shared.localSnapshot())
+
+        case .youTubeSession:
+            guard grants.contains(.accounts) else {
+                return .error(code: "forbidden", message: "Account Sync isn't turned on for this device.")
+            }
+            #if HYPNOS_YOUTUBE
+            return .youTubeSession(await YouTubeAccount.shared.exportSession())
+            #else
+            return .error(code: "unsupported", message: "This build has no YouTube.")
+            #endif
+
+        case .youTubeSessionForget:
+            guard grants.contains(.accounts) else {
+                return .error(code: "forbidden", message: "Account Sync isn't turned on for this device.")
+            }
+            #if HYPNOS_YOUTUBE
+            await YouTubeAccount.shared.signOut()
+            return .ok
+            #else
+            return .error(code: "unsupported", message: "This build has no YouTube.")
+            #endif
+
+        case .youTubeSessionSend(let session):
+            guard grants.contains(.accounts) else {
+                return .error(code: "forbidden", message: "Account Sync isn't turned on for this device.")
+            }
+            #if HYPNOS_YOUTUBE
+            return await YouTubeAccount.shared.importSession(session)
+                ? .ok : .error(code: "invalid", message: "The session held no YouTube sign-in.")
+            #else
+            return .error(code: "unsupported", message: "This build has no YouTube.")
+            #endif
 
         case .video(let command):
             guard grants.contains(.control) else {
@@ -778,6 +823,71 @@ final class PeerDeviceManager {
             lastActionMessage = String(localized: "Couldn't reach \(peer.name).", comment: "Remote control error")
         }
         return nil
+    }
+
+    /// Takes `peer`'s YouTube sign-in as this device's, then has `peer` forget it: one session, one owner,
+    /// because Google rotates a session's tokens on each device that holds it and two copies drift apart.
+    /// Returns a line for the user.
+    func pullYouTubeSession(from peer: PairedPeer) async -> String {
+        #if HYPNOS_YOUTUBE
+        switch await accountRequest(.youTubeSession, to: peer) {
+        case .success(.youTubeSession(let session?)):
+            guard await YouTubeAccount.shared.importSession(session) else {
+                return String(localized: "\(peer.name)'s session couldn't be used.", comment: "Account sync result")
+            }
+            switch await accountRequest(.youTubeSessionForget, to: peer) {
+            case .success(.ok):
+                return String(localized: "YouTube sign-in moved here from \(peer.name).", comment: "Account sync result")
+            default:
+                return String(localized: "Signed in here, but \(peer.name) couldn't be told to sign out. Sign out there so only this device holds the session.", comment: "Account sync result")
+            }
+        case .success(.youTubeSession(nil)):
+            return String(localized: "\(peer.name) isn't signed in to YouTube.", comment: "Account sync result")
+        case .success(.error(_, let message)): return message
+        case .success: return String(localized: "Unexpected answer from \(peer.name).", comment: "Account sync result")
+        case .failure(let failure): return failure.message
+        }
+        #else
+        return ""
+        #endif
+    }
+
+    /// Hands this device's YouTube sign-in to `peer`, which owns it from then on; once it has taken it,
+    /// this device signs out locally. Returns a line for the user.
+    func pushYouTubeSession(to peer: PairedPeer) async -> String {
+        #if HYPNOS_YOUTUBE
+        guard let session = await YouTubeAccount.shared.exportSession() else {
+            return String(localized: "This device isn't signed in to YouTube.", comment: "Account sync result")
+        }
+        switch await accountRequest(.youTubeSessionSend(session), to: peer) {
+        case .success(.ok):
+            await YouTubeAccount.shared.signOut()
+            return String(localized: "YouTube sign-in moved to \(peer.name).", comment: "Account sync result")
+        case .success(.error(_, let message)): return message
+        case .success: return String(localized: "Unexpected answer from \(peer.name).", comment: "Account sync result")
+        case .failure(let failure): return failure.message
+        }
+        #else
+        return ""
+        #endif
+    }
+
+    private func accountRequest(_ request: PeerRequest, to peer: PairedPeer) async -> Result<PeerResponse, AccountSyncFailure> {
+        guard let token = store.outboundToken(for: peer), !token.isEmpty else {
+            return .failure(.init(String(localized: "Missing credentials for \(peer.name).", comment: "Remote control error")))
+        }
+        let client = PeerClientSession(
+            peerID: peer.id,
+            addresses: resolvedAddresses(for: peer),
+            port: peer.apiPort,
+            credential: RAVECompanionCredential(token: token, deviceID: localDeviceID)
+        )
+        defer { Task { await client.close() } }
+        do {
+            return .success(try await client.send(request, timeout: .seconds(8)))
+        } catch {
+            return .failure(.init(String(localized: "Couldn't reach \(peer.name).", comment: "Remote control error")))
+        }
     }
 
     /// Puts one peer's fresh status in `peerStatuses` (or takes it out when nothing plays there).

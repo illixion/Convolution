@@ -181,6 +181,17 @@ struct PairedDevicesSection: View {
             )
             .font(.subheadline)
 
+            #if HYPNOS_YOUTUBE
+            Toggle(
+                "Allow \(peer.name) to move its YouTube sign-in to or from this device",
+                isOn: Binding(
+                    get: { peer.inboundGrants.contains(.accounts) },
+                    set: { manager.setInboundAccountsAllowed($0, for: peer.id) }
+                )
+            )
+            .font(.subheadline)
+            #endif
+
             Button(role: .destructive) {
                 manager.unpair(peerID: peer.id)
             } label: {
