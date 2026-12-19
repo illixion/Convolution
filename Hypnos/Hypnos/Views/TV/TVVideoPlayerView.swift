@@ -1199,7 +1199,10 @@ private struct TVAVPlayerViewControllerRepresentable: UIViewControllerRepresenta
         /// Shows the subtitle finder over the player: a SubDL search and a page a phone can send a
         /// file to. The file it brings is read by `SubtitleController.loadFile` and shown at once.
         @MainActor private func presentSubtitleFinder() {
-            guard let controller, let subtitles, controller.presentedViewController == nil else { return }
+            guard let subtitles else {
+                AppLogger.app.info("Find Subtitles pressed with no subtitle controller")
+                return
+            }
             // The same finder every platform uses: stored subtitles marked and shown at once, the Jellyfin
             // server's store for a Library title whose server has a SubDL key, else this Apple TV's own.
             updateOnlineSubtitleQuery()
@@ -1212,18 +1215,37 @@ private struct TVAVPlayerViewControllerRepresentable: UIViewControllerRepresenta
                     await subtitles.loadFile(at: url)
                     return subtitles.fileError
                 })
-            controller.present(UIHostingController(rootView: finder), animated: true)
+            presentOverPlayer(UIHostingController(rootView: finder), name: "subtitle finder")
+        }
+
+        /// Presents `screen` over the player once nothing else is up. A menu item's action runs while
+        /// AVKit is still closing the transport bar's menu, which counts as a presented controller, and the
+        /// old guard (`presentedViewController == nil`) dropped the press without a sign (Apple TV,
+        /// 2026-12-19: "Find Subtitles does nothing"). So wait for it, up to about 2 s, and say if it never clears.
+        @MainActor private func presentOverPlayer(_ screen: UIViewController, name: String) {
+            Task { @MainActor [weak self] in
+                for attempt in 0 ..< 14 {
+                    guard let controller = self?.controller else { return }
+                    if controller.presentedViewController == nil {
+                        controller.present(screen, animated: true)
+                        return
+                    }
+                    if attempt == 0 { AppLogger.app.info("Waiting to show the \(name, privacy: .public): another screen is up") }
+                    try? await Task.sleep(for: .milliseconds(150))
+                }
+                AppLogger.app.info("The \(name, privacy: .public) was not shown: another screen stayed up")
+            }
         }
 
         /// A transparent screen over the playing picture that takes the remote's clicks and swipes
         /// as timing steps (`TVSubtitleSyncController`).
         @MainActor private func presentSubtitleSync() {
-            guard let controller, let subtitles, controller.presentedViewController == nil else { return }
+            guard let controller, let subtitles else { return }
             let sync = TVSubtitleSyncController(subtitles: subtitles) { [weak controller] in
                 guard let player = controller?.player else { return }
                 if player.timeControlStatus == .paused { player.play() } else { player.pause() }
             }
-            controller.present(sync, animated: true)
+            presentOverPlayer(sync, name: "subtitle sync")
         }
 
         /// Quality: a Library title's levels or a YouTube video's renditions,
