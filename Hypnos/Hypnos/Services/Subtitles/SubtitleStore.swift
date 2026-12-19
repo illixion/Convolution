@@ -45,7 +45,8 @@ enum OnlineSubtitleStores {
            let status = await library.subdlStatus(), status.configured {
             return ServerSubtitleStore(library: library, itemId: itemId)
         }
-        return LocalSubtitleStore()
+        // A Library title whose server has no SubDL key: kept on this device only, and the finder says so.
+        return LocalSubtitleStore(isLibraryTitle: query.jellyfinItemId != nil)
     }
 
     static func twoLetter(_ code: String) -> String {
@@ -97,7 +98,14 @@ struct ServerSubtitleStore: OnlineSubtitleStore {
 // MARK: - This device
 
 struct LocalSubtitleStore: OnlineSubtitleStore {
-    var keptNote: String? { nil }
+    /// The video is a Library title, so a server key would have kept it for every device.
+    var isLibraryTitle = false
+
+    var keptNote: String? {
+        isLibraryTitle
+            ? String(localized: "Kept on this device only. Add your SubDL key in the Jellyfin plugin's settings and the server keeps one copy for every device, which saves SubDL's daily downloads.")
+            : nil
+    }
 
     private struct Entry: Codable {
         var saved: SavedSubtitle

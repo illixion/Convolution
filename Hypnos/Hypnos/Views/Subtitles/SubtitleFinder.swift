@@ -90,6 +90,8 @@ final class SubtitleFinderModel {
             return
         }
         let stored = await savedResults(query)
+        // A key another device gave the server, or this one's for the server.
+        await SubdlKeySync.refresh()
         do {
             results = Self.merging(try await search(query), stored: stored)
         } catch let error as OnlineSubtitleError {
@@ -269,7 +271,7 @@ struct SubtitleKeySetup: View {
             Text("Searching needs a free SubDL key").font(.headline)
             Text("1. Sign up at subdl.com. It's free: 2,000 searches and 50 downloads a day.")
             Text("2. Copy the API key from your account.")
-            Text("3. Paste it below. It's kept in this device's Keychain.")
+            Text("3. Paste it below. It's kept in this device's Keychain, and on your Jellyfin server when it has the plugin, so your other devices need no setup.")
             #if os(tvOS)
             Text("subdl.com").font(.callout.monospaced()).foregroundStyle(.secondary)
             #else
@@ -291,9 +293,11 @@ struct SubtitleKeySetup: View {
     private func save() {
         let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
-        _ = KeychainStore.set(trimmed, for: .subdlAPIKey)
         key = ""
-        saved()
+        Task {
+            await SubdlKeySync.save(trimmed)
+            saved()
+        }
     }
 }
 

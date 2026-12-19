@@ -28,6 +28,10 @@ struct TVSubtitleFinderView: View {
             phone.frame(width: 640, alignment: .top)
         }
         .padding(60)
+        // Presented over the player: without a backing the page showed bare over whatever was behind it.
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(.regularMaterial)
+        .background(Color.black.opacity(0.6))
         .task {
             server.onFile = { data, name in receive(data, name: name) }
             server.start()

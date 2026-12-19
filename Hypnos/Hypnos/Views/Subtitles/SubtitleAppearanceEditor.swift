@@ -165,16 +165,21 @@ private struct SubtitleOnlineSearchSection: View {
                 #endif
                 .onSubmit(save)
                 .onDisappear(perform: save)
+                .task {
+                    let synced = await SubdlKeySync.refresh()
+                    if key.isEmpty { key = synced }
+                }
         } header: {
             Text("Find Subtitles Online")
         } footer: {
-            Text("The player's Subtitles menu can search SubDL for the title playing. Register free at subdl.com, copy the API key from your account, and enter it here. It stays in this device's Keychain. Without a key, Find Subtitles shows how to get one.")
+            Text("The player's Subtitles menu can search SubDL for the title playing. Register free at subdl.com, copy the API key from your account, and enter it here. It is kept in this device's Keychain and, when your Jellyfin server has the Convolution plugin, on the server too, so your other devices pick it up by themselves. Without a key, Find Subtitles shows how to get one.")
         }
     }
 
     private func save() {
         let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
-        _ = KeychainStore.set(trimmed.isEmpty ? nil : trimmed, for: .subdlAPIKey)
+        guard trimmed != SubdlKeySync.localKey else { return }
+        Task { await SubdlKeySync.save(trimmed) }
     }
 }
 

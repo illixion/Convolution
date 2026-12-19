@@ -1385,6 +1385,25 @@ actor JellyfinLibrary: MediaServerLibrary {
         return data
     }
 
+    // MARK: The SubDL key, kept on the server for every device
+
+    /// The key the plugin holds (`SubdlSubtitles/Key`); nil without the plugin (or unreachable), "" when none is set.
+    func subdlServerKey() async -> String? {
+        struct Body: Decodable { var key: String }
+        let body: Body? = try? await get("SubdlSubtitles/Key")
+        return body?.key
+    }
+
+    /// Stores the key on the server (empty removes it). False when the plugin isn't there or refused.
+    @discardableResult
+    func setSubdlServerKey(_ key: String) async -> Bool {
+        var request = subdlRequest("SubdlSubtitles/Key", method: "PUT", query: [])
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try? JSONEncoder().encode(["key": key])
+        guard let (_, response) = try? await URLSession.shared.data(for: request) else { return false }
+        return (200..<300).contains((response as? HTTPURLResponse)?.statusCode ?? -1)
+    }
+
     func setSavedSubtitleDelay(itemId: String, subtitleId: String, seconds: Double) async {
         let path = "SubdlSubtitles/Items/\(itemId)/Delay"
         _ = try? await URLSession.shared.data(for: subdlRequest(path, method: "PUT", query: [
