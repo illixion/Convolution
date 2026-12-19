@@ -1184,6 +1184,16 @@ private struct TVAVPlayerViewControllerRepresentable: UIViewControllerRepresenta
                         subtitles.delay = 0
                     },
                 ]))
+                if subtitles.canSyncNow {
+                    let listening = subtitles.autoSync.status == SubtitleAutoSync.listeningStatus
+                    items.append(UIAction(title: listening ? "Syncing Subtitles…" : "Sync Subtitles Automatically",
+                                          subtitle: subtitles.autoSync.status
+                                              ?? "Matches them to the film's speech, after a few minutes of it",
+                                          image: UIImage(systemName: "waveform.badge.magnifyingglass")) { [weak self] _ in
+                        if listening { subtitles.autoSync.cancel() } else { subtitles.syncSubtitlesNow() }
+                        self?.refreshTransportBar()
+                    })
+                }
                 if let notice = subtitles.autoSyncNotice {
                     items.append(UIAction(title: "Undo Automatic Sync", subtitle: notice.title,
                                           image: UIImage(systemName: "arrow.uturn.backward")) { _ in

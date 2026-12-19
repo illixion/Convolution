@@ -62,6 +62,11 @@ final class SubtitleAutoSync {
     private(set) var notice: SubtitleAutoSyncNotice?
     /// The notice is new enough to show over the picture.
     private(set) var showsBadge = false
+    /// What a "Sync Subtitles Automatically" request is doing or ended with, for the menu (nil when idle).
+    private(set) var status: String?
+    static let listeningStatus = String(localized: "Listening to the film…", comment: "Subtitle auto-sync status while it listens for speech")
+    /// Whether this player's audio can be read, so there is something to sync against.
+    var canListen: Bool { opener != nil }
 
     @ObservationIgnored private var opener: SpeechReaderOpener?
     @ObservationIgnored private var task: Task<Void, Never>?
@@ -93,6 +98,32 @@ final class SubtitleAutoSync {
     func cancel() {
         task?.cancel(); task = nil
         runningFor = nil
+        if status == Self.listeningStatus { status = nil }
+    }
+
+    /// The viewer asked for it: listen to the film now and match whichever subtitle is showing (a stored
+    /// one, a server's external track or a file), whatever was tried before. Needs the same minutes of
+    /// speech as the automatic run; the result is the notice, or a line in `status`.
+    func syncNow() {
+        guard let controller, let id = controller.syncSubtitleID else { return }
+        guard let opener else {
+            status = String(localized: "This player's audio can't be read.", comment: "Subtitle auto-sync status")
+            return
+        }
+        let spans = Self.spokenSpans(controller.cues?.cues ?? [])
+        guard spans.count >= 20 else {
+            status = String(localized: "This subtitle has too little dialogue to match.", comment: "Subtitle auto-sync status")
+            return
+        }
+        cancel()
+        clearNotice()
+        let key = "manual|\(id)"
+        runningFor = key
+        status = Self.listeningStatus
+        task = Task { [weak self] in
+            await self?.listen(subtitleID: id, key: key, stillShowing: { [weak controller] in controller?.syncSubtitleID == id },
+                               cues: spans, opener: opener, manual: true)
+        }
     }
 
     func clearNotice() {
@@ -111,9 +142,14 @@ final class SubtitleAutoSync {
         guard spans.count >= 20 else { return }
         cancel()
         runningFor = key
+        let controller = self.controller
         task = Task { [weak self] in
             guard await SubtitleAutoSyncLedger.shared.outcome(for: key) == nil, !Task.isCancelled else { return }
-            await self?.listen(for: saved, key: key, cues: spans, opener: opener)
+            await self?.listen(subtitleID: saved.id, key: key,
+                               stillShowing: { [weak controller] in
+                                   controller?.activeSaved?.id == saved.id && controller?.activeSaved?.query == saved.query
+                               },
+                               cues: spans, opener: opener, manual: false)
         }
     }
 
@@ -151,8 +187,8 @@ final class SubtitleAutoSync {
 
     // MARK: Listening
 
-    private func listen(for saved: ActiveSavedSubtitle, key: String, cues: [SubtitleSyncEstimator.Span],
-                        opener: SpeechReaderOpener) async {
+    private func listen(subtitleID: String, key: String, stillShowing: @MainActor () -> Bool,
+                        cues: [SubtitleSyncEstimator.Span], opener: SpeechReaderOpener, manual: Bool) async {
         guard let controller else { return }
         let began = ContinuousClock.now
         let baseline = controller.delay
@@ -167,8 +203,7 @@ final class SubtitleAutoSync {
 
         while !Task.isCancelled {
             // Still this subtitle, with the timing nobody has touched.
-            guard controller.activeSaved?.id == saved.id, controller.activeSaved?.query == saved.query,
-                  controller.delay == baseline, SubtitleAutoSyncSetting.isOn else {
+            guard stillShowing(), controller.delay == baseline, manual || SubtitleAutoSyncSetting.isOn else {
                 AppLogger.subtitles.info("Subtitle auto-sync: stopped, the subtitle or its timing changed")
                 break
             }
@@ -186,6 +221,7 @@ final class SubtitleAutoSync {
                 do {
                     guard let opened = try await opener(max(0, playhead)) else {
                         AppLogger.subtitles.info("Subtitle auto-sync: this player's audio can't be read")
+                        if manual { status = String(localized: "This player's audio can't be read.", comment: "Subtitle auto-sync status") }
                         break
                     }
                     reader = opened.reader; lookahead = opened.lookahead
@@ -239,18 +275,20 @@ final class SubtitleAutoSync {
                     DebugTrace.breadcrumbs.mark("subtitles", String(format: "auto-sync estimate %.1f s, peak %.1f, margin %.1f", estimate.delay, estimate.peakScore, estimate.margin))
                 }
                 if let estimate, estimate.isConfident {
-                    guard controller.activeSaved?.id == saved.id, controller.delay == baseline else { break }
-                    apply(estimate.delay, previous: baseline, subtitleID: saved.id, key: key)
+                    guard stillShowing(), controller.delay == baseline else { break }
+                    apply(estimate.delay, previous: baseline, subtitleID: subtitleID, key: key)
                     break
                 }
             }
             if coveredSeconds >= Self.maximumListen || current?.finished == true {
                 AppLogger.subtitles.info("Subtitle auto-sync: no confident match in \(coveredSeconds, format: .fixed(precision: 0), privacy: .public) s of audio; timing left as it is")
+                if manual { status = String(localized: "No confident match; the timing is unchanged.", comment: "Subtitle auto-sync status") }
                 break
             }
             // Read on at once while the reader is catching up; otherwise wait for the playhead to move.
             try? await Task.sleep(for: moved ? .milliseconds(50) : .seconds(1))
         }
+        if status == Self.listeningStatus { status = nil }
         if runningFor == key { runningFor = nil; task = nil }
     }
 
@@ -260,6 +298,7 @@ final class SubtitleAutoSync {
         // In step already: nothing to apply, nothing to try again.
         guard abs(rounded - previous) >= 0.2 else {
             AppLogger.subtitles.info("Subtitle auto-sync: already in step")
+            status = String(localized: "The subtitles are already in step.", comment: "Subtitle auto-sync status")
             Task { await SubtitleAutoSyncLedger.shared.record(.inStep, for: key) }
             return
         }
@@ -267,6 +306,7 @@ final class SubtitleAutoSync {
         controller.delay = rounded
         isApplying = false
         Task { await SubtitleAutoSyncLedger.shared.record(.synced, for: key) }
+        status = nil
         notice = SubtitleAutoSyncNotice(delay: rounded, previous: previous, subtitleID: subtitleID)
         showsBadge = true
         badgeTask?.cancel()

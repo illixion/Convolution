@@ -734,9 +734,18 @@ final class SubtitleController {
 
     /// The auto-sync notice for the subtitle showing now.
     var autoSyncNotice: SubtitleAutoSyncNotice? {
-        guard let notice = autoSync.notice, notice.subtitleID == activeSaved?.id else { return nil }
+        guard let notice = autoSync.notice, notice.subtitleID == syncSubtitleID else { return nil }
         return notice
     }
+
+    /// What auto-sync calls the subtitle showing: the stored one's id, else the track's.
+    var syncSubtitleID: String? { activeSaved?.id ?? selected.map { "track:\($0.id)" } }
+
+    /// "Sync Subtitles Automatically": listens to the film now and matches the subtitle showing.
+    func syncSubtitlesNow() { autoSync.syncNow() }
+
+    /// Whether that request has something to read and something to match.
+    var canSyncNow: Bool { selected != nil && cues != nil && autoSync.canListen }
 
     /// Writes the timing of the stored subtitle on screen back to its store, a moment after the last change.
     private func persistDelaySoon() {

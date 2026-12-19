@@ -144,6 +144,19 @@ struct SubtitleMenu: View {
                 Label("Subtitle Appearance…", systemImage: "textformat.size")
             }
             .accessibilityIdentifier("player.subtitles.appearance")
+            if controller.canSyncNow {
+                let listening = controller.autoSync.status == SubtitleAutoSync.listeningStatus
+                Button {
+                    if listening { controller.autoSync.cancel() } else { controller.syncSubtitlesNow() }
+                } label: {
+                    Label(listening ? String(localized: "Syncing Subtitles…") : String(localized: "Sync Subtitles Automatically"),
+                          systemImage: "waveform.badge.magnifyingglass")
+                }
+                .accessibilityIdentifier("player.subtitles.syncNow")
+                if let status = controller.autoSync.status {
+                    Text(status).font(.caption).foregroundStyle(.secondary)
+                }
+            }
             if controller.selected != nil {
                 Divider()
                 SubtitleDelayControl(controller: controller)
