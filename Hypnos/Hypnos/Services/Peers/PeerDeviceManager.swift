@@ -816,7 +816,11 @@ final class PeerDeviceManager {
         case .success(.ok):
             YouTubeAccount.resetTransferStore()
             return String(localized: "YouTube sign-in sent to \(peer.name), which now owns it.", comment: "Account sync result")
-        case .success(.error(_, let message)): return message
+        case .success(.error(let code, let message)):
+            if code == "forbidden" {
+                return String(localized: "\(peer.name) hasn't allowed this device to send it. On \(peer.name), open Settings → Paired Devices and turn on sign-in from this device (Settings → YouTube also lists it on an Apple TV).", comment: "Account sync result")
+            }
+            return message
         case .success: return String(localized: "Unexpected answer from \(peer.name).", comment: "Account sync result")
         case .failure(let failure): return failure.message
         }

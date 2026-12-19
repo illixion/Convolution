@@ -40,6 +40,19 @@ struct PairedDevicesSection: View {
     var body: some View {
         Group {
             if !manager.peers.isEmpty {
+                #if os(tvOS)
+                // A row holding several controls is one focus tile on tvOS (it turned white and nothing in it
+                // could be reached), so every switch and button is a row of its own, under the device's name.
+                ForEach(manager.peers) { peer in
+                    Section {
+                        peerControls(peer)
+                    } header: {
+                        Label(peer.name, systemImage: peer.platform.symbolName)
+                    } footer: {
+                        Text(privilegeSummary(for: peer))
+                    }
+                }
+                #else
                 Section {
                     ForEach(manager.peers) { peer in
                         peerRow(peer)
@@ -49,6 +62,7 @@ struct PairedDevicesSection: View {
                 } footer: {
                     Text("Paired devices trust each other directly over encrypted local or Tailscale connections — no server backend required. You can change remote control privileges for each device at any time.")
                 }
+                #endif
             }
 
             Section {
@@ -172,18 +186,26 @@ struct PairedDevicesSection: View {
                 }
             }
 
-            Toggle(
-                "Allow \(peer.name) to control this device",
-                isOn: Binding(
-                    get: { peer.allowsInboundControl },
-                    set: { manager.setInboundControlAllowed($0, for: peer.id) }
-                )
-            )
-            .font(.subheadline)
+            peerControls(peer)
+        }
+        .padding(.vertical, 4)
+    }
 
-            #if HYPNOS_YOUTUBE
-            // Not offered for an Apple TV: it has no browser to sign in with, so it never sends.
-            if peer.canSendYouTubeSession {
+    /// The switches and Unpair for one device: stacked in a row elsewhere, separate rows on tvOS.
+    @ViewBuilder
+    private func peerControls(_ peer: PairedPeer) -> some View {
+        Toggle(
+            "Allow \(peer.name) to control this device",
+            isOn: Binding(
+                get: { peer.allowsInboundControl },
+                set: { manager.setInboundControlAllowed($0, for: peer.id) }
+            )
+        )
+        .font(.subheadline)
+
+        #if HYPNOS_YOUTUBE
+        // Not offered for an Apple TV: it has no browser to sign in with, so it never sends.
+        if peer.canSendYouTubeSession {
             Toggle(
                 "Allow \(peer.name) to send its YouTube sign-in to this device",
                 isOn: Binding(
@@ -192,17 +214,15 @@ struct PairedDevicesSection: View {
                 )
             )
             .font(.subheadline)
-            }
-            #endif
-
-            Button(role: .destructive) {
-                manager.unpair(peerID: peer.id)
-            } label: {
-                Label("Unpair \(peer.name)", systemImage: "trash")
-            }
-            .font(.subheadline)
         }
-        .padding(.vertical, 4)
+        #endif
+
+        Button(role: .destructive) {
+            manager.unpair(peerID: peer.id)
+        } label: {
+            Label("Unpair \(peer.name)", systemImage: "trash")
+        }
+        .font(.subheadline)
     }
 
     private func privilegeSummary(for peer: PairedPeer) -> String {
