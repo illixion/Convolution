@@ -164,6 +164,12 @@ struct YouTubeTabView: View {
         .youTubeBrowser($browser) {
             Task { await browserClosed() }
         }
+        #if os(tvOS)
+        // A sign-in sent from a paired device lands with no browser to close.
+        .onChange(of: account.isSignedIn) { _, signedIn in
+            if signedIn == true { Task { await browserClosed() } }
+        }
+        #endif
         .overlay {
             if resolvingID != nil {
                 ProgressView("Opening…")
@@ -315,10 +321,16 @@ struct YouTubeTabView: View {
             ContentUnavailableView {
                 Label("Sign In to YouTube", systemImage: "person.crop.circle")
             } description: {
+                #if os(tvOS)
+                Text("Sign in on a paired iPhone, iPad, Mac or Vision Pro, then send it here: open Settings → YouTube on that device, choose Sign In to Transfer, then Send To this Apple TV. Allow it first in Settings → YouTube on this Apple TV. Videos still play signed out.")
+                #else
                 Text("Your home page, subscriptions, Watch Later and history come from YouTube's own site, signed in on this device. Videos still play signed out.")
+                #endif
             } actions: {
+                #if !os(tvOS)
                 Button("Sign In") { browser = .signIn }
                     .buttonStyle(.borderedProminent)
+                #endif
             }
             .padding(.top, 40)
         case .needsAnswer:

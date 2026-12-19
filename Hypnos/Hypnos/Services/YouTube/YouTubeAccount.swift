@@ -131,11 +131,19 @@ final class YouTubeAccount {
     static func exportTransferSession() async -> PeerAccountSession? {
         let all = await transferStore.httpCookieStore.allCookies().filter { isAccountDomain($0.domain) }
         guard all.contains(where: { ($0.name == "SAPISID" || $0.name == "__Secure-3PAPISID") && ($0.expiresDate.map { $0 > Date() } ?? true) }) else { return nil }
-        return PeerAccountSession(cookies: all.map { c in
+        var session = PeerAccountSession(cookies: all.map { c in
             PeerAccountSession.Cookie(
                 name: c.name, value: c.value, domain: c.domain, path: c.path, expires: c.expiresDate,
                 isSecure: c.isSecure, isHTTPOnly: c.isHTTPOnly, sameSite: c.sameSitePolicy?.rawValue)
         })
+        // The web-yt-dlp backend travels with the account when this device has one.
+        let backend = YouTubeBackend.shared
+        let endpoint = backend.endpoint.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !endpoint.isEmpty {
+            session.backendEndpoint = endpoint
+            if backend.hasToken { session.backendToken = backend.token }
+        }
+        return session
     }
     #endif
 
@@ -163,6 +171,11 @@ final class YouTubeAccount {
         for old in await Self.cookies() where Self.isAccountDomain(old.domain) { await Self.delete(old) }
         for cookie in cookies { await Self.set(cookie) }
         let signedIn = await refresh()
+        if signedIn, let endpoint = session.backendEndpoint,
+           let url = URL(string: endpoint), ["http", "https"].contains(url.scheme?.lowercased()) {
+            YouTubeBackend.shared.endpoint = endpoint
+            if let token = session.backendToken, !token.isEmpty { YouTubeBackend.shared.token = token }
+        }
         AppLogger.youtube.info("YouTube account sync: took \(cookies.count, privacy: .public) cookies, \(signedIn ? "signed in" : "not signed in", privacy: .public)")
         return signedIn
     }

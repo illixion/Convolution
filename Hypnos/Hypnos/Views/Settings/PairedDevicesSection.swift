@@ -182,6 +182,8 @@ struct PairedDevicesSection: View {
             .font(.subheadline)
 
             #if HYPNOS_YOUTUBE
+            // Not offered for an Apple TV: it has no browser to sign in with, so it never sends.
+            if peer.canSendYouTubeSession {
             Toggle(
                 "Allow \(peer.name) to send its YouTube sign-in to this device",
                 isOn: Binding(
@@ -190,6 +192,7 @@ struct PairedDevicesSection: View {
                 )
             )
             .font(.subheadline)
+            }
             #endif
 
             Button(role: .destructive) {

@@ -60,13 +60,40 @@ struct YouTubeSettingsSection: View {
                     Task { await account.signOut() }
                 }
             } else {
+                #if os(tvOS)
+                // The Apple TV's own web view froze on Google's page: it is signed in from a
+                // paired device instead, below.
+                #else
                 Button("Sign In to YouTube…") { browser = .signIn }
+                #endif
             }
         } header: {
             Text("YouTube Account")
         } footer: {
-            // (the sync section below has its own footer)
+            #if os(tvOS)
+            Text("Sign in on a paired iPhone, iPad, Mac or Vision Pro and send it here: the Apple TV's own browser can't sign in to Google reliably. Signing out forgets it here; Google lists the session under your account's devices until you remove it there.")
+            #else
             Text("Signing in adds your home page, subscriptions, Watch Later and history to the YouTube tab. They come from YouTube's own site, which keeps the account in this device's web storage; videos still play signed out. Signing out forgets it here; Google lists the session under your account's devices until you remove it there.")
+            #endif
+        }
+
+        #if os(tvOS)
+        let offersReceive = true
+        #else
+        let offersReceive = !YouTubeReceiveSignIn.senders(in: peerManager.peers).isEmpty
+        #endif
+        if offersReceive {
+            Section {
+                YouTubeReceiveSignIn()
+            } header: {
+                #if os(tvOS)
+                Text("Sign In From a Paired Device")
+                #else
+                Text("Receive a Sign-In")
+                #endif
+            } footer: {
+                Text(YouTubeReceiveSignIn.steps)
+            }
         }
 
         #if !os(tvOS)
@@ -93,7 +120,7 @@ struct YouTubeSettingsSection: View {
             } header: {
                 Text("Transfer Sign-In")
             } footer: {
-                Text("Signs in to a throwaway session that this device doesn't keep, then sends it once to a paired device, which owns it from then on. This device's own YouTube account isn't read or changed. Google changes a session's tokens on every device that holds it, which is why it is handed over rather than shared. The other device has to allow it first, in Settings → Paired Devices.")
+                Text("To sign in an Apple TV or another device: (1) on that device, open Settings → YouTube and turn on its \"Accept from…\" switch for this device; (2) press Sign In to Transfer here and sign in to YouTube; (3) press Send To next to that device. The session is handed over once and the receiving device owns it. A web-yt-dlp backend and its token set up on this device go with it. This device's own YouTube account isn't read or changed, and the session isn't kept here, because Google changes a session's tokens on every device that holds it.")
             }
             .task { await refreshTransfer() }
         }

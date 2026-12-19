@@ -239,6 +239,16 @@ struct PeerAccountSession: Codable, Equatable, Sendable {
         var sameSite: String?
     }
     var cookies: [Cookie]
+    /// The sender's web-yt-dlp backend, when it has one, so the receiver needs no typing. Secret: never logged.
+    var backendEndpoint: String? = nil
+    var backendToken: String? = nil
+}
+
+extension PairedPeer {
+    /// Whether this device can be the one that signs in and sends: Apple TV has no browser to sign in
+    /// with (its web view froze on Google's page), so it only receives. Used to hide switches that
+    /// could never do anything.
+    var canSendYouTubeSession: Bool { platform != .tvOS }
 }
 
 /// Transport for a video or film playing on a paired device: what its Now Playing screen sends.
