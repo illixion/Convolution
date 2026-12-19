@@ -224,7 +224,7 @@ public sealed class SubdlSubtitleProvider : ISubtitleProvider
     /// </summary>
     public static (string Name, byte[] Bytes)? CachedFile(string id)
     {
-        var parts = id.Split('|');
+        var parts = RawId(id).Split('|');
         var path = Path.Combine(CacheRoot(), "subdl", Regex.Replace(parts[0], "[^A-Za-z0-9_-]", "_") + ".zip");
         if (!File.Exists(path))
         {
@@ -235,6 +235,14 @@ public sealed class SubdlSubtitleProvider : ISubtitleProvider
         int? episode = parts.Length > 3 && int.TryParse(parts[3], out var e) ? e : null;
         return SubtitleArchive.Pick(File.ReadAllBytes(path), season, episode);
     }
+
+    /// <summary>
+    /// The provider's own id. Jellyfin lists a result as <c>&lt;md5 of the provider name&gt;_&lt;id&gt;</c> and strips that prefix
+    /// again before calling <see cref="GetSubtitles"/>, so a client that holds the listed id (as the app does) passes
+    /// it with the prefix; the cache is keyed by the bare id.
+    /// </summary>
+    public static string RawId(string id) =>
+        Regex.Replace(id, "^[0-9a-fA-F]{32}_", string.Empty);
 
     /// <summary>Downloads made today (UTC) from SubDL by this server.</summary>
     public static int DownloadsToday()

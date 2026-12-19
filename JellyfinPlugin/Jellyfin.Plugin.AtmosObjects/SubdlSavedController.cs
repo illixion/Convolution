@@ -123,6 +123,7 @@ public class SubdlSavedController : ControllerBase
     {
         if (string.IsNullOrWhiteSpace(id) || SubdlSubtitleProvider.CachedFile(id) == null)
         {
+            Console.Error.WriteLine($"SubDL: no downloaded archive for subtitle id \"{id}\" on item {itemId}.");
             return NotFound("That subtitle was never downloaded by this server.");
         }
 
