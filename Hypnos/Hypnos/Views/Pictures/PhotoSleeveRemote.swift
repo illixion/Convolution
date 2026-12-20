@@ -203,7 +203,7 @@ final class PhotoSleeveRemote: SleeveRemote {
             pendingAdjustment = (tile, CACurrentMediaTime())
             if tile == Tile.distance, let entity = model.appModel.immersiveLoanEntity {
                 let scale = Float(model.currentAdjustments.immersiveScale)
-                entity.scale = model.spatial3DScale(fit: 1, userScale: scale)
+                entity.scale = SIMD3<Float>(scale, scale, model.spatial3DDepthScale(userScale: scale))
             }
         case (Action.reset, .fired):
             // The popover's Reset (auto-enhance is its own toggle and stays).

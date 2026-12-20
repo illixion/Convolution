@@ -251,19 +251,6 @@ class PhotoWindowModel {
         isRawSplatMode ? userScale : 1
     }
 
-    /// The entity scale for the spatial picture: `fit` is what makes it fill its
-    /// frame, `userScale` the Distance slider. The two-pass portal scales the
-    /// whole picture. A raw splat scales only its depth, so Distance moves the
-    /// splats toward the viewer live and the picture keeps its size and stays 3D.
-    /// Growing x and y with Distance made the renderer re-frame the scene, which
-    /// ended differently for a fast drag (a bigger, flatter picture) than a slow
-    /// one. Bringing the whole picture closer is Bring Closer's job.
-    func spatial3DScale(fit: Float, userScale: Float) -> SIMD3<Float> {
-        isRawSplatMode
-            ? SIMD3<Float>(fit, fit, userScale)
-            : SIMD3<Float>(fit * userScale, fit * userScale, 1)
-    }
-
     /// Scale factor for converting window points to texture pixels
     /// (visionOS rendering density + headroom)
     static let displayScaleFactor: CGFloat = 2.5
