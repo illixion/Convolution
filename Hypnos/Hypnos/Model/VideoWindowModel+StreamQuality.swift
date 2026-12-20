@@ -102,17 +102,18 @@ extension VideoWindowModel {
     /// state or while time advances, so a stall is polled once a second
     /// until it ends.
     func noteBuffering(_ waiting: Bool) {
-        guard waiting != isBuffering else { return }
-        isBuffering = waiting
+        let effective = waiting && !isPaused
+        guard effective != isBuffering else { return }
+        isBuffering = effective
         evaluateStall()
         stallPollTask?.cancel()
         stuckPlayerWatch.reset()
-        guard waiting else { return }
+        guard effective else { return }
         let waitingSince = Date()
         stallPollTask = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(1))
-                guard !Task.isCancelled, let self, self.isBuffering else { return }
+                guard !Task.isCancelled, let self, self.isBuffering, !self.isPaused else { return }
                 self.evaluateStall()
                 self.checkForStuckPlayer()
                 #if HYPNOS_YOUTUBE
@@ -124,10 +125,11 @@ extension VideoWindowModel {
 
     private var adaptsQuality: Bool {
         qualityPreference == .auto && offersQualityChoice && !isChangingQuality
-            && playbackFailure == nil
+            && playbackFailure == nil && !isPaused
     }
 
     private func evaluateStall() {
+        guard !isPaused else { return }
         #if HYPNOS_YOUTUBE
         if youTubeID != nil {
             // YouTube's Auto serves one rendition and steps down on stalls.
@@ -155,7 +157,7 @@ extension VideoWindowModel {
         startupQualityTask = Task { [weak self] in
             let timeout = StreamStallMonitor.startupTimeout(transcoding: self?.streamLevel != nil)
             try? await Task.sleep(for: .seconds(timeout))
-            guard !Task.isCancelled, let self, !self.hasPresentedVideo else { return }
+            guard !Task.isCancelled, let self, !self.hasPresentedVideo, !self.isPaused else { return }
             #if HYPNOS_YOUTUBE
             if self.youTubeID != nil {
                 // The master is read a moment after the window opens; step only once it is.

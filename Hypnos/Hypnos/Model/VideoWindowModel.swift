@@ -2735,7 +2735,7 @@ final class VideoWindowModel {
     /// Apply a state report from the JS bridge (ignored mid-scrub).
     func applyPlaybackState(currentTime: Double, duration: Double, paused: Bool, muted: Bool, buffered: Double,
                             waiting: Bool = false) {
-        noteBuffering(waiting)
+        noteBuffering(waiting && !paused)
         guard !isScrubbing, !streamRenewalPending else { return }
         // A live broadcast has no length: the controls read an infinite one
         // as "Live" (a finite 0 is only a player still loading).

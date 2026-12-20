@@ -137,7 +137,7 @@ extension VideoWindowModel {
     static let youTubeHangAfter: TimeInterval = 12
 
     func checkForHungYouTubeStream(waitingSince: Date) {
-        guard youTubeID != nil, !isYouTubeLive, !isChangingQuality, playbackFailure == nil,
+        guard youTubeID != nil, !isYouTubeLive, !isPaused, !isChangingQuality, playbackFailure == nil,
               playbackRenderer != .resolving, !isScrubbing,
               Date().timeIntervalSince(waitingSince) >= Self.youTubeHangAfter else { return }
         let now = Date()
@@ -155,11 +155,15 @@ extension VideoWindowModel {
                 showQualityNotice("Quality lowered to \(YouTubeRendition.badge(lower.height)) to keep playing")
             }
         }
+        // Reset the buffering timer before reopening so the new stream gets a full
+        // `youTubeHangAfter` window instead of firing again 1 s later on the old `waitingSince`.
+        noteBuffering(false)
         _ = refreshYouTubeStream(reason: "the stream hung while buffering")
     }
 
     private func reopenYouTube(_ id: YouTubeVideoID, reason: String) {
         AppLogger.youtube.info("Resolving the video again: \(reason, privacy: .public)")
+        noteBuffering(false)
         playbackRenderer = .resolving
         youTubeRefreshTask?.cancel()
         youTubeRefreshTask = Task { [weak self] in
