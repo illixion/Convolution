@@ -624,6 +624,37 @@ extension PhotoWindowModel {
         )
     }
 
+    /// RealityKit 3D to Raw Splat without generating again: a new component
+    /// from the Spatial3DImage the window already generated, as a pop-out's
+    /// handoff does (the generated state lives on the instance). The old
+    /// component is removed first so the renderer builds a new MXI scene with
+    /// the edge treatments (`rawSplatEdgeDefaults`, installed when
+    /// `isRawSplatMode` turned on) instead of updating the two-pass one.
+    /// False when there's nothing generated to reuse; the caller then goes
+    /// through 2D.
+    private func rebuildComponentForRawSplat(mode: ImagePresentationComponent.ViewingMode) async -> Bool {
+        guard spatial3DImageState == .generated, let spatial3DImage, !hostFullyImmersiveSpace,
+              let old = contentEntity.components[ImagePresentationComponent.self],
+              ImagePresentationComponent.supportedViewingModes(for: spatial3DImage).contains(mode)
+        else { return false }
+        let wasImmersive = old.viewingMode == .spatial3DImmersive
+        contentEntity.components.remove(ImagePresentationComponent.self)
+        // A frame for the renderer to let the old MXI scene go.
+        try? await Task.sleep(for: .milliseconds(50))
+        var component = ImagePresentationComponent(spatial3DImage: spatial3DImage)
+        PrivateSpatial3DTuningStore.shared.apply(to: &component, rawSplat: true)
+        component.desiredViewingMode = flattenedForPopover ? .mono : mode
+        contentEntity.components.set(component)
+        desiredViewingMode = mode
+        if let ar = component.aspectRatio(for: mode) { imageAspectRatio = CGFloat(ar) }
+        // Between windowed and immersive the window changes size, as
+        // `switchToViewingMode` does it.
+        if wasImmersive != (mode == .spatial3DImmersive) { immersiveResizeTrigger += 1 }
+        updateExperimentalSpatial3DTuning()
+        AppLogger.photoWindow.debug("Raw Splat: rebuilt the component from the generated image")
+        return true
+    }
+
     func releaseRawSplatNudgeSuppression() {
         WindowSizeNudge.setSuppressed(false, reason: rawSplatNudgeReason)
         PrivateSpatial3DTuningStore.shared.setRawSplat(false, owner: self)
@@ -645,6 +676,7 @@ extension PhotoWindowModel {
         // switched them off for good), so rebuild it through 2D.
         let rebuild = is3DMode && !isRawSplatMode
         isRawSplatMode = true
+        if rebuild, await rebuildComponentForRawSplat(mode: mode) { return }
         if rebuild { await switchToViewingMode(.mono) }
         if desiredViewingMode == mode, is3DMode {
             applyPrivateSpatial3DTuning()
