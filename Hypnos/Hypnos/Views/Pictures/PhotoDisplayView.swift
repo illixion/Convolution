@@ -975,7 +975,29 @@ struct PhotoDisplayView: View {
     /// picture's tap and swipe.
     @ViewBuilder
     private var aiDepthLayer: some View {
-        if windowModel.isAIDepthMode, !windowModel.is3DMode, PhotoWindowModel.usesAIPlates {
+        if windowModel.isAIDepthMode, !windowModel.is3DMode, let splats = windowModel.aiSplatScene {
+            // Compute Assist's 3D Gaussians (SHARP): real geometry behind the glass, head-tracked.
+            RAVESplatPhotoView(
+                scene: splats,
+                contentID: windowModel.imageURL,
+                cornerRadius: appModel.photoCornerRadius,
+                depthScale: Float(DebugTunables.number("ai3d.splatDepth", 1.5, range: 0.25 ... 4)),
+                budget: Int(DebugTunables.number("ai3d.splatBudget", 0, range: 0 ... 1_000_000, step: 25_000, label: "AI 3D splats: keep the most important N (0 = all)")),
+                onReady: { windowModel.aiDepthPresentationReady = true }
+            )
+            .aspectRatio(windowModel.imageAspectRatio, contentMode: .fit)
+            .scaleEffect(x: windowModel.isImageFlipped ? -1 : 1, y: 1)
+            .offset(x: dragOffset)
+            .id(windowModel.imageURL)
+
+            Color.white.opacity(0.001)
+                .aspectRatio(windowModel.imageAspectRatio, contentMode: .fit)
+                .contentShape(.rect)
+                .onTapGesture { windowModel.toggleUIVisibility() }
+                .modifier(SwipeGestureModifier(enabled: isSwipeEnabled, onEnded: handleDragEnded, onDismissDrag: dismissDragAction))
+                .offset(x: dragOffset)
+                .offset(z: RAVEPlatePhotoView.inputTargetZ)
+        } else if windowModel.isAIDepthMode, !windowModel.is3DMode, PhotoWindowModel.usesAIPlates {
             if let plates = windowModel.aiDepthPlates {
                 RAVEPlatePhotoView(
                     plates: plates.plates,

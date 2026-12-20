@@ -83,6 +83,7 @@ extension PhotoWindowModel {
         aiDepthSource = nil
         aiDepthHeadroom = 1
         aiDepthPlates = nil
+        aiSplatScene = nil
     }
 
     /// Decode the mesh's picture and find or make the depth map. Returns
@@ -90,6 +91,7 @@ extension PhotoWindowModel {
     @discardableResult
     func ensureAIDepthLoaded() async -> Bool {
         if aiDepthSource != nil, aiDepthMap != nil { return true }
+        if aiSplatScene != nil { return true }
         if let running = aiDepthTask { return await running.value }
         guard let data = currentImageData else {
             AppLogger.photoWindow.warning("No image data available for AI 3D")
@@ -106,6 +108,16 @@ extension PhotoWindowModel {
                 Self.decodeAIDepthSource(data, maxPixelSize: target, aiHDRKey: aiHDRKey)
             }.value
             guard !Task.isCancelled, self.imageURL == url, let decoded else { return false }
+            #if os(visionOS)
+            // Compute Assist's 3D Gaussians when a host can make them; the device's own depth otherwise.
+            if Self.usesComputeAssistSplats, let scene = await Self.computeAssistSplats(for: data, key: url.absoluteString) {
+                guard !Task.isCancelled, self.imageURL == url else { return false }
+                self.aiDepthPresentationReady = false
+                self.aiSplatScene = scene
+                return true
+            }
+            guard !Task.isCancelled, self.imageURL == url else { return false }
+            #endif
             let source = decoded.image
             // Full-size photos never borrow depth inferred from a thumbnail.
             let map = await RAVEStillDepthEstimator.shared.depth(for: source, photoQuality: true)
@@ -127,6 +139,54 @@ extension PhotoWindowModel {
         let loaded = await task.value
         aiDepthTask = nil
         return loaded
+    }
+
+    /// visionOS: AI 3D asks Compute Assist for the picture as 3D Gaussians first (Settings > AI Features >
+    /// Compute Assist for AI 3D Photos, on by default). Without a host that makes them, AI 3D is made here.
+    nonisolated static var usesComputeAssistSplats: Bool {
+        #if os(visionOS)
+        HypnosDefaults.store.object(forKey: computeAssistSplatsKey) as? Bool ?? true
+        #else
+        false
+        #endif
+    }
+    nonisolated static let computeAssistSplatsKey = "aiDepthComputeAssistSplats"
+
+    /// The picture's Gaussians from the first Compute Assist host that makes them, or nil (none
+    /// configured or reachable, no SHARP model there, a failure). The last two are kept, so going
+    /// back a picture doesn't ask again.
+    static func computeAssistSplats(for data: Data, key: String) async -> GaussianSplatScene? {
+        if let cached = SplatCache.shared.scene(for: key) { return cached }
+        guard let coordinator = await AnalysisCoordinator.resolve() else { return nil }
+        let started = Date()
+        let picture = await Task.detached(priority: .userInitiated) { Self.splatPicture(from: data) }.value
+        guard let picture else { return nil }
+        do {
+            let body = try await coordinator.splat(picture: picture)
+            let scene = try await Task.detached(priority: .userInitiated) { try GaussianSplatScene(decoding: body) }.value
+            AppLogger.photoWindow.info("AI 3D: \(scene.splats.count, privacy: .public) Gaussians from Compute Assist, \(body.count / 1_000_000, privacy: .public) MB in \(Date().timeIntervalSince(started), format: .fixed(precision: 1), privacy: .public) s")
+            SplatCache.shared.store(scene, for: key)
+            return scene
+        } catch {
+            AppLogger.photoWindow.info("AI 3D: Compute Assist made no Gaussians (\(error.logCode, privacy: .public)); using the device's depth")
+            return nil
+        }
+    }
+
+    /// The picture as a JPEG no larger than SHARP's 1536-pixel input, the right way up.
+    nonisolated static func splatPicture(from data: Data) -> Data? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: 1536,
+        ]
+        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+        let out = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(out, "public.jpeg" as CFString, 1, nil) else { return nil }
+        CGImageDestinationAddImage(destination, image, [kCGImageDestinationLossyCompressionQuality: 0.92] as CFDictionary)
+        guard CGImageDestinationFinalize(destination) else { return nil }
+        return out as Data
     }
 
     /// iPhone and iPad always; visionOS while Settings > AI Features > AI 3D Plates is on (the baked-eye
@@ -170,6 +230,7 @@ extension PhotoWindowModel {
         aiDepthHeadroom = 1
         aiDepthMap = nil
         aiDepthPlates = nil
+        aiSplatScene = nil
         isProcessingAIDepth = false
         isAIDepthMode = false
     }
@@ -225,4 +286,23 @@ extension PhotoWindowModel {
         if let aiHDRKey, let generated = aiHDRImage(from: image, key: aiHDRKey) { image = generated }
         return HDRStills.toneMappedImage(image) ?? (image, 1)
     }
+}
+
+/// The last two pictures' Compute Assist Gaussians (~40 MB each), by picture.
+@MainActor
+final class SplatCache {
+    static let shared = SplatCache()
+    private var entries: [(key: String, scene: GaussianSplatScene)] = []
+
+    func scene(for key: String) -> GaussianSplatScene? {
+        entries.first { $0.key == key }?.scene
+    }
+
+    func store(_ scene: GaussianSplatScene, for key: String) {
+        entries.removeAll { $0.key == key }
+        entries.insert((key, scene), at: 0)
+        if entries.count > 2 { entries.removeLast(entries.count - 2) }
+    }
+
+    func clear() { entries.removeAll() }
 }

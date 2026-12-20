@@ -144,6 +144,8 @@ struct AnalysisCoordinator: Sendable {
         let lan: [String]?
         let tailscale: [String]?
         let macs: [String]?
+        /// Whether it turns pictures into 3D Gaussians (`POST /v1/splat`, SHARP): AI 3D photos.
+        let splat: Bool?
     }
 
     /// Synchronous check returning the highest-priority enabled server, or nil when none are set.
@@ -185,6 +187,31 @@ struct AnalysisCoordinator: Sendable {
             }
             guard let url, url.scheme == "http" || url.scheme == "https" else { return nil }
             return AnalysisCoordinator(transport: .http(baseURL: url, token: token), player: playerID(), serverID: server.id, serverName: server.name)
+        }
+    }
+
+    /// A picture as 3D Gaussians (`POST /v1/splat`): `picture` is an encoded image the host can
+    /// read (JPEG, HEIC), already no larger than SHARP's 1536-pixel input; the answer is a
+    /// `GaussianSplatScene` (`.vspl`, ~40 MB). Several seconds: the model may have to load first.
+    func splat(picture: Data) async throws -> Data {
+        let timeout: Duration = .seconds(120)
+        switch transport {
+        case .paired(let client):
+            let response = try await client.send("POST", "/v1/splat", headers: ["Content-Type": "application/octet-stream"],
+                                                 body: picture, timeout: timeout)
+            guard response.status == 200 else { throw Failure.http(response.status) }
+            return response.body
+        case .http(let baseURL, let token):
+            var request = URLRequest(url: baseURL.appending(path: "v1/splat"))
+            request.httpMethod = "POST"
+            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+            request.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
+            request.timeoutInterval = 120
+            request.httpBody = picture
+            let (data, response) = try await URLSession.shared.data(for: request)
+            let status = (response as? HTTPURLResponse)?.statusCode ?? -1
+            guard status == 200 else { throw Failure.http(status) }
+            return data
         }
     }
 

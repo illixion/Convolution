@@ -50,6 +50,14 @@ struct AI3DSettingsPage: View {
 
             #if os(visionOS)
             Section {
+                Toggle("Compute Assist for AI 3D Photos", isOn: Binding(
+                    get: { PhotoWindowModel.usesComputeAssistSplats },
+                    set: { HypnosDefaults.store.set($0, forKey: PhotoWindowModel.computeAssistSplatsKey) }))
+            } footer: {
+                Text("A paired computer running Vergence turns the picture into 3D Gaussians with Apple's SHARP model (a few seconds), for parallax much closer to RealityKit 3D's, with what's behind outlines filled in. It needs the SHARP model in the computer's models folder; without a computer that can, AI 3D is made on this device as before.")
+            }
+
+            Section {
                 Toggle("AI 3D Plates", isOn: Binding(
                     get: { HypnosDefaults.store.bool(forKey: PhotoWindowModel.aiPlatesVisionKey) },
                     set: { HypnosDefaults.store.set($0, forKey: PhotoWindowModel.aiPlatesVisionKey) }))

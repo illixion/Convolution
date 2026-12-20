@@ -209,7 +209,7 @@ enum PhotoStereoDebugEndpoints {
         #endif
     }
 
-    private static var orderedWindows: [PhotoWindowModel] {
+    static var orderedWindows: [PhotoWindowModel] {
         windows.allObjects.sorted { $0.lastInteractionTime > $1.lastInteractionTime }
     }
     struct Reply: Encodable {

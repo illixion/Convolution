@@ -365,6 +365,9 @@ class PhotoWindowModel {
     /// background filled in behind each near outline. Built after the depth map.
     var aiDepthPlates: RAVEPlateGenerator.Output? = nil
     var isBuildingAIDepthPlates = false
+    /// AI 3D as 3D Gaussians made by Compute Assist (SHARP, visionOS): when set, it is what AI 3D
+    /// shows, and no depth map is made on the device.
+    var aiSplatScene: GaussianSplatScene? = nil
 
     // MARK: - Visual Adjustments State
 
