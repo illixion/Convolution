@@ -1554,8 +1554,7 @@ struct PhotoDisplayView: View {
         let userScale = model.desiredViewingMode == .spatial3DImmersive
             ? model.currentAdjustments.immersiveScale
             : model.currentAdjustments.scale
-        let scale = fit * Float(userScale)
-        entity.scale = SIMD3<Float>(scale, scale, model.spatial3DDepthScale(userScale: Float(userScale)))
+        entity.scale = model.spatial3DScale(fit: fit, userScale: Float(userScale))
         // Behind the HUD's controls and its tap plane (5 mm back), which the
         // picture's depth otherwise covered.
         entity.position = SIMD3<Float>(0, 0, -hudSpatialRecess)
@@ -1777,11 +1776,7 @@ struct PhotoDisplayView: View {
         let userScale = windowModel.desiredViewingMode == .spatial3DImmersive
             ? windowModel.currentAdjustments.immersiveScale
             : windowModel.currentAdjustments.scale
-        let scale = fit * Float(userScale)
-
-        windowModel.contentEntity.scale = SIMD3<Float>(
-            scale, scale, windowModel.spatial3DDepthScale(userScale: Float(userScale))
-        )
+        windowModel.contentEntity.scale = windowModel.spatial3DScale(fit: fit, userScale: Float(userScale))
     }
 
     /// Match the input plane to the current window bounds for hit-testing.
