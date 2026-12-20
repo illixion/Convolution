@@ -79,6 +79,11 @@ struct HypnosApp: App {
         // HDR photos decode off the main actor to the screen's headroom,
         // which is read on it: once now, then by every photo view.
         RAVEDisplayHeadroom.refresh()
+        #if os(visionOS)
+        // Compile and cache the Gaussian splat ShaderGraphMaterial ahead of first photo open
+        // so the first AI 3D splat view doesn't stall or flash while the USDA material compiles.
+        RAVESplatPhotoView.prewarm()
+        #endif
         // Reconnects downloads that ran while the app was closed.
         LibraryDownloads.shared.start()
         MusicService.shared.jellyfinBackendProvider = { LibraryService.makeMusicBackend() }

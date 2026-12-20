@@ -982,7 +982,7 @@ struct PhotoDisplayView: View {
                 contentID: windowModel.imageURL,
                 cornerRadius: appModel.photoCornerRadius,
                 depthScale: Float(DebugTunables.number("ai3d.splatDepth", 1.5, range: 0.25 ... 4)),
-                budget: Int(DebugTunables.number("ai3d.splatBudget", 0, range: 0 ... 1_000_000, step: 25_000, label: "AI 3D splats: keep the most important N (0 = all)")),
+                budget: Int(DebugTunables.number("ai3d.splatBudget", 150_000, range: 0 ... 1_000_000, step: 25_000, label: "AI 3D splats: target budget after merge (0 = raw)")),
                 onReady: { windowModel.aiDepthPresentationReady = true }
             )
             .aspectRatio(windowModel.imageAspectRatio, contentMode: .fit)
