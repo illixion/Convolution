@@ -1924,7 +1924,10 @@ struct PhotoHUDBarControls: View {
 
     var body: some View {
         HStack(spacing: 20) {
-            PhotoHUDOpacitySlider(model: model)
+            // Raw Splat ignores opacity (single-pass splat), so no slider.
+            if !(model.is3DMode && model.isRawSplatMode) {
+                PhotoHUDOpacitySlider(model: model)
+            }
             HStack(spacing: 8) {
                 Image(systemName: "scope")
                     .foregroundStyle(.secondary)

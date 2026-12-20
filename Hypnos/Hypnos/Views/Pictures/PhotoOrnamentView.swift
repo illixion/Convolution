@@ -626,6 +626,8 @@ struct PhotoOrnamentView<ExtraMenuItems: View>: View {
                 // image is on screen (animated images don't use the
                 // sharpen shader path either).
                 showSharpen: !windowModel.is3DMode && !windowModel.isAnimatedImage,
+                // Raw Splat ignores opacity (single-pass splat), so no slider.
+                showOpacity: !(windowModel.is3DMode && windowModel.isRawSplatMode),
                 // "Distance" for spatial-3D photos, persisted separately for the
                 // two context-menu modes: regular 3D (.spatial3D) vs portal
                 // Immersive 3D (.spatial3DImmersive). Bind to whichever is active.

@@ -43,6 +43,11 @@ struct VisualAdjustmentsPopover: View {
     /// stays available — it still affects 2D windows elsewhere.
     var showSharpen: Bool = true
 
+    /// Raw Splat 3D draws its splat in a single pass that ignores opacity
+    /// (the renderer has no fading variant for it), so the per-image slider
+    /// is hidden there rather than doing nothing.
+    var showOpacity: Bool = true
+
     /// When set (spatial-3D photo), shows a "Distance" slider bound to it. The
     /// caller supplies the mode-appropriate value (windowed vs immersive) so the
     /// two are persisted separately.
@@ -230,13 +235,15 @@ struct VisualAdjustmentsPopover: View {
                 )
             }
 
-            adjustmentSlider(
-                label: "Opacity",
-                value: $currentAdjustments.opacity,
-                range: 0.01...1.0,
-                defaultValue: 1.0,
-                linear: true
-            )
+            if showOpacity {
+                adjustmentSlider(
+                    label: "Opacity",
+                    value: $currentAdjustments.opacity,
+                    range: 0.01...1.0,
+                    defaultValue: 1.0,
+                    linear: true
+                )
+            }
 
             if let scale3D {
                 adjustmentSlider(
