@@ -590,10 +590,15 @@ final class PrivateSpatial3DTuningStore {
            component.__privateGetLockMeshAspect() != v {
             component.__privateSetLockMeshAspect(v); changed = true
         }
-        if let v = s.sceneRepositionMode,
-           PrivateIPCSymbol.isAvailable(PrivateIPCSymbol.repositionModeSet),
-           component.privateSceneRepositionModeRaw != v.rawValue {
-            component.privateSetSceneRepositionMode(v); changed = true
+        // Raw Splat keeps the static portal: with the stock mode, moving the
+        // window re-framed a splat pulled forward (Bring Closer) or scaled
+        // (Distance), flattening it to flat stereo or zooming in (device,
+        // 2026-12-20). Leaving Raw Splat puts the stock mode back, unless
+        // Settings chose one.
+        let reposition = s.sceneRepositionMode ?? (rawSplat ? .alignToHeadPosition : .alignToViewDepth)
+        if PrivateIPCSymbol.isAvailable(PrivateIPCSymbol.repositionModeSet),
+           component.privateSceneRepositionModeRaw != reposition.rawValue {
+            component.privateSetSceneRepositionMode(reposition); changed = true
         }
         return changed
     }
