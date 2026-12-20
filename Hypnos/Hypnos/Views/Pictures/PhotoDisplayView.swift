@@ -976,13 +976,20 @@ struct PhotoDisplayView: View {
     @ViewBuilder
     private var aiDepthLayer: some View {
         if windowModel.isAIDepthMode, !windowModel.is3DMode, let splats = windowModel.aiSplatScene {
-            // Compute Assist's 3D Gaussians (SHARP): real geometry behind the glass, head-tracked.
+            // Compute Assist's 3D Gaussians (SHARP), layered behind an opaque full-res depth-displaced
+            // photo mesh in hybrid modes for native sharpness + 3D disocclusion fill.
+            let splatModeRaw = Int(DebugTunables.number("ai3d.splatMode", 0, range: 0 ... 2, step: 1,
+                                                        label: "AI 3D splat mode (0=Hybrid DAv2, 1=Hybrid SHARP, 2=Splats)"))
             RAVESplatPhotoView(
                 scene: splats,
                 contentID: windowModel.imageURL,
+                frontImage: windowModel.aiDepthSource,
+                frontHeadroom: windowModel.aiDepthHeadroom,
+                frontDepth: windowModel.aiDepthMap,
+                mode: RAVESplatPresentationMode(rawValue: splatModeRaw) ?? .hybridDepthMap,
                 cornerRadius: appModel.photoCornerRadius,
                 depthScale: Float(DebugTunables.number("ai3d.splatDepth", 1.5, range: 0.25 ... 4)),
-                budget: Int(DebugTunables.number("ai3d.splatBudget", 150_000, range: 0 ... 1_000_000, step: 25_000, label: "AI 3D splats: target budget after merge (0 = raw)")),
+                budget: Int(DebugTunables.number("ai3d.splatBudget", 220_000, range: 0 ... 1_000_000, step: 25_000, label: "AI 3D splats: target budget after merge (0 = raw)")),
                 onReady: { windowModel.aiDepthPresentationReady = true }
             )
             .aspectRatio(windowModel.imageAspectRatio, contentMode: .fit)

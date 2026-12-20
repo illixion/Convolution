@@ -109,12 +109,37 @@ extension PhotoWindowModel {
             }.value
             guard !Task.isCancelled, self.imageURL == url, let decoded else { return false }
             #if os(visionOS)
-            // Compute Assist's 3D Gaussians when a host can make them; the device's own depth otherwise.
-            if Self.usesComputeAssistSplats, let scene = await Self.computeAssistSplats(for: data, key: url.absoluteString) {
+            // Compute Assist's 3D Gaussians when a host can make them; infer the front depth map
+            // in parallel so hybrid mode gets crisp DAv2/DepthPro2 silhouettes with zero added latency
+            // (and fallback to device depth is instant if Compute Assist returns nil).
+            if Self.usesComputeAssistSplats {
+                let source = decoded.image
+                async let splatResult = Self.computeAssistSplats(for: data, key: url.absoluteString)
+                async let depthResult = RAVEStillDepthEstimator.shared.depth(for: source, photoQuality: true)
+                let (scene, map) = await (splatResult, depthResult)
                 guard !Task.isCancelled, self.imageURL == url else { return false }
-                self.aiDepthPresentationReady = false
-                self.aiSplatScene = scene
-                return true
+                if let scene {
+                    self.aiDepthSourceDimension = target
+                    self.aiDepthPresentationReady = false
+                    self.aiDepthSource = source
+                    self.aiDepthHeadroom = decoded.headroom
+                    self.aiDepthMap = map
+                    self.aiSplatScene = scene
+                    return true
+                }
+                if let map {
+                    self.aiDepthSourceDimension = target
+                    self.aiDepthPresentationReady = false
+                    self.aiDepthSource = source
+                    self.aiDepthHeadroom = decoded.headroom
+                    self.aiDepthMap = map
+                    if Self.usesAIPlates {
+                        await self.buildAIDepthPlates(source: source, map: map, url: url)
+                    }
+                    return true
+                }
+                AppLogger.photoWindow.warning("AI 3D has no depth for this image")
+                return false
             }
             guard !Task.isCancelled, self.imageURL == url else { return false }
             #endif
