@@ -36,6 +36,7 @@ class ConvertCheck(private val context: Context, private val report: (JSONObject
             try {
                 inputs[0].writeFloat(DepthModelBuilder.testInput(skeleton))
                 compiled.run(inputs, outputs)
+                outputs[0].readFloat()   // run() returns before the GPU is done; the read waits for it
                 started = SystemClock.elapsedRealtimeNanos()
                 compiled.run(inputs, outputs)
                 val depth = outputs[0].readFloat()
