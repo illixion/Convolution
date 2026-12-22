@@ -6,7 +6,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import com.illixion.convolution.R
-import com.illixion.convolution.data.StreamQuality
 import com.illixion.convolution.ui.components.Banner
 import com.illixion.convolution.ui.components.QualityBanner
 import com.illixion.convolution.ui.components.stepDownToSay
@@ -42,7 +41,7 @@ fun PlayerBanners(
         now != null && (now.proposal != null || stepDownToSay(events, state.dismissedStep.value) != null) ->
             QualityBanner(events, now.proposal, onAccept = callbacks.playback::acceptQualityProposal,
                 onReject = callbacks.playback::dismissQualityProposal,
-                onRestore = { quality: StreamQuality -> callbacks.playback.selectQuality(quality) },
+                onRestore = callbacks::restoreQuality,
                 modifier = modifier, dismissedAt = state.dismissedStep)
         else -> otherwise()
     }

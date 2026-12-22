@@ -63,7 +63,8 @@ fun ColumnScope.PlayerPanelContent(panel: PlayerPanel, state: PlayerViewState, c
 @Composable
 private fun ColumnScope.AudioPanel(state: PlayerViewState, callbacks: PlayerCallbacks) {
     val now = state.now ?: return
-    TrackPicker(audioTracksUi(now.audioTracks, now.audioIndex), callbacks.playback::selectAudio,
+    val tracks = audioTracksUi(now.audioTracks, now.audioIndex).map { it.copy(name = plainName(it.name)) }
+    TrackPicker(tracks, callbacks.playback::selectAudio,
         extra = { ui -> now.audioTracks.firstOrNull { it.index == ui.index }?.let { audioDetails(it) } })
 }
 

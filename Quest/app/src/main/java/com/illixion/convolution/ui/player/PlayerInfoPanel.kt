@@ -73,8 +73,13 @@ private fun fileLines(info: MediaInfo?, state: PlayerViewState): List<String> {
     val lines = mutableListOf<String>()
     listOf(
         info.container.uppercase(Locale.ROOT),
-        if (info.sizeBytes > 0) stringResource(R.string.player_size_gb,
-            String.format(Locale.ROOT, "%.1f", info.sizeBytes / 1e9)) else "",
+        when {
+            info.sizeBytes >= 100_000_000 -> stringResource(R.string.player_size_gb,
+                String.format(Locale.ROOT, "%.1f", info.sizeBytes / 1e9))
+            info.sizeBytes > 0 -> stringResource(R.string.player_size_mb,
+                String.format(Locale.ROOT, "%.1f", info.sizeBytes / 1e6))
+            else -> ""
+        },
         if (info.bitrate > 0) stringResource(R.string.player_mbps,
             String.format(Locale.ROOT, "%.1f", info.bitrate / 1e6)) else "",
     ).filter(String::isNotEmpty).joinToString(" · ").takeIf { it.isNotEmpty() }?.let(lines::add)
@@ -98,7 +103,8 @@ private fun pictureLine(video: SourceVideo): String = listOf(
 private fun trackLine(track: AudioTrack, selected: Boolean): String {
     val details = listOf(
         codecText(track.codec),
-        track.profile,
+        // A branded profile only repeats the codec and the object audio said here.
+        track.profile.takeIf { plainName(it) == it }.orEmpty(),
         channelsText(track.layout, track.channels),
         if (track.sampleRate > 0) stringResource(R.string.player_khz, (track.sampleRate / 1000.0).let {
             if (it % 1.0 == 0.0) it.toInt().toString() else it.toString() }) else "",
@@ -106,7 +112,8 @@ private fun trackLine(track: AudioTrack, selected: Boolean): String {
         if (track.spatialFormat != null) stringResource(R.string.common_object_audio) else "",
         if (selected) stringResource(R.string.player_selected) else "",
     ).filter(String::isNotEmpty).joinToString(" · ")
-    return listOf(track.language.ifEmpty { track.name }, details).filter(String::isNotEmpty).joinToString(": ")
+    // "und" is the container saying it doesn't know.
+    return listOf(track.language.takeIf { it != "und" }.orEmpty(), details).filter(String::isNotEmpty).joinToString(": ")
 }
 
 /** What the server says it is doing with this stream. */

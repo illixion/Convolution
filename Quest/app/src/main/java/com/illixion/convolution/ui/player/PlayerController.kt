@@ -98,6 +98,8 @@ interface PlayerCallbacks {
     fun playNext()
     fun cancelUpNext()
     fun dismissMessage(id: Long)
+    /** "Back to original" on a step-down banner. */
+    fun restoreQuality(quality: StreamQuality)
     /** Debug builds: show the step-down banner without a stall. */
     fun debugStall()
 }
@@ -137,6 +139,11 @@ class PlayerController(
     override fun open(panel: PlayerPanel) { this.panel = panel }
     override fun closePanel() { panel = null }
     override fun dismissMessage(id: Long) = PlayerMessages.dismiss(id)
+
+    override fun restoreQuality(quality: StreamQuality) {
+        fakeStall = null
+        playback.selectQuality(quality)
+    }
 
     override fun debugStall() {
         if (!BuildConfig.DEBUG) return
@@ -285,8 +292,10 @@ class PlayerController(
             val current = item ?: return@LaunchedEffect
             if (signedIn && !offline) nextEpisode = findNext(current)
         }
-        val due = nextEpisode != null && now?.error == null && dismissedNext != nextEpisode?.id &&
-            upNextDue(skip?.kind, position, duration)
+        val offered = nextEpisode != null && now?.error == null && dismissedNext != nextEpisode?.id
+        val ended = atEnd(position, duration) && paused
+        // A short episode with no marked credits has no "last seconds"; the end itself still offers it.
+        val due = offered && (ended || upNextDue(skip?.kind, position, duration))
         // Credits count down only where they are marked: without marks nothing is cut short.
         val counting = due && stored.playNextEpisode && !paused && skip?.kind == "outro"
         LaunchedEffect(counting) {
@@ -302,9 +311,8 @@ class PlayerController(
             }
             playNext()
         }
-        val ended = atEnd(position, duration) && paused
-        LaunchedEffect(ended, due) {
-            if (ended && due && stored.playNextEpisode) playNext()
+        LaunchedEffect(ended, offered) {
+            if (ended && offered && stored.playNextEpisode) playNext()
         }
 
         val chapters = now?.chapters.orEmpty()

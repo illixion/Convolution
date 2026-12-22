@@ -196,6 +196,17 @@ fun subtitleRows(tracks: List<SubtitleTrack>, selected: Int, offline: Boolean): 
     })
 }
 
+private val TRADEMARKS = listOf(
+    Regex("""(?i)\bdolby\s*digital\s*(plus\b|\+)""") to "E-AC-3",
+    Regex("""(?i)\bdolby\s*digital\b""") to "AC-3",
+    Regex("""(?i)\b(dolby\s*)?atmos\b""") to "object audio",
+    Regex("""(?i)\bdolby\s*vision\b""") to "DV",
+    Regex("""(?i)\bdolby\b\s*""") to "",
+)
+
+/** A server's name for a track without the trademarks the app never shows; what they name stays. */
+fun plainName(name: String): String = TRADEMARKS.fold(name) { text, (mark, plain) -> mark.replace(text, plain) }.trim()
+
 /** The subtitle track of [tracks] to carry over to the next episode, or -1 for none. */
 fun carriedSubtitle(current: List<SubtitleTrack>, selected: Int, tracks: List<SubtitleTrack>): Int {
     val language = current.firstOrNull { it.index == selected }?.language ?: return -1

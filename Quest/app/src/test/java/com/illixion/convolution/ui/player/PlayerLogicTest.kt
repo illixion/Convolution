@@ -139,4 +139,12 @@ class PlayerLogicTest {
         assertEquals(-1, carriedSubtitle(current, -1, next))
         assertEquals(-1, carriedSubtitle(current, 2, listOf(sub(7, "en", true))))
     }
+
+    @Test
+    fun serverTrackNamesLoseTheirTrademarks() {
+        assertEquals("TrueHD + object audio - 7.1 - Default", plainName("Dolby TrueHD + Dolby Atmos - 7.1 - Default"))
+        assertEquals("E-AC-3 + object audio - 5.1", plainName("Dolby Digital Plus + Dolby Atmos - 5.1"))
+        assertEquals("AC-3 5.1", plainName("Dolby Digital 5.1"))
+        assertEquals("DTS-HD MA 5.1", plainName("DTS-HD MA 5.1"))
+    }
 }

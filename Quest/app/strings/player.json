@@ -1019,6 +1019,23 @@
       }
     }
   },
+  "player_size_mb": {
+    "en": "{size} MB",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "{size} MB"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "{size} MB"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "{size} МБ"
+      }
+    }
+  },
   "player_size_medium": {
     "en": "Medium",
     "translations": {
