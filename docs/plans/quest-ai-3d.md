@@ -1,7 +1,7 @@
 # Quest AI 3D plan (photos and video)
 
-Status: 2026-12-22. **M1 and M3 are built** (see [Photo depth in the app](#photo-depth-in-the-app)); they have
-not run on a headset yet. Measured on a Quest 3 (SXR2230P, build 53145330026600520) and an M2 Max Mac. No Quest 2 or
+Status: 2026-12-22. **M1 and M3 are built** (see [Photo depth in the app](#photo-depth-in-the-app)); they ran in
+the Meta Spatial Simulator but not on a headset yet. Measured on a Quest 3 (SXR2230P, build 53145330026600520) and an M2 Max Mac. No Quest 2 or
 3S was available. The user decided the same day that the app hosts no model files (see Model files) and that
 about 30 % battery an hour is acceptable for now. Read with [quest-av-fidelity.md](quest-av-fidelity.md) (track A),
 [quest-ui-redesign.md](quest-ui-redesign.md) §6, [analysis-workers.md](analysis-workers.md) and
@@ -65,7 +65,7 @@ target. Video decode, the Spatial SDK compositor and audio were **not** running.
 
 ### Why the earlier GPU attempts failed, and what fixed it
 
-The app uses the legacy TFLite 2.16.1 GPU delegate, which rejects the ViT's 3-D tensors
+The app used the legacy TFLite 2.16.1 GPU delegate, which rejects the ViT's 3-D tensors
 (`CONCATENATION: Expected a 4D tensor … got 1x1x384`; the Qualcomm export: `Unrecognized Write selector`).
 LiteRT 2.x's GPU accelerator runs **both unmodified exports correctly** (checked on Metal; the community one also
 on Adreno). So photos need a runtime change, not a new model.
@@ -208,6 +208,12 @@ Built (2026-12-22, M1 and M3):
   again; damaged weights are deleted and offered again.
 - A DEBUG build downloads from the address in `files/ai3d/model-url` when that file exists (a copy of the same
   file on a local server, for simulator tests); size and checksum still apply.
+- In the simulator (2026-12-22, the debug APK): download, build and self-test (correlation 0.9999999999995) of all
+  three photo sizes (build 0.4 to 0.8 s), depth in 1.1 to 2.4 s on the CPU, a stereo frame, the cache on going
+  back, and the failed-download message. Its GPU cannot compile the model (no OpenCL, and its OpenGL reports a
+  0-byte allocation limit), so this exercised the CPU fallback only. LiteRT does load and register
+  `libLiteRtClGlAccelerator.so` from the APK with native libraries left unextracted, so the app needs no legacy
+  packaging.
 
 ### API for screens
 
@@ -238,6 +244,8 @@ PhotoDepth.MODEL_BYTES, PhotoDepth.MODEL_CREDIT
 ## Milestones
 
 ### M1: photos on the GPU (small)
+
+**Built; the headset run is what is left.**
 
 - New module `Quest/depth`, an Android library in **Java only**, with `implementation`
   `com.google.ai.edge.litert:litert:2.5.0` and `litert-gpu:2.5.0`. LiteRT 2.5.0 carries Kotlin 2.4 metadata and
@@ -280,6 +288,8 @@ Wiring, in order (names as on `main` at 1840a294):
    then a headset run.
 
 ### M3: better photo depth (small)
+
+**Built; comparing depth quality on real photos on the headset is what is left.**
 
 Pick the input by the picture's shape (518×294 wide, 686×518, 518×686 tall) with a letterbox instead of today's
 stretch to 686×518. No new download: each size is built from the same weights.
