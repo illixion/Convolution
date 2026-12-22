@@ -16,17 +16,19 @@ import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 
 @Composable
-internal fun StereoPhoto(photo: Bitmap, depth: PhotoDepthMap?, visible: Boolean, onRendered: (Boolean) -> Unit) {
+internal fun StereoPhoto(photo: Bitmap, depth: PhotoDepthMap?, visible: Boolean, onRendered: (Boolean) -> Unit,
+                         maxEyeSide: Int = 1536) {
     val rendered = rememberUpdatedState(onRendered)
     AndroidView(
         modifier = Modifier.aspectRatio(photo.width.toFloat() / photo.height),
-        factory = { context -> StereoPhotoView(context, photo) { okay -> rendered.value(okay) } },
+        factory = { context -> StereoPhotoView(context, photo, maxEyeSide) { okay -> rendered.value(okay) } },
         update = { view -> view.showDepth(depth, visible) },
     )
 }
 
 /** Retains the compositor surface across 2D/3D switches for the same photo. */
-private class StereoPhotoView(context: Context, photo: Bitmap, report: (Boolean) -> Unit) : GLSurfaceView(context) {
+private class StereoPhotoView(context: Context, photo: Bitmap, maxEyeSide: Int, report: (Boolean) -> Unit) :
+    GLSurfaceView(context) {
     private var lastDepth: PhotoDepthMap? = null
     private val renderer = StereoPhotoRenderer(context, photo) { depth, okay ->
         post { if (lastDepth === depth) report(okay) }
@@ -37,7 +39,7 @@ private class StereoPhotoView(context: Context, photo: Bitmap, report: (Boolean)
         setEGLContextClientVersion(3)
         setEGLConfigChooser(8, 8, 8, 8, 16, 0)
         WindowStereo.apply(this, 1)
-        val scale = minOf(1f, 1536f / maxOf(photo.width, photo.height))
+        val scale = minOf(1f, maxEyeSide.toFloat() / maxOf(photo.width, photo.height))
         holder.setFixedSize(2 * (photo.width * scale).toInt().coerceAtLeast(1),
             (photo.height * scale).toInt().coerceAtLeast(1))
         setRenderer(renderer)

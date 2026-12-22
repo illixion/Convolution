@@ -64,6 +64,7 @@ class NavigationTest {
             Page.Browse("search"), Page.Detail("d"), Page.Series("s"), Page.Collection("c"),
             Page.AlbumPictures("7", "Summer \"2024\""),
             Page.Viewer(StashQuery("cat", "7", StashSort.entries.last(), false), "42", true),
+            Page.Viewer(StashQuery(), "43", ai3d = true),
             Page.SettingsSection("about"), Page.StashSetup, Page.DeviceSetup, Page.ComponentGallery,
         )
         val state = pages.fold(start.select(Destination.Albums)) { built, page -> built.push(page) }

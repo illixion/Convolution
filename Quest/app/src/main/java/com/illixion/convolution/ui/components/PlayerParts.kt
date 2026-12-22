@@ -105,8 +105,13 @@ fun Ai3dControl(
     stereoSource: Boolean = false,
     /** False where the source can only be shown in 3D, so 2D is not offered. */
     flatEnabled: Boolean = true,
+    /**
+     * Whether the download question is open. A host that hides its controls holds
+     * this, so it can keep them while the question is up, or ask it at once.
+     */
+    asking: MutableState<Boolean> = rememberSaveable { mutableStateOf(false) },
 ) {
-    var asking by rememberSaveable { mutableStateOf(false) }
+    var asked by asking
     val state = ai3d.state
     val on = if (stereoSource) ai3d.wanted else ai3d.wanted && state is Ai3dState.Ready
     val unavailable = !stereoSource && state is Ai3dState.Unavailable
@@ -118,7 +123,7 @@ fun Ai3dControl(
                 style = if (!on) ButtonStyle.Primary else ButtonStyle.Secondary, modifier = Modifier.testTag("ai3d-off"))
             LabelButton(label = label, enabled = !unavailable, modifier = Modifier.testTag("ai3d-on"),
                 style = if (on) ButtonStyle.Primary else ButtonStyle.Secondary,
-                onClick = { if (!stereoSource && state is Ai3dState.NeedsModel) asking = true else onSelect(true) })
+                onClick = { if (!stereoSource && state is Ai3dState.NeedsModel) asked = true else onSelect(true) })
         }
         note?.let {
             Text(it, style = UiSetTheme.typography.bodySmall,
@@ -141,13 +146,13 @@ fun Ai3dControl(
             Ai3dState.Available, is Ai3dState.Ready -> Unit
         }
     }
-    if (asking && state is Ai3dState.NeedsModel) {
+    if (asked && state is Ai3dState.NeedsModel) {
         ConfirmDialog(
             title = stringResource(R.string.common_download_model_title),
             message = stringResource(R.string.common_download_model_message, (state.bytes / (1024 * 1024)).toString()),
             confirmLabel = stringResource(R.string.common_download),
-            onConfirm = { asking = false; onSelect(true) },
-            onDismiss = { asking = false })
+            onConfirm = { asked = false; onSelect(true) },
+            onDismiss = { asked = false })
     }
 }
 

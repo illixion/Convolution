@@ -1,18 +1,35 @@
 {
-  "viewer_3d_unavailable": {
-    "en": "AI 3D unavailable. Showing 2D.",
+  "viewer_adjust_blocked": {
+    "en": "2D only",
     "translations": {
       "de": {
         "state": "translated",
-        "value": "AI 3D ist nicht verfügbar. Das Bild wird in 2D angezeigt."
+        "value": "Nur 2D"
       },
       "ja": {
         "state": "translated",
-        "value": "AI 3Dを利用できないため、2Dで表示しています。"
+        "value": "2Dのみ"
       },
       "ru": {
         "state": "translated",
-        "value": "AI 3D недоступно. Изображение показано в 2D."
+        "value": "Только 2D"
+      }
+    }
+  },
+  "viewer_adjust_blocked_reason": {
+    "en": "Adjustments apply to 2D pictures. Turn off AI 3D to use them.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Anpassungen gelten für 2D-Bilder. Schalte AI 3D aus, um sie zu nutzen."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "調整は2Dの写真に適用されます。使うにはAI 3Dをオフにしてください。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Коррекция действует только в 2D. Отключите AI 3D, чтобы ею пользоваться."
       }
     }
   },
@@ -69,12 +86,114 @@
       }
     }
   },
-  "viewer_interval": {
-    "en": "{seconds} s per photo",
+  "viewer_date": {
+    "en": "Date",
     "translations": {
       "de": {
         "state": "translated",
-        "value": "{seconds} s pro Foto"
+        "value": "Datum"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "日付"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Дата"
+      }
+    }
+  },
+  "viewer_debug_state": {
+    "en": "Debug: AI 3D state",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Debug: AI-3D-Status"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "デバッグ：AI 3Dの状態"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Отладка: состояние AI 3D"
+      }
+    }
+  },
+  "viewer_decoded": {
+    "en": "Shown at {width} × {height}, reduced to fit this headset",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Angezeigt in {width} × {height}, für dieses Headset verkleinert"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "このヘッドセット向けに{width} × {height}へ縮小して表示"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Показано в {width} × {height}: уменьшено для этой гарнитуры"
+      }
+    }
+  },
+  "viewer_dimensions": {
+    "en": "{width} × {height}",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "{width} × {height}"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "{width} × {height}"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "{width} × {height}"
+      }
+    }
+  },
+  "viewer_empty": {
+    "en": "No pictures to show",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Keine Bilder vorhanden"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "表示する写真がありません"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Нет картинок"
+      }
+    }
+  },
+  "viewer_info": {
+    "en": "Info",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Info"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "情報"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Сведения"
+      }
+    }
+  },
+  "viewer_interval": {
+    "en": "{seconds} s per picture",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "{seconds} s pro Bild"
       },
       "ja": {
         "state": "translated",
@@ -82,7 +201,7 @@
       },
       "ru": {
         "state": "translated",
-        "value": "{seconds} с на фото"
+        "value": "{seconds} с на картинку"
       }
     }
   },
@@ -120,6 +239,261 @@
       }
     }
   },
+  "viewer_mark_model": {
+    "en": "AI 3D needs its model",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "AI 3D braucht sein Modell"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "AI 3Dにはモデルが必要です"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Для AI 3D нужна модель"
+      }
+    }
+  },
+  "viewer_mark_preparing": {
+    "en": "Preparing 3D",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "3D wird vorbereitet"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "3Dを準備中"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Подготовка 3D"
+      }
+    }
+  },
+  "viewer_mark_unavailable": {
+    "en": "3D unavailable: {reason}",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "3D nicht verfügbar: {reason}"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "3Dを利用できません：{reason}"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "3D недоступно: {reason}"
+      }
+    }
+  },
+  "viewer_model_download": {
+    "en": "Download model",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Modell laden"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "モデルをダウンロード"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Загрузить модель"
+      }
+    }
+  },
+  "viewer_model_installed": {
+    "en": "Downloaded, {size}",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Geladen, {size}"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "ダウンロード済み（{size}）"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Загружена, {size}"
+      }
+    }
+  },
+  "viewer_model_missing": {
+    "en": "Not downloaded, {size}",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Nicht geladen, {size}"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "未ダウンロード（{size}）"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Не загружена, {size}"
+      }
+    }
+  },
+  "viewer_model_name": {
+    "en": "Depth model",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Tiefenmodell"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "深度モデル"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Модель глубины"
+      }
+    }
+  },
+  "viewer_model_privacy_title": {
+    "en": "Privacy",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Datenschutz"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "プライバシー"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Конфиденциальность"
+      }
+    }
+  },
+  "viewer_model_private": {
+    "en": "Depth is estimated on this headset. Pictures never leave it.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Die Tiefe wird auf diesem Headset geschätzt. Bilder verlassen es nicht."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "深度はこのヘッドセット上で推定します。写真が外に送られることはありません。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Глубина вычисляется на гарнитуре. Картинки её не покидают."
+      }
+    }
+  },
+  "viewer_model_remove": {
+    "en": "Remove model",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Modell entfernen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "モデルを削除"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Удалить модель"
+      }
+    }
+  },
+  "viewer_model_remove_message": {
+    "en": "AI 3D asks to download it again the next time you use it.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "AI 3D fragt beim nächsten Mal, ob es erneut geladen werden soll."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "次にAI 3Dを使うときに、もう一度ダウンロードするか確認します。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "При следующем использовании AI 3D предложит загрузить её снова."
+      }
+    }
+  },
+  "viewer_model_remove_title": {
+    "en": "Remove the AI 3D model?",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "AI-3D-Modell entfernen?"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "AI 3Dモデルを削除しますか？"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Удалить модель AI 3D?"
+      }
+    }
+  },
+  "viewer_model_title": {
+    "en": "AI 3D model",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "AI-3D-Modell"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "AI 3Dモデル"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Модель AI 3D"
+      }
+    }
+  },
+  "viewer_more": {
+    "en": "More",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Mehr"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "その他"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Ещё"
+      }
+    }
+  },
+  "viewer_name": {
+    "en": "Name",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Name"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "名前"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Название"
+      }
+    }
+  },
   "viewer_next": {
     "en": "Next",
     "translations": {
@@ -134,23 +508,6 @@
       "ru": {
         "state": "translated",
         "value": "Следующее"
-      }
-    }
-  },
-  "viewer_pause_slideshow": {
-    "en": "Pause slideshow",
-    "translations": {
-      "de": {
-        "state": "translated",
-        "value": "Diashow pausieren"
-      },
-      "ja": {
-        "state": "translated",
-        "value": "スライドショーを一時停止"
-      },
-      "ru": {
-        "state": "translated",
-        "value": "Приостановить слайд-шоу"
       }
     }
   },
@@ -171,23 +528,6 @@
       }
     }
   },
-  "viewer_play_slideshow": {
-    "en": "Play slideshow",
-    "translations": {
-      "de": {
-        "state": "translated",
-        "value": "Diashow starten"
-      },
-      "ja": {
-        "state": "translated",
-        "value": "スライドショーを再生"
-      },
-      "ru": {
-        "state": "translated",
-        "value": "Запустить слайд-шоу"
-      }
-    }
-  },
   "viewer_position": {
     "en": "{index} of {total}",
     "translations": {
@@ -205,40 +545,6 @@
       }
     }
   },
-  "viewer_preparing_3d": {
-    "en": "Preparing AI 3D…",
-    "translations": {
-      "de": {
-        "state": "translated",
-        "value": "AI 3D wird vorbereitet …"
-      },
-      "ja": {
-        "state": "translated",
-        "value": "AI 3Dを準備中…"
-      },
-      "ru": {
-        "state": "translated",
-        "value": "Подготовка AI 3D…"
-      }
-    }
-  },
-  "viewer_preparing_model": {
-    "en": "Preparing AI 3D model…",
-    "translations": {
-      "de": {
-        "state": "translated",
-        "value": "AI 3D-Modell wird vorbereitet …"
-      },
-      "ja": {
-        "state": "translated",
-        "value": "AI 3Dモデルを準備中…"
-      },
-      "ru": {
-        "state": "translated",
-        "value": "Подготовка модели AI 3D…"
-      }
-    }
-  },
   "viewer_previous": {
     "en": "Previous",
     "translations": {
@@ -253,6 +559,40 @@
       "ru": {
         "state": "translated",
         "value": "Предыдущее"
+      }
+    }
+  },
+  "viewer_processor_cpu": {
+    "en": "Depth is estimated on the CPU, which is slower, because the graphics processor couldn't run it.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Die Tiefe wird auf der CPU geschätzt, weil der Grafikprozessor das nicht konnte. Das ist langsamer."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "GPUで実行できなかったため、CPUで深度を推定しています（低速です）。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Глубина вычисляется на CPU, потому что графический процессор не справился: это медленнее."
+      }
+    }
+  },
+  "viewer_processor_gpu": {
+    "en": "Depth is estimated on the graphics processor.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Die Tiefe wird auf dem Grafikprozessor geschätzt."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "GPUで深度を推定しています。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Глубина вычисляется на графическом процессоре."
       }
     }
   },
@@ -305,6 +645,91 @@
       "ru": {
         "state": "translated",
         "value": "{seconds} с"
+      }
+    }
+  },
+  "viewer_size": {
+    "en": "Size",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Größe"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "サイズ"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Размер"
+      }
+    }
+  },
+  "viewer_slideshow": {
+    "en": "Slideshow",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Diashow"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "スライドショー"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Слайд-шоу"
+      }
+    }
+  },
+  "viewer_source": {
+    "en": "Source",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Quelle"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "提供元"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Источник"
+      }
+    }
+  },
+  "viewer_source_stash": {
+    "en": "Stash, {server}",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Stash, {server}"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "Stash（{server}）"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Stash, {server}"
+      }
+    }
+  },
+  "viewer_untitled": {
+    "en": "Untitled",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Ohne Titel"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "無題"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Без названия"
       }
     }
   }
