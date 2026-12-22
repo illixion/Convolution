@@ -8,6 +8,8 @@ import com.illixion.convolution.data.MediaInfo
 import com.illixion.convolution.data.NowPlayingState
 import com.illixion.convolution.data.PlaybackInfoDisplay
 import com.illixion.convolution.data.PlaybackNote
+import com.illixion.convolution.data.QualityEvent
+import com.illixion.convolution.data.QualityReason
 import com.illixion.convolution.data.Severity
 import com.illixion.convolution.data.StreamMethod
 import com.illixion.convolution.data.StreamQuality
@@ -120,7 +122,13 @@ data class ChipFacts(
     val videoCodec: String,
     val audioCodec: String,
     val audioChannels: Int,
+    /** The level playing is one a stall forced. */
+    val stalled: Boolean = false,
 )
+
+/** Whether [quality] is where a stall put it, rather than a level picked since. */
+fun steppedByStall(events: List<QualityEvent>, quality: StreamQuality): Boolean =
+    events.lastOrNull()?.let { it.applied && it.reason == QualityReason.Stalled && it.to == quality } == true
 
 /** The decoder's size once it has shown a frame, else what was asked for. */
 fun chipFacts(now: NowPlayingState, decoded: DecodedPicture?, info: MediaInfo?): ChipFacts {
@@ -138,6 +146,7 @@ fun chipFacts(now: NowPlayingState, decoded: DecodedPicture?, info: MediaInfo?):
         videoCodec = sent.videoCodec,
         audioCodec = sent.audioCodec,
         audioChannels = sent.audioChannels,
+        stalled = steppedByStall(now.events, now.quality),
     )
 }
 

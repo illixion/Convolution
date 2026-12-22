@@ -7,6 +7,8 @@ import com.illixion.convolution.data.LevelPlan
 import com.illixion.convolution.data.LibraryItem
 import com.illixion.convolution.data.PlaybackInfoDisplay
 import com.illixion.convolution.data.PlaybackNote
+import com.illixion.convolution.data.QualityEvent
+import com.illixion.convolution.data.QualityReason
 import com.illixion.convolution.data.Severity
 import com.illixion.convolution.data.StreamInfo
 import com.illixion.convolution.data.StreamMethod
@@ -146,5 +148,14 @@ class PlayerLogicTest {
         assertEquals("E-AC-3 + object audio - 5.1", plainName("Dolby Digital Plus + Dolby Atmos - 5.1"))
         assertEquals("AC-3 5.1", plainName("Dolby Digital 5.1"))
         assertEquals("DTS-HD MA 5.1", plainName("DTS-HD MA 5.1"))
+    }
+
+    @Test
+    fun onlyAForcedLevelStillPlayingIsCalledAStall() {
+        val forced = QualityEvent(StreamQuality.Auto, StreamQuality.Mbps40, QualityReason.Stalled, applied = true, atMillis = 1)
+        assertTrue(steppedByStall(listOf(forced), StreamQuality.Mbps40))
+        assertFalse(steppedByStall(listOf(forced), StreamQuality.Original))
+        assertFalse(steppedByStall(listOf(forced.copy(applied = false)), StreamQuality.Mbps40))
+        assertFalse(steppedByStall(emptyList(), StreamQuality.Mbps40))
     }
 }

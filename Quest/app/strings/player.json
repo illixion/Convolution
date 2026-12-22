@@ -101,6 +101,23 @@
       }
     }
   },
+  "player_chip_stalled": {
+    "en": "Lowered: couldn’t keep up",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Verringert: Wiedergabe kam nicht mit"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "再生が追いつかないため画質を下げました"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Снижено: воспроизведение не успевало"
+      }
+    }
+  },
   "player_cost_converts": {
     "en": "Server converts video to {format}",
     "translations": {

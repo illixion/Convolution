@@ -62,7 +62,10 @@ fun chipLines(info: PlaybackInfoUi, facts: ChipFacts): List<String> {
     val range = facts.range?.let { if (facts.shownAsSdr) "${rangeText(it)}→SDR" else rangeText(it) }.orEmpty()
     val sound = soundText(facts.audioCodec, facts.audioChannels)
     val second = listOf(size, rate, range, sound).filter(String::isNotEmpty).joinToString(" · ")
-    return listOf(route, second, info.reasons.firstOrNull()?.let { reasonText(it) }.orEmpty()).filter(String::isNotEmpty)
+    // A forced step is the news; the panel keeps the rest.
+    val why = if (facts.stalled) stringResource(R.string.player_chip_stalled)
+        else info.reasons.firstOrNull()?.let { reasonText(it) }.orEmpty()
+    return listOf(route, second, why).filter(String::isNotEmpty)
 }
 
 /** A level's second line in the quality picker: what the server would do to this title. */
