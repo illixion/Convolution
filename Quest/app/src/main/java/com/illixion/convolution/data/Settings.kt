@@ -39,6 +39,9 @@ data class AppSettings(
     val gridLayout: GridLayout = GridLayout.Square,
     val thumbnailTitles: Boolean = false,
     val slideshowSeconds: Int = 5,
+    /** How Stash pictures are ordered, on the grids and in albums. */
+    val stashSort: StashSort = StashSort.Added,
+    val stashSortDescending: Boolean = true,
 )
 
 /** Switches the analysis features keep in their own preferences. */
@@ -96,6 +99,8 @@ class SettingsRepository(private val store: KeyValueStore, private val enhanceme
             gridLayout = choice("gridLayout", d.gridLayout),
             thumbnailTitles = flag("thumbnailTitles", d.thumbnailTitles),
             slideshowSeconds = store.get("slideshowSeconds")?.toIntOrNull()?.coerceIn(2, 600) ?: d.slideshowSeconds,
+            stashSort = choice("stashSort", d.stashSort),
+            stashSortDescending = flag("stashSortDescending", d.stashSortDescending),
         )
     }
 
@@ -128,5 +133,7 @@ class SettingsRepository(private val store: KeyValueStore, private val enhanceme
         put("gridLayout", old.gridLayout, new.gridLayout)
         put("thumbnailTitles", old.thumbnailTitles, new.thumbnailTitles)
         put("slideshowSeconds", old.slideshowSeconds, new.slideshowSeconds)
+        put("stashSort", old.stashSort, new.stashSort)
+        put("stashSortDescending", old.stashSortDescending, new.stashSortDescending)
     }
 }
