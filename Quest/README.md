@@ -9,10 +9,11 @@ records the current code-sharing gaps, correctness findings and ordered next ste
 
 ## Architecture
 
-- The Home window uses Meta VR Layout SDK and the Meta VR UI Set for top-level
-  navigation, search and primary actions. The bottom destinations follow
-  Convolution's Pictures, Albums and Library workflows. Settings can open as a
-  secondary Horizon window.
+- The Home window uses Meta VR Layout SDK and the Meta VR UI Set with a dark
+  theme. A side rail holds Pictures, Albums, Library, Now Playing, On This
+  Device and Settings, each with its own back stack; system Back pops it. The
+  [UI redesign spec](../docs/plans/quest-ui-redesign.md) (§10) says which folder
+  each screen lives in and lists the shared components.
 - Pictures and Albums connect to Stash independently of Jellyfin. Enter the
   address and optional API key from either tab. The app keeps the key in
   Android Keystore-backed storage. Browse or search a paged photo grid, or
@@ -52,11 +53,12 @@ records the current code-sharing gaps, correctness findings and ordered next ste
   transcode, with the reason in the plan. A track that can't be decoded is
   converted and announced, never dropped silently; a playback error leaves the
   player open with Try again / Convert on server / Close.
-- The library activity uses Meta VR Layout SDK's `SpatialScene`. Settings are a
-  separate opaque secondary window when supported, with the SDK's inline
-  fallback on older or unsupported systems. The Settings panel is an initial
-  layout spike; preferences are persisted by the data layer, but only quality and
-  subtitle language are chosen from the current screens.
+- The library activity uses Meta VR Layout SDK's `SpatialScene`. Side panels
+  (adjustments, track and quality pickers) are opaque secondary windows when
+  supported, and draw over the page otherwise. Preferences are persisted by the
+  data layer, but only some are offered by the current screens.
+- Strings are one file per screen owner in `app/strings/`; the generator checks
+  each file's key prefix and rejects duplicates.
 - Compose owns the library and shared transport UI. An app-scoped Java
   `PlaybackSession` owns Media3 / MediaCodec, soundtrack audio, subtitles and
   watch reports, and can change server stream (quality, audio, burned subtitle)
@@ -155,6 +157,7 @@ Off-device tests:
 ```sh
 ./Quest/gradlew -p Quest :app:testDebugUnitTest   # JVM: coordinator rules, pairing links, paired-channel keys
 ./Quest/native-tests/run.sh                        # desktop C/C++: VGAT reader, chunk store, pairing maths
+python3 Quest/app/test_generate_string_resources.py # string-file rules
 ```
 
 `native-tests/run.sh <track.vgat>` also prints a real track's first-pair sums for
@@ -336,7 +339,7 @@ reopens the player with its picture surface attached.
 The 2026-12-22 data-layer, planner and download changes are covered by JVM and
 Swift tests only; none of them has been tried on a headset.
 
-Still outside this slice: screens for series/seasons, collections and settings,
+Still outside this slice: dedicated series/season and collection screens,
 film-package downloads, object audio / Opus rendering, MVC discs, separate confirmation of controller versus hand input, rich subtitle
 styling and adjustable stereo subtitle depth,
 HDR tone-mapping validation, and depth-based 2D→3D. No comparison against

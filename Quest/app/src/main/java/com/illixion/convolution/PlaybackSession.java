@@ -48,7 +48,7 @@ public final class PlaybackSession {
         if (current != null) current.close();
         current = new PlaybackSession(context.getApplicationContext(), plan);
         // A conversion the planner chose is said, not slipped in.
-        if ("Transcode".equals(plan.optString("playMethod"))) current.announce(R.string.playing_converted);
+        if ("Transcode".equals(plan.optString("playMethod"))) current.announce(R.string.player_playing_converted);
         return current;
     }
     private static String logicalID(JSONObject plan) {
@@ -247,7 +247,7 @@ public final class PlaybackSession {
                     if (captionsIndex != chosen) return;
                     cues = loaded; Log.i(TAG,"subtitle_cues="+loaded.length()); publish();
                 });
-            } catch (Exception e) { main.post(() -> announce(R.string.subtitles_unavailable)); }
+            } catch (Exception e) { main.post(() -> announce(R.string.player_subtitles_unavailable)); }
         });
     }
     private JSONObject command(String operation) throws JSONException {
@@ -327,7 +327,7 @@ public final class PlaybackSession {
         if (stopped || changingStream) return;
         QualityEvent event = event(next, QualityReason.Stalled, policy != StallPolicy.Ask);
         if (policy == StallPolicy.Ask) { proposal = event; publish(); return; }
-        applyQuality(event, R.string.quality_lowered);
+        applyQuality(event, R.string.player_quality_lowered);
     }
     private QualityEvent event(String next, QualityReason reason, boolean applied) {
         return new QualityEvent(StreamQuality.Companion.of(plan.optString("quality")), StreamQuality.Companion.of(next),
@@ -355,7 +355,7 @@ public final class PlaybackSession {
         QualityEvent waiting = proposal;
         if (waiting == null) return;
         proposal = null;
-        applyQuality(event(waiting.getTo().getWire(), waiting.getReason(), true), R.string.quality_lowered);
+        applyQuality(event(waiting.getTo().getWire(), waiting.getReason(), true), R.string.player_quality_lowered);
     }); }
     public void dismissProposal() { main.post(() -> { proposal = null; publish(); }); }
 
@@ -366,7 +366,7 @@ public final class PlaybackSession {
      */
     private void changeStream(JSONObject changes, Runnable applied) {
         if (stopped || isOffline()) return;
-        if (changingStream) { announce(R.string.stream_change_failed); return; }
+        if (changingStream) { announce(R.string.player_stream_change_failed); return; }
         final JSONObject request;
         try {
             request = command("playback").put("position", position())
@@ -390,7 +390,7 @@ public final class PlaybackSession {
                     if (stopped) return;
                     // A player that had already stopped has nothing left to play.
                     if (player != null && player.getPlaybackState() == Player.STATE_IDLE) fail(PlaybackErrorKind.Network, 0);
-                    else announce(R.string.stream_change_failed);
+                    else announce(R.string.player_stream_change_failed);
                 });
             }
         });
@@ -477,7 +477,7 @@ public final class PlaybackSession {
             if ("DirectPlay".equals(plan.optString("playMethod")) && track.optBoolean("supported", true) && track.has("ordinal")) {
                 plan.put("audioIndex", index); plan.put("audioOrdinal", track.getInt("ordinal"));
                 applyAudioOrdinal(); report("progress"); publish();
-            } else if (isOffline()) announce(R.string.stream_change_failed);
+            } else if (isOffline()) announce(R.string.player_stream_change_failed);
             else changeStream(new JSONObject().put("audioIndex", index), null);
         } catch (JSONException ignored) { }
     }); }
@@ -518,7 +518,7 @@ public final class PlaybackSession {
         recoveries.add(recovery);
         try {
             changeStream(new JSONObject().put(recovery == Recovery.Remux ? "forceRemux" : "forceAudioConversion", true),
-                () -> announce(R.string.playing_converted));
+                () -> announce(R.string.player_playing_converted));
         } catch (JSONException ignored) { fail(kind, code); }
     }
     private void fail(PlaybackErrorKind kind, int code) {
@@ -540,7 +540,7 @@ public final class PlaybackSession {
         error = null;
         try {
             changeStream(new JSONObject().put("forceVideoConversion", true).put("forceAudioConversion", true),
-                () -> announce(R.string.playing_converted));
+                () -> announce(R.string.player_playing_converted));
         } catch (JSONException ignored) { }
         publish();
     }); }

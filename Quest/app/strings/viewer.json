@@ -1,0 +1,311 @@
+{
+  "viewer_3d_unavailable": {
+    "en": "AI 3D unavailable. Showing 2D.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "AI 3D ist nicht verfügbar. Das Bild wird in 2D angezeigt."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "AI 3Dを利用できないため、2Dで表示しています。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "AI 3D недоступно. Изображение показано в 2D."
+      }
+    }
+  },
+  "viewer_adjustments": {
+    "en": "Adjustments",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Anpassungen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "調整"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Коррекция"
+      }
+    }
+  },
+  "viewer_brightness": {
+    "en": "Brightness",
+    "comment": "Photo adjustment slider",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Helligkeit"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "明るさ"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Яркость"
+      }
+    }
+  },
+  "viewer_contrast": {
+    "en": "Contrast",
+    "comment": "Photo adjustment slider",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Kontrast"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "コントラスト"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Контрастность"
+      }
+    }
+  },
+  "viewer_interval": {
+    "en": "{seconds} s per photo",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "{seconds} s pro Foto"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "1枚あたり{seconds}秒"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "{seconds} с на фото"
+      }
+    }
+  },
+  "viewer_interval_title": {
+    "en": "Time per picture",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Zeit pro Bild"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "1枚あたりの時間"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Время на картинку"
+      }
+    }
+  },
+  "viewer_load_failed": {
+    "en": "Could not load the picture.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Bild konnte nicht geladen werden."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "写真を読み込めませんでした。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Не удалось загрузить картинку."
+      }
+    }
+  },
+  "viewer_next": {
+    "en": "Next",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Weiter"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "次へ"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Следующее"
+      }
+    }
+  },
+  "viewer_pause_slideshow": {
+    "en": "Pause slideshow",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Diashow pausieren"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "スライドショーを一時停止"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Приостановить слайд-шоу"
+      }
+    }
+  },
+  "viewer_picture": {
+    "en": "Stash picture",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Stash-Bild"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "Stashの画像"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Изображение Stash"
+      }
+    }
+  },
+  "viewer_play_slideshow": {
+    "en": "Play slideshow",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Diashow starten"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "スライドショーを再生"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Запустить слайд-шоу"
+      }
+    }
+  },
+  "viewer_position": {
+    "en": "{index} of {total}",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "{index} von {total}"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "{index} / {total}"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "{index} из {total}"
+      }
+    }
+  },
+  "viewer_preparing_3d": {
+    "en": "Preparing AI 3D…",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "AI 3D wird vorbereitet …"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "AI 3Dを準備中…"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Подготовка AI 3D…"
+      }
+    }
+  },
+  "viewer_preparing_model": {
+    "en": "Preparing AI 3D model…",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "AI 3D-Modell wird vorbereitet …"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "AI 3Dモデルを準備中…"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Подготовка модели AI 3D…"
+      }
+    }
+  },
+  "viewer_previous": {
+    "en": "Previous",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Zurück"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "前へ"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Предыдущее"
+      }
+    }
+  },
+  "viewer_reset": {
+    "en": "Reset adjustments",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Anpassungen zurücksetzen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "調整をリセット"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Сбросить коррекцию"
+      }
+    }
+  },
+  "viewer_saturation": {
+    "en": "Saturation",
+    "comment": "Photo adjustment slider",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Sättigung"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "彩度"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Насыщенность"
+      }
+    }
+  },
+  "viewer_seconds": {
+    "en": "{seconds} s",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "{seconds} s"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "{seconds}秒"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "{seconds} с"
+      }
+    }
+  }
+}

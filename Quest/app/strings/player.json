@@ -1,0 +1,240 @@
+{
+  "player_convert": {
+    "en": "Convert on server",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Auf dem Server umwandeln"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "サーバーで変換"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Преобразовать на сервере"
+      }
+    }
+  },
+  "player_error_audio": {
+    "en": "This headset cannot play the sound of this title.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Dieses Headset kann den Ton dieses Titels nicht wiedergeben."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "このヘッドセットではこのタイトルの音声を再生できません。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Эта гарнитура не может воспроизвести звук этого видео."
+      }
+    }
+  },
+  "player_error_container": {
+    "en": "This file could not be read.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Diese Datei konnte nicht gelesen werden."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "このファイルを読み込めませんでした。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Не удалось прочитать этот файл."
+      }
+    }
+  },
+  "player_error_network": {
+    "en": "The server cannot be reached.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Der Server ist nicht erreichbar."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "サーバーに接続できません。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Сервер недоступен."
+      }
+    }
+  },
+  "player_error_other": {
+    "en": "Playback stopped because of an error.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Die Wiedergabe wurde wegen eines Fehlers beendet."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "エラーのため再生が停止しました。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Воспроизведение остановлено из-за ошибки."
+      }
+    }
+  },
+  "player_error_video": {
+    "en": "This headset cannot play the picture of this title.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Dieses Headset kann das Bild dieses Titels nicht wiedergeben."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "このヘッドセットではこのタイトルの映像を再生できません。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Эта гарнитура не может воспроизвести изображение этого видео."
+      }
+    }
+  },
+  "player_library": {
+    "en": "Library",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Mediathek"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "ライブラリ"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Медиатека"
+      }
+    }
+  },
+  "player_playing_converted": {
+    "en": "Playing a stream the server converts.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Der Server wandelt diesen Stream um."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "サーバーで変換したストリームを再生しています。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Воспроизводится поток, преобразованный сервером."
+      }
+    }
+  },
+  "player_quality_lowered": {
+    "en": "Stream quality lowered to keep playback moving",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Streamqualität verringert, damit die Wiedergabe weiterläuft"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "再生を続けるため画質を下げました"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Качество снижено, чтобы воспроизведение не прерывалось"
+      }
+    }
+  },
+  "player_skip_segment": {
+    "en": "Skip segment",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Abschnitt überspringen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "区間をスキップ"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Пропустить фрагмент"
+      }
+    }
+  },
+  "player_spatial": {
+    "en": "Spatial view",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Räumliche Ansicht"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "空間表示"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Пространственный экран"
+      }
+    }
+  },
+  "player_stream_change_failed": {
+    "en": "Could not change the stream.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Der Stream konnte nicht gewechselt werden."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "ストリームを切り替えられませんでした。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Не удалось сменить поток."
+      }
+    }
+  },
+  "player_subtitles_unavailable": {
+    "en": "Subtitles unavailable",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Untertitel nicht verfügbar"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "字幕を利用できません"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Субтитры недоступны"
+      }
+    }
+  },
+  "player_window": {
+    "en": "Window",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Fenster"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "ウインドウ"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Окно"
+      }
+    }
+  }
+}

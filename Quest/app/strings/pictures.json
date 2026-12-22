@@ -1,0 +1,274 @@
+{
+  "pictures_albums_title": {
+    "en": "Albums",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Alben"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "アルバム"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Альбомы"
+      }
+    }
+  },
+  "pictures_connect_button": {
+    "en": "Set up Stash",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Stash einrichten"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "Stashを設定"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Настроить Stash"
+      }
+    }
+  },
+  "pictures_connect_message": {
+    "en": "Pictures and albums come from your own Stash server.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Bilder und Alben kommen von deinem eigenen Stash-Server."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "写真とアルバムはお使いのStashサーバーから読み込まれます。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Картинки и альбомы берутся с вашего сервера Stash."
+      }
+    }
+  },
+  "pictures_connect_title": {
+    "en": "Connect a Stash server",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Mit Stash-Server verbinden"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "Stashサーバーに接続"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Подключите сервер Stash"
+      }
+    }
+  },
+  "pictures_count": {
+    "en": "{count} pictures",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "{count} Bilder"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "{count}枚"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "{count} фото"
+      }
+    }
+  },
+  "pictures_load_failed": {
+    "en": "Could not load Stash. Check the server address and API key.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Stash konnte nicht geladen werden. Prüfen Sie die Serveradresse und den API-Schlüssel."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "Stashを読み込めませんでした。サーバアドレスとAPIキーを確認してください。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Не удалось загрузить данные Stash. Проверьте адрес сервера и ключ API."
+      }
+    }
+  },
+  "pictures_no_albums": {
+    "en": "No albums found.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Keine Alben gefunden."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "アルバムが見つかりませんでした。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Альбомы не найдены."
+      }
+    }
+  },
+  "pictures_none": {
+    "en": "No pictures found.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Keine Bilder gefunden."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "画像が見つかりませんでした。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Изображения не найдены."
+      }
+    }
+  },
+  "pictures_open_album": {
+    "en": "Open album",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Album öffnen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "アルバムを開く"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Открыть альбом"
+      }
+    }
+  },
+  "pictures_open_picture": {
+    "en": "Open picture",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Bild öffnen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "画像を開く"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Открыть изображение"
+      }
+    }
+  },
+  "pictures_picture": {
+    "en": "Picture",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Bild"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "写真"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Картинка"
+      }
+    }
+  },
+  "pictures_play_slideshow": {
+    "en": "Play slideshow",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Diashow starten"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "スライドショーを再生"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Начать слайд-шоу"
+      }
+    }
+  },
+  "pictures_search": {
+    "en": "Search pictures",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Bilder suchen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "画像を検索"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Поиск изображений"
+      }
+    }
+  },
+  "pictures_search_albums": {
+    "en": "Search albums",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Alben suchen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "アルバムを検索"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Поиск альбомов"
+      }
+    }
+  },
+  "pictures_stash_settings": {
+    "en": "Stash settings",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Stash-Einstellungen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "Stashの設定"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Настройки Stash"
+      }
+    }
+  },
+  "pictures_title": {
+    "en": "Pictures",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Bilder"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "写真"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Картинки"
+      }
+    }
+  }
+}

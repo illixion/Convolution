@@ -1,0 +1,291 @@
+{
+  "shell_albums": {
+    "en": "Albums",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Alben"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "アルバム"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Альбомы"
+      }
+    }
+  },
+  "shell_gallery": {
+    "en": "Component gallery",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Komponentengalerie"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "コンポーネント一覧"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Галерея компонентов"
+      }
+    }
+  },
+  "shell_library": {
+    "en": "Library",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Mediathek"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "ライブラリ"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Медиатека"
+      }
+    }
+  },
+  "shell_notice_connected": {
+    "en": "Connected",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Verbunden"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "接続しました"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Подключено"
+      }
+    }
+  },
+  "shell_notice_download_queued": {
+    "en": "Download queued. Android will notify you when it is ready.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Download eingereiht. Android benachrichtigt dich, wenn er bereit ist."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "ダウンロードを待機列に追加しました。準備ができると通知されます。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Загрузка в очереди. Android уведомит, когда всё будет готово."
+      }
+    }
+  },
+  "shell_notice_download_removed": {
+    "en": "Offline download removed",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Offline-Download entfernt"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "オフラインダウンロードを削除しました"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Загрузка удалена"
+      }
+    }
+  },
+  "shell_notice_library_updated": {
+    "en": "Library updated",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Mediathek aktualisiert"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "ライブラリを更新しました"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Медиатека обновлена"
+      }
+    }
+  },
+  "shell_notice_preparing_download": {
+    "en": "Preparing offline download…",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Offline-Download wird vorbereitet…"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "オフラインダウンロードを準備中…"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Подготовка загрузки…"
+      }
+    }
+  },
+  "shell_notice_preparing_playback": {
+    "en": "Preparing playback…",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Wiedergabe wird vorbereitet…"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "再生を準備中…"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Подготовка воспроизведения…"
+      }
+    }
+  },
+  "shell_notice_sign_in_first": {
+    "en": "Sign in first.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Zuerst anmelden."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "先にサインインしてください。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Сначала войдите."
+      }
+    }
+  },
+  "shell_now_playing": {
+    "en": "Now Playing",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Aktuelle Wiedergabe"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "再生中"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Сейчас играет"
+      }
+    }
+  },
+  "shell_on_device": {
+    "en": "On This Device",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Auf diesem Gerät"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "このデバイス内"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "На устройстве"
+      }
+    }
+  },
+  "shell_pictures": {
+    "en": "Pictures",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Bilder"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "写真"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Картинки"
+      }
+    }
+  },
+  "shell_settings": {
+    "en": "Settings",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Einstellungen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "設定"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Настройки"
+      }
+    }
+  },
+  "shell_slideshow": {
+    "en": "Slideshow",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Diashow"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "スライドショー"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Слайд-шоу"
+      }
+    }
+  },
+  "shell_subtitles_title": {
+    "en": "Subtitles",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Untertitel"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "字幕"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Субтитры"
+      }
+    }
+  },
+  "shell_videos": {
+    "en": "Videos",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Videos"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "動画"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Видео"
+      }
+    }
+  }
+}

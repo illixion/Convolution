@@ -1,0 +1,343 @@
+{
+  "library_browse": {
+    "en": "Browse",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Durchsuchen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "一覧"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Обзор"
+      }
+    }
+  },
+  "library_continue_watching": {
+    "en": "Continue Watching",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Weiterschauen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "視聴を続ける"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Продолжить просмотр"
+      }
+    }
+  },
+  "library_downloads": {
+    "en": "Downloads",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Downloads"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "ダウンロード"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Загрузки"
+      }
+    }
+  },
+  "library_episodes": {
+    "en": "Episodes",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Folgen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "エピソード"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Серии"
+      }
+    }
+  },
+  "library_featured_hint": {
+    "en": "Open details to see playback options.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Öffnen Sie die Details, um die Wiedergabeoptionen zu sehen."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "詳細を開くと再生オプションを確認できます。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Откройте сведения, чтобы увидеть параметры воспроизведения."
+      }
+    }
+  },
+  "library_home": {
+    "en": "Home",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Startseite"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "ホーム"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Главная"
+      }
+    }
+  },
+  "library_matching_titles": {
+    "en": "Matching titles: {count}",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Gefundene Titel: {count}"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "一致する作品：{count}"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Найдено видео: {count}"
+      }
+    }
+  },
+  "library_movies": {
+    "en": "Movies",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Filme"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "映画"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Фильмы"
+      }
+    }
+  },
+  "library_no_downloads": {
+    "en": "Nothing downloaded yet.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Noch nichts heruntergeladen."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "ダウンロードはまだありません。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Пока ничего не загружено."
+      }
+    }
+  },
+  "library_nothing_yet": {
+    "en": "Nothing in this library yet.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Diese Mediathek ist noch leer."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "このライブラリにはまだ何もありません。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "В этой медиатеке пока пусто."
+      }
+    }
+  },
+  "library_now_playing_title": {
+    "en": "Now Playing",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Aktuelle Wiedergabe"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "再生中"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Сейчас играет"
+      }
+    }
+  },
+  "library_on_device_title": {
+    "en": "On This Device",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Auf diesem Gerät"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "このデバイス内"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "На устройстве"
+      }
+    }
+  },
+  "library_recent_movies": {
+    "en": "Recently Added Movies",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Zuletzt hinzugefügte Filme"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "最近追加した映画"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Недавно добавленные фильмы"
+      }
+    }
+  },
+  "library_recent_shows": {
+    "en": "Recently Added Shows",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Zuletzt hinzugefügte Serien"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "最近追加した番組"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Недавно добавленные сериалы"
+      }
+    }
+  },
+  "library_refresh": {
+    "en": "Refresh",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Aktualisieren"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "更新"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Обновить"
+      }
+    }
+  },
+  "library_results": {
+    "en": "Results",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Ergebnisse"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "検索結果"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Результаты"
+      }
+    }
+  },
+  "library_search_jellyfin": {
+    "en": "Search Jellyfin",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Jellyfin durchsuchen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "Jellyfinを検索"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Поиск по Jellyfin"
+      }
+    }
+  },
+  "library_title": {
+    "en": "Library",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Mediathek"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "ライブラリ"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Медиатека"
+      }
+    }
+  },
+  "library_up_next": {
+    "en": "Up Next",
+    "comment": "Library shelf heading for upcoming episodes",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Als Nächstes"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "次に観る"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Далее"
+      }
+    }
+  },
+  "library_view_details": {
+    "en": "View details",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Details anzeigen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "詳細を表示"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Показать сведения"
+      }
+    }
+  }
+}

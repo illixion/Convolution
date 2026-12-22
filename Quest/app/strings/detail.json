@@ -1,0 +1,223 @@
+{
+  "detail_download": {
+    "en": "Download for offline",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Für Offline-Wiedergabe laden"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "オフライン再生用にダウンロード"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Загрузить для просмотра офлайн"
+      }
+    }
+  },
+  "detail_favorite": {
+    "en": "Favorite",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Favorit"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "お気に入り"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "В избранное"
+      }
+    }
+  },
+  "detail_mark_unwatched": {
+    "en": "Mark unwatched",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Als ungesehen markieren"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "未視聴にする"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Отметить как непросмотренное"
+      }
+    }
+  },
+  "detail_mark_watched": {
+    "en": "Mark watched",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Als gesehen markieren"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "視聴済みにする"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Отметить как просмотренное"
+      }
+    }
+  },
+  "detail_more_options": {
+    "en": "More playback options",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Weitere Wiedergabeoptionen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "その他の再生オプション"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Другие параметры воспроизведения"
+      }
+    }
+  },
+  "detail_no_description": {
+    "en": "No description is available for this title.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Zu diesem Titel gibt es keine Beschreibung."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "この作品の説明はありません。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "У этого видео нет описания."
+      }
+    }
+  },
+  "detail_original_quality": {
+    "en": "Original quality",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Originalqualität"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "オリジナル画質"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Исходное качество"
+      }
+    }
+  },
+  "detail_play": {
+    "en": "Play",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Abspielen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "再生"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Воспроизвести"
+      }
+    }
+  },
+  "detail_quality_title": {
+    "en": "Playback quality",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Wiedergabequalität"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "再生画質"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Качество воспроизведения"
+      }
+    }
+  },
+  "detail_remove_favorite": {
+    "en": "Remove favorite",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Aus Favoriten entfernen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "お気に入りから削除"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Убрать из избранного"
+      }
+    }
+  },
+  "detail_resume": {
+    "en": "Resume",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Fortsetzen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "再開"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Продолжить"
+      }
+    }
+  },
+  "detail_resume_at": {
+    "en": "Resume at {time}",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Fortsetzen bei {time}"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "{time}から再開"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Продолжить с {time}"
+      }
+    }
+  },
+  "detail_stereoscopic": {
+    "en": "Stereoscopic · {format}",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Stereoskopisch · {format}"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "立体映像 · {format}"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Стереоскопическое видео · {format}"
+      }
+    }
+  }
+}
