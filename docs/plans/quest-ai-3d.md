@@ -1,6 +1,7 @@
 # Quest AI 3D plan (photos and video)
 
-Status: 2026-12-22. Measured on a Quest 3 (SXR2230P, build 53145330026600520) and an M2 Max Mac. No Quest 2 or
+Status: 2026-12-22. **M1 and M3 are built** (see [Photo depth in the app](#photo-depth-in-the-app)); they ran in
+the Meta Spatial Simulator but not on a headset yet. Measured on a Quest 3 (SXR2230P, build 53145330026600520) and an M2 Max Mac. No Quest 2 or
 3S was available. The user decided the same day that the app hosts no model files (see Model files) and that
 about 30 % battery an hour is acceptable for now. Read with [quest-av-fidelity.md](quest-av-fidelity.md) (track A),
 [quest-ui-redesign.md](quest-ui-redesign.md) §6, [analysis-workers.md](analysis-workers.md) and
@@ -64,7 +65,7 @@ target. Video decode, the Spatial SDK compositor and audio were **not** running.
 
 ### Why the earlier GPU attempts failed, and what fixed it
 
-The app uses the legacy TFLite 2.16.1 GPU delegate, which rejects the ViT's 3-D tensors
+The app used the legacy TFLite 2.16.1 GPU delegate, which rejects the ViT's 3-D tensors
 (`CONCATENATION: Expected a 4D tensor … got 1x1x384`; the Qualcomm export: `Unrecognized Write selector`).
 LiteRT 2.x's GPU accelerator runs **both unmodified exports correctly** (checked on Metal; the community one also
 on Adreno). So photos need a runtime change, not a new model.
@@ -119,13 +120,13 @@ The app ships no weights and we publish none. On first use of AI 3D:
 2. Build the `.tflite` for the input size needed: a **skeleton** in the APK is that model with its weight ranges
    cut out, plus one line per range saying how to make it from the weights (copy, convolution layout, the
    LayerScale and attention-scale multiplications, and the resized position table).
-   `converter/DepthModelBuilder.java` fills it in. The result must match the SHA-256 the skeleton names, which
+   `Quest/depth`'s `DepthModelBuilder.java` fills it in. The result must match the SHA-256 the skeleton names, which
    is the exporter's own file, or nothing is written.
 3. Load it on the GPU and run the **self-test**: a picture drawn in code, whose PyTorch depth (16×16 block means)
    is in the skeleton. Accept a correlation of 0.999 or better; otherwise use the CPU.
 
 A skeleton is 581 KB (about 44 KB compressed) and there are four: 392×224, 518×294, 686×518, 518×686. They are
-committed under `scripts/quest-depth-probe/skeletons/`, hold no weights, and are remade with
+committed under `Quest/depth/src/main/assets/depth-skeletons/`, hold no weights, and are remade with
 `convert/make_skeletons.py` when `export.py` or its pinned libraries change (`convert/make.sh` fails when they
 are stale). A new input size is another skeleton, not another download.
 
@@ -188,9 +189,63 @@ The control shows the source in words: "AI 3D: on this headset" or "AI 3D: from 
 AI 3D while the picture is flat. Photos never leave the headset on the on-device path. A photo depth route on the
 analysis computer does not exist and is not planned unless a headset fails the photo criteria.
 
+## Photo depth in the app
+
+Built (2026-12-22, M1 and M3):
+
+- **`Quest/depth`**, a Java-only Android library with `implementation` LiteRT 2.5.0 and `litert-gpu`, so no
+  LiteRT type reaches the app's Kotlin. It holds the builder and the four skeletons, `DepthShape` (input
+  size by picture shape, letterbox, depth back without the padding), `DepthDownload` (pinned weights),
+  `DepthSelection` (GPU, else CPU, by self-test) and `DepthModel` (the LiteRT wrapper: GPU at low priority
+  with its program cache, or the CPU with four threads). JVM tests:
+  `./gradlew -p Quest :depth:testDebugUnitTest`; with `DEPTH_WEIGHTS=…/model.safetensors` they also build
+  every size from the official weights.
+- **`PhotoDepth.kt`** downloads, builds (into the cache directory, rebuilt if purged), self-tests (once per
+  model, app version and OS build; a GPU that computes wrongly is remembered, one that fails to load is tried
+  again next time) and keeps one model loaded on its own thread. It deletes the community export the app used
+  before. TensorFlow Lite 2.16.1 is gone.
+- The download keeps going when the person moves to another photo. A failed one is retried by choosing AI 3D
+  again; damaged weights are deleted and offered again.
+- A DEBUG build downloads from the address in `files/ai3d/model-url` when that file exists (a copy of the same
+  file on a local server, for simulator tests); size and checksum still apply.
+- In the simulator (2026-12-22, the debug APK): download, build and self-test (correlation 0.9999999999995) of all
+  three photo sizes (build 0.4 to 0.8 s), depth in 1.1 to 2.4 s on the CPU, a stereo frame, the cache on going
+  back, and the failed-download message. Its GPU cannot compile the model (no OpenCL, and its OpenGL reports a
+  0-byte allocation limit), so this exercised the CPU fallback only. LiteRT does load and register
+  `libLiteRtClGlAccelerator.so` from the APK with native libraries left unextracted, so the app needs no legacy
+  packaging.
+
+### API for screens
+
+All in `com.illixion.convolution` (`internal`). The viewer uses it already through `ViewerImage`.
+
+```kotlin
+PhotoDepth.installed(context): Boolean                 // weights downloaded (else offer the download: NeedsModel)
+PhotoDepth.availability(context): AI3DState            // Off, or Unavailable(ModelNotInstalled)
+PhotoDepth.open(): Closeable                           // hold while a viewer or slideshow shows 3D
+suspend PhotoDepth.estimate(context, bitmap,
+    onProgress: (AI3DState.Preparing) -> Unit): PhotoDepthMap   // throws PhotoDepthUnavailable(reason)
+StereoPhoto(bitmap, map, visible) { rendered -> }      // the stereo view; claim 3D only after rendered == true
+suspend PhotoDepth.install(context, onProgress)        // download only (Settings › AI Features)
+suspend PhotoDepth.remove(context)                     // delete model files
+PhotoDepth.MODEL_BYTES, PhotoDepth.MODEL_CREDIT
+```
+
+- `PhotoDepthMap` is the photo's shape (no letterbox), 255 nearest, and says `processor` (GPU or CPU; CPU is
+  several times slower, so a UI may say so).
+- Progress steps: `DownloadingModel` (with a fraction), `LoadingModel`, `EstimatingDepth`. `ai3dUi(state, wanted)`
+  turns them into the control's state.
+- Reasons: `ModelNotInstalled`, `DownloadFailed`, `NotEnoughSpace`, `Failed`. Never show 3D for any of them.
+  `HeadsetSoftware` (Horizon SDK below 207) stays the viewer's own check (`WindowStereo.supported()`).
+- Slideshows prepare ahead by calling `estimate` for the next picture; recent maps are cached (12).
+- The viewer still has to: offer download progress and cancel/delete in Settings, and say "processor" when
+  the CPU is used, if it wants to.
+
 ## Milestones
 
 ### M1: photos on the GPU (small)
+
+**Built; the headset run is what is left.**
 
 - New module `Quest/depth`, an Android library in **Java only**, with `implementation`
   `com.google.ai.edge.litert:litert:2.5.0` and `litert-gpu:2.5.0`. LiteRT 2.5.0 carries Kotlin 2.4 metadata and
@@ -234,6 +289,8 @@ Wiring, in order (names as on `main` at 1840a294):
 
 ### M3: better photo depth (small)
 
+**Built; comparing depth quality on real photos on the headset is what is left.**
+
 Pick the input by the picture's shape (518×294 wide, 686×518, 518×686 tall) with a letterbox instead of today's
 stretch to 686×518. No new download: each size is built from the same weights.
 
@@ -271,7 +328,7 @@ rule), plus an own map at each cut (48×48 luma check, as on Apple). That needs 
 | `SmoothMotionRenderer.kt`: decoder → texture path, formats, colour | track A; AI 3D adds one draw call into its pass |
 | `PlaybackSession.java`, `data/Playback.kt` | data layer / playback; AI 3D changes only `requestAnalysis`, `applyVideoSurface` and `AI3DState` |
 | `SpatialPlayerActivity.kt`, `PlayerPanels.kt`, `ui/**`, `Ai3dUi` | UI; needs the presented-layout stereo mode and the source label |
-| `app/build.gradle` (`implementation project(':depth')`), `settings.gradle` | whoever lands M1, announced |
+| `app/build.gradle` (`implementation project(':depth')`), `settings.gradle`, `build.gradle` (library plugin) | landed with M1 |
 
 ## The probe
 

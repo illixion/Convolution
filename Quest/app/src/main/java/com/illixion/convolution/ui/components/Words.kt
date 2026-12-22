@@ -168,4 +168,6 @@ fun ai3dReasonText(reason: Ai3dReason): String = stringResource(when (reason) {
     Ai3dReason.NoAnalysisComputer -> R.string.common_ai3d_no_computer
     Ai3dReason.TooSlow -> R.string.common_ai3d_too_slow
     Ai3dReason.Failed -> R.string.common_ai3d_failed
+    Ai3dReason.DownloadFailed -> R.string.common_ai3d_download_failed
+    Ai3dReason.NotEnoughSpace -> R.string.common_ai3d_no_space
 })

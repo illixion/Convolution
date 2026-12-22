@@ -91,6 +91,12 @@ fun ViewerRoute(app: AppContext, page: Page.Viewer) {
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val supportsStereo = remember { WindowStereo.supported() }
 
+    // The depth model stays loaded while this viewer shows 3D.
+    DisposableEffect(stereo) {
+        val session = if (stereo) PhotoDepth.open() else null
+        onDispose { session?.close() }
+    }
+
     if (playing) {
         val view = LocalView.current
         DisposableEffect(view) {

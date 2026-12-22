@@ -1,6 +1,7 @@
 package com.illixion.convolution.ui.contracts
 
 import com.illixion.convolution.data.AI3DState
+import com.illixion.convolution.data.AI3DStep
 import com.illixion.convolution.data.AI3DUnavailable
 import com.illixion.convolution.data.DepthSource
 
@@ -28,6 +29,8 @@ enum class Ai3dReason {
     NotYetForVideo,
     /** A converted stream doesn't keep the file's timestamps. */
     ConvertedStream, NoAnalysisComputer, TooSlow, Failed,
+    /** The depth model couldn't be downloaded, or doesn't fit. */
+    DownloadFailed, NotEnoughSpace,
 }
 
 /** The size offered for the depth model when nothing has measured it. */
@@ -39,7 +42,11 @@ fun ai3dUi(state: AI3DState, wanted: Boolean): Ai3dUi = Ai3dUi(
         AI3DState.Off -> Ai3dState.Available
         is AI3DState.Preparing -> Ai3dState.Preparing(
             if (state.source == DepthSource.AnalysisComputer) Ai3dStep.WaitingForAnalysisComputer
-            else Ai3dStep.EstimatingDepth)
+            else when (state.step) {
+                AI3DStep.DownloadingModel -> Ai3dStep.DownloadingModel
+                AI3DStep.LoadingModel -> Ai3dStep.LoadingModel
+                AI3DStep.EstimatingDepth, null -> Ai3dStep.EstimatingDepth
+            }, state.fraction)
         is AI3DState.Ready -> Ai3dState.Ready(
             if (state.source == DepthSource.AnalysisComputer) Ai3dSource.AnalysisComputer else Ai3dSource.OnDevice)
         is AI3DState.Unavailable -> when (state.reason) {
@@ -48,6 +55,8 @@ fun ai3dUi(state: AI3DState, wanted: Boolean): Ai3dUi = Ai3dUi(
             AI3DUnavailable.ModelNotInstalled -> Ai3dState.NeedsModel(DEPTH_MODEL_BYTES)
             AI3DUnavailable.NoAnalysisComputer -> Ai3dState.Unavailable(Ai3dReason.NoAnalysisComputer)
             AI3DUnavailable.ConvertedStream -> Ai3dState.Unavailable(Ai3dReason.ConvertedStream)
+            AI3DUnavailable.DownloadFailed -> Ai3dState.Unavailable(Ai3dReason.DownloadFailed)
+            AI3DUnavailable.NotEnoughSpace -> Ai3dState.Unavailable(Ai3dReason.NotEnoughSpace)
             AI3DUnavailable.Failed -> Ai3dState.Unavailable(Ai3dReason.Failed)
         }
     },

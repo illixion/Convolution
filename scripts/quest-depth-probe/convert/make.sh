@@ -28,8 +28,9 @@ image="$out/inputs/coco_000000039769.jpg"
 py "$here/export.py" --weights "$models/hf-dav2-small" --out "$models/ours" 392x224 518x294 686x518 518x686
 py "$here/export.py" --weights "$models/hf-dav2-small" --out "$models/ours" --keep-layerscale 392x224
 ours="$models/ours"
-# The on-device conversion (converter/, skeletons/). After a change to export.py the skeletons are
-# stale and this fails: remake them with make_skeletons.py on the four sizes above.
+# The on-device conversion (Quest/depth: DepthModelBuilder and its skeletons). After a change to
+# export.py the skeletons are stale and this fails: remake them with make_skeletons.py on the four
+# sizes above, --out Quest/depth/src/main/assets/depth-skeletons.
 if [ -z "${JAVA_HOME:-}" ]; then JAVA_HOME="$(/usr/libexec/java_home -v 21)"; export JAVA_HOME; fi
 py "$here/hosttest.py" --java "$JAVA_HOME/bin/java" --weights "$models/hf-dav2-small" --models "$ours" \
   --out "$models/built" 2>/dev/null | tee "$out/results/mac-convert.log"

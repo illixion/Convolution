@@ -28,7 +28,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.illixion.convolution.PhotoDepth
+import com.illixion.convolution.PhotoDepthMap
+import com.illixion.convolution.PhotoDepthUnavailable
 import com.illixion.convolution.R
+import com.illixion.convolution.data.AI3DState
 import com.illixion.convolution.StereoPhoto
 import com.illixion.convolution.ui.components.BitmapLoad
 import com.illixion.convolution.ui.components.SignedServer
@@ -38,6 +41,7 @@ import com.illixion.convolution.ui.contracts.Ai3dSource
 import com.illixion.convolution.ui.contracts.Ai3dState
 import com.illixion.convolution.ui.contracts.Ai3dStep
 import com.illixion.convolution.ui.contracts.Ai3dReason
+import com.illixion.convolution.ui.contracts.ai3dUi
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import metavrx.uiset.compose.Surface
@@ -68,7 +72,7 @@ fun ViewerImage(
     val report by rememberUpdatedState(onAi3d)
     var scale by remember(url) { mutableFloatStateOf(1f) }
     var offset by remember(url) { mutableStateOf(Offset.Zero) }
-    var depth by remember(image, stereo) { mutableStateOf<ByteArray?>(null) }
+    var depth by remember(image, stereo) { mutableStateOf<PhotoDepthMap?>(null) }
     var depthFailed by remember(image, stereo) { mutableStateOf(false) }
     var stereoReady by remember(image, stereo) { mutableStateOf(false) }
     var stereoSurfaceUsed by remember(image) { mutableStateOf(false) }
@@ -80,10 +84,13 @@ fun ViewerImage(
             report(Ai3dState.Preparing(if (PhotoDepth.installed(context)) Ai3dStep.EstimatingDepth
                 else Ai3dStep.DownloadingModel))
             try {
-                depth = PhotoDepth.estimate(context.applicationContext, image)
+                depth = PhotoDepth.estimate(context.applicationContext, image) { report(ai3dUi(it, true).state) }
                 return@LaunchedEffect // The first stereo frame starts the slideshow timer.
             } catch (cancelled: CancellationException) {
                 throw cancelled
+            } catch (unavailable: PhotoDepthUnavailable) {
+                depthFailed = true
+                report(ai3dUi(AI3DState.Unavailable(unavailable.reason), true).state)
             } catch (_: Exception) {
                 depthFailed = true
                 report(Ai3dState.Unavailable(Ai3dReason.Failed))

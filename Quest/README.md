@@ -109,18 +109,16 @@ server and user. Older downloads without ownership are excluded.
 ### AI 3D for Stash photos
 
 Open a photo and select **AI 3D** on Horizon SDK 207 or newer. The first use
-offers the roughly 100 MB Depth Anything V2 Small LiteRT model. The download
-is pinned and checksum-verified, and photos stay on the headset. This mode
-also carries across slides in the current slideshow. Recent depth maps are
-kept in a bounded in-memory cache. **Show 2D** restores the flat viewer and
-its adjustments.
-
-On the tested Quest 3 build, the LiteRT GPU delegate rejected a tensor shape
-in the full model and the app used the CPU. Standalone CPU inference took
-about six seconds on a test photo. The photo stays visible in 2D while depth
-is prepared, or if inference or stereo rendering fails. A smaller or
-GPU-compatible export, Vergence-assisted photos, and AI 3D for films remain
-separate work.
+offers the official Depth Anything V2 Small weights (Apache-2.0, about 100 MB,
+pinned by revision and SHA-256, from Hugging Face; we host no model files). The
+headset builds its model files from them (`Quest/depth`: a skeleton in the APK
+per input size plus the weights, checked against the exporter's checksum), runs a
+self-test on the GPU through LiteRT, and uses the CPU instead if the GPU fails
+it. The input size follows the picture's shape (518×294, 686×518 or 518×686,
+letterboxed). Photos never leave the headset. A photo stays in 2D while depth is
+prepared and, with the reason beside the control, when it can't be: there is no
+stand-in depth. `docs/plans/quest-ai-3d.md` has the measurements, the design and
+the API screens use.
 
 ### Toolchain
 

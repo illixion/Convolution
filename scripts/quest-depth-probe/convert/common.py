@@ -1,5 +1,5 @@
 
-"""Arithmetic the exporter and the on-device converter (converter/DepthModelBuilder.java) must share
+"""Arithmetic the exporter and the on-device converter (Quest/depth's DepthModelBuilder.java) must share
 exactly: the resized position table and the self-test picture."""
 import numpy as np
 

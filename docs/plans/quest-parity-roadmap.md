@@ -262,11 +262,11 @@ viewing. The Meta VR UI Set provides navigation, search, timed slideshows of the
 active view and photo adjustment controls within the existing Layout SDK window.
 Use Meta Spatial Simulator for Home UI changes. Stash photos and slideshows
 can generate local AI 3D with Depth Anything V2 Small and use the existing
-Horizon SBS composition path. The Quest 3 produced a stereo frame with the
-CPU inference fallback. The tested GPU delegate rejected the full model,
-and Hexagon HTP initialization failed in a separate sideloaded probe. The
-simulator can show the packed buffer. Stereo comfort and eye order still
-need a headset check. Remaining work includes a GPU-compatible export,
+Horizon SBS composition path. Depth runs on LiteRT with our own export
+([quest-ai-3d.md](quest-ai-3d.md), M1 and M3): on the GPU when its self-test
+passes, else the CPU. Hexagon HTP initialization failed in a separate
+sideloaded probe. The simulator can show the packed buffer. The GPU path,
+stereo comfort and eye order still need a headset check. Remaining work includes
 shared advanced filters, portable slideshow profiles, Compute Assist depth
 for photos and films, and comparison with the Apple photo renderer.
 
