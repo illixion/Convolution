@@ -84,6 +84,23 @@
       }
     }
   },
+  "common_ai3d_download_failed": {
+    "en": "Couldn't download the model",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Modell konnte nicht geladen werden"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "モデルをダウンロードできませんでした"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Не удалось загрузить модель"
+      }
+    }
+  },
   "common_ai3d_failed": {
     "en": "AI 3D failed",
     "translations": {
@@ -149,6 +166,23 @@
       "ru": {
         "state": "translated",
         "value": "Нет компьютера анализа"
+      }
+    }
+  },
+  "common_ai3d_no_space": {
+    "en": "Not enough storage for the model",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Nicht genug Speicher für das Modell"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "モデルを保存する空き容量がありません"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Недостаточно места для модели"
       }
     }
   },
@@ -459,19 +493,19 @@
     }
   },
   "common_download_model_message": {
-    "en": "About {size} MB. Depth is estimated on this headset; pictures stay on it.",
+    "en": "About {size} MB: Depth Anything V2 Small (Apache-2.0), from Hugging Face. Depth is estimated on this headset; pictures stay on it.",
     "translations": {
       "de": {
         "state": "translated",
-        "value": "Etwa {size} MB. Die Tiefe wird auf diesem Headset berechnet; Bilder bleiben darauf."
+        "value": "Etwa {size} MB: Depth Anything V2 Small (Apache-2.0) von Hugging Face. Die Tiefe wird auf diesem Headset berechnet; Bilder bleiben darauf."
       },
       "ja": {
         "state": "translated",
-        "value": "約{size} MBです。深度はこのヘッドセットで推定し、写真は外に送りません。"
+        "value": "約{size} MB: Hugging Face の Depth Anything V2 Small（Apache-2.0）。深度はこのヘッドセットで推定し、写真は外に送りません。"
       },
       "ru": {
         "state": "translated",
-        "value": "Около {size} МБ. Глубина оценивается на гарнитуре; снимки никуда не отправляются."
+        "value": "Около {size} МБ: Depth Anything V2 Small (Apache-2.0) с Hugging Face. Глубина оценивается на гарнитуре; снимки никуда не отправляются."
       }
     }
   },

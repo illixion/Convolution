@@ -1,0 +1,17 @@
+// The photo depth model on LiteRT, in Java only: LiteRT 2.5.0 carries Kotlin 2.4
+// metadata, which the app's Kotlin 2.1.0 refuses even without naming its classes.
+// `implementation` keeps LiteRT off the app's compile classpath.
+plugins {
+    id 'com.android.library'
+}
+android {
+    namespace 'com.illixion.convolution.quest.depth'
+    compileSdk 36
+    defaultConfig { minSdk 34 }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+dependencies {
+    implementation 'com.google.ai.edge.litert:litert:2.5.0'
+    implementation 'com.google.ai.edge.litert:litert-gpu:2.5.0'
+    testImplementation 'junit:junit:4.13.2'
+}

@@ -16,7 +16,7 @@ import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 
 @Composable
-internal fun StereoPhoto(photo: Bitmap, depth: ByteArray?, visible: Boolean, onRendered: (Boolean) -> Unit) {
+internal fun StereoPhoto(photo: Bitmap, depth: PhotoDepthMap?, visible: Boolean, onRendered: (Boolean) -> Unit) {
     val rendered = rememberUpdatedState(onRendered)
     AndroidView(
         modifier = Modifier.aspectRatio(photo.width.toFloat() / photo.height),
@@ -27,7 +27,7 @@ internal fun StereoPhoto(photo: Bitmap, depth: ByteArray?, visible: Boolean, onR
 
 /** Retains the compositor surface across 2D/3D switches for the same photo. */
 private class StereoPhotoView(context: Context, photo: Bitmap, report: (Boolean) -> Unit) : GLSurfaceView(context) {
-    private var lastDepth: ByteArray? = null
+    private var lastDepth: PhotoDepthMap? = null
     private val renderer = StereoPhotoRenderer(context, photo) { depth, okay ->
         post { if (lastDepth === depth) report(okay) }
     }
@@ -44,7 +44,7 @@ private class StereoPhotoView(context: Context, photo: Bitmap, report: (Boolean)
         renderMode = RENDERMODE_WHEN_DIRTY
     }
 
-    fun showDepth(depth: ByteArray?, visible: Boolean) {
+    fun showDepth(depth: PhotoDepthMap?, visible: Boolean) {
         alpha = if (visible) 1f else 0f
         if (lastDepth === depth) return
         lastDepth = depth
@@ -56,16 +56,16 @@ private class StereoPhotoView(context: Context, photo: Bitmap, report: (Boolean)
 private class StereoPhotoRenderer(
     private val context: Context,
     private val photo: Bitmap,
-    private val onRendered: (ByteArray, Boolean) -> Unit,
+    private val onRendered: (PhotoDepthMap, Boolean) -> Unit,
 ) : GLSurfaceView.Renderer {
     private var warp: DepthWarpPass? = null
     private var texture = 0
     private var width = 0
     private var height = 0
-    private var depth: ByteArray? = null
+    private var depth: PhotoDepthMap? = null
     private var uploaded = false
 
-    fun setDepth(depth: ByteArray?) {
+    fun setDepth(depth: PhotoDepthMap?) {
         this.depth = depth
         uploaded = false
     }
@@ -115,7 +115,7 @@ private class StereoPhotoRenderer(
         return DepthWarpPass(context).also { warp = it }
     }
 
-    private fun report(depth: ByteArray, okay: Boolean) {
+    private fun report(depth: PhotoDepthMap, okay: Boolean) {
         Log.i("ConvolutionPhotoDepth", "stereo_frame_ready=$okay")
         onRendered(depth, okay)
     }

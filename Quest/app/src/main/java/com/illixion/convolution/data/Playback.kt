@@ -245,16 +245,24 @@ enum class DepthSource { OnDevice, AnalysisComputer }
 enum class AI3DUnavailable {
     /** Not wired up for this kind of title yet. */
     NotBuiltYet,
-    AlreadyStereo, ModelNotInstalled, NoAnalysisComputer,
+    AlreadyStereo, ModelNotInstalled,
+    /** The depth model couldn't be downloaded; asking again tries again. */
+    DownloadFailed,
+    NotEnoughSpace,
+    NoAnalysisComputer,
     /** The analysis computer's timestamps are the file's; a converted stream doesn't keep them. */
     ConvertedStream,
     Failed,
 }
 
+/** What AI 3D is doing while it prepares. */
+enum class AI3DStep { DownloadingModel, LoadingModel, EstimatingDepth }
+
 /** 2D shown as 3D, for a video or a photo. Video does not produce it yet. */
 sealed interface AI3DState {
     data object Off : AI3DState
-    data class Preparing(val source: DepthSource) : AI3DState
+    /** [step] and [fraction] (of a download) are null where the source doesn't say. */
+    data class Preparing(val source: DepthSource, val step: AI3DStep? = null, val fraction: Float? = null) : AI3DState
     data class Ready(val source: DepthSource) : AI3DState
     data class Unavailable(val reason: AI3DUnavailable) : AI3DState
 }

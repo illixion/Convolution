@@ -1,5 +1,5 @@
 
-"""Host check of the on-device conversion (converter/DepthModelBuilder.java): each skeleton plus the
+"""Host check of the on-device conversion (Quest/depth's DepthModelBuilder.java): each skeleton plus the
 official weights must give the exporter's file byte for byte, a model that agrees with PyTorch and
 passes its self-test; damaged inputs must be refused; a miscomputed model must fail the self-test.
 Usage: hosttest.py --java JAVA --weights HF_DIR --models OURS_DIR --out DIR"""
@@ -20,8 +20,9 @@ from ai_edge_litert.hardware_accelerator import HardwareAccelerator
 from transformers import DepthAnythingForDepthEstimation
 torch.set_num_threads(4)
 reference = DepthAnythingForDepthEstimation.from_pretrained(a.weights).eval()
-builder = os.path.join(here, '..', 'converter', 'DepthModelBuilder.java')
-skeletons = os.path.join(here, '..', 'skeletons')
+depth_module = os.path.join(here, '..', '..', '..', 'Quest', 'depth', 'src', 'main')
+builder = os.path.join(depth_module, 'java', 'com', 'illixion', 'convolution', 'quest', 'depth', 'DepthModelBuilder.java')
+skeletons = os.path.join(depth_module, 'assets', 'depth-skeletons')
 weights = os.path.join(a.weights, 'model.safetensors')
 os.makedirs(a.out, exist_ok=True)
 mean, std = np.array([0.485, 0.456, 0.406], np.float32), np.array([0.229, 0.224, 0.225], np.float32)

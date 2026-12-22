@@ -1,7 +1,7 @@
 
 """Cuts the weights out of each exported model, leaving a skeleton the headset refills from the
-official model.safetensors (converter/DepthModelBuilder.java). Run it only when export.py changes.
-Usage: make_skeletons.py --weights HF_DIR --out DIR MODEL.tflite..."""
+official model.safetensors (Quest/depth's DepthModelBuilder.java). Run it only when export.py changes.
+Usage: make_skeletons.py --weights HF_DIR --out Quest/depth/src/main/assets/depth-skeletons MODEL.tflite..."""
 import argparse, hashlib, json, os, struct, sys
 import numpy as np
 sys.dont_write_bytecode = True

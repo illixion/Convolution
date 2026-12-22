@@ -54,8 +54,9 @@ mkdir -p "$out/probe/app/src/main/assets"
 cp "$repo/Quest/app/src/main/assets/smooth-motion/depth_warp.vert" \
    "$repo/Quest/app/src/main/assets/smooth-motion/depth_warp.frag" "$out/probe/app/src/main/assets/"
 mkdir -p "$out/probe/app/src/main/java/com/illixion/convolution/quest/depth" "$out/probe/app/src/main/assets/skeletons"
-cp "$here/converter/DepthModelBuilder.java" "$out/probe/app/src/main/java/com/illixion/convolution/quest/depth/"
-cp "$here/skeletons/"*.skel "$out/probe/app/src/main/assets/skeletons/"
+depth="$repo/Quest/depth/src/main"   # the app's converter and skeletons, so the probe checks what ships
+cp "$depth/java/com/illixion/convolution/quest/depth/DepthModelBuilder.java" "$out/probe/app/src/main/java/com/illixion/convolution/quest/depth/"
+cp "$depth/assets/depth-skeletons/"*.skel "$out/probe/app/src/main/assets/skeletons/"
 if [ -z "${JAVA_HOME:-}" ]; then JAVA_HOME="$(/usr/libexec/java_home -v 21)"; export JAVA_HOME; fi
 nice -n 10 "$repo/Quest/gradlew" -q -p "$out/probe" :app:assembleDebug
 apk="$out/probe/app/build/outputs/apk/debug/app-debug.apk"

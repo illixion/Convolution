@@ -38,6 +38,15 @@ public final class DepthModelBuilder {
         long weightsSize, modelSize;
         final List<String[]> ops = new ArrayList<>();
         byte[] body;
+
+        /** The built file's size and checksum. */
+        public long modelSize() { return modelSize; }
+        public String modelSha() { return modelSha; }
+    }
+
+    /** The weights are not the file the skeleton was made from (damaged, or a different revision). */
+    public static final class WrongWeights extends IOException {
+        WrongWeights() { super("the weights file is not the one this skeleton was made for"); }
     }
 
     public static Skeleton read(InputStream stream) throws IOException {
@@ -76,7 +85,7 @@ public final class DepthModelBuilder {
     /** Writes the model to [out], or throws and leaves nothing there. */
     public static void build(Skeleton s, File weights, File out) throws IOException {
         if (weights.length() != s.weightsSize || !sha256(weights).equals(s.weightsSha)) {
-            throw new IOException("the weights file is not the one this skeleton was made for");
+            throw new WrongWeights();
         }
         File part = new File(out.getPath() + ".part");
         MessageDigest digest = digest();
