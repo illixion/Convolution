@@ -1,6 +1,7 @@
 package com.illixion.convolution.ui.settings
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,9 +30,20 @@ internal fun AiSection(app: AppContext) {
     val hdrDisplay = remember { AnalysisSettings.displayIsHdr(context) }
     // The switch waiting for the download the person was asked about.
     var asking by remember { mutableStateOf<(AppSettings.(Boolean) -> AppSettings)?>(null) }
+    // The switch turned on for a download in progress.
+    var turnedOn by remember { mutableStateOf<(AppSettings.(Boolean) -> AppSettings)?>(null) }
 
     fun set(change: AppSettings.(Boolean) -> AppSettings, on: Boolean) =
         app.library.updateSettings { change(on) }
+
+    // A download that fails takes its switch back off.
+    LaunchedEffect(model.failure, turnedOn) {
+        val change = turnedOn
+        if (model.failure != null && change != null) {
+            set(change, false)
+            turnedOn = null
+        }
+    }
 
     fun toggle(change: AppSettings.(Boolean) -> AppSettings, on: Boolean) {
         // AI 3D with no model would do nothing, so ask for it first.
@@ -86,7 +98,8 @@ internal fun AiSection(app: AppContext) {
             onConfirm = {
                 asking = null
                 set(change, true)
-                model.download(onFailed = { set(change, false) })
+                turnedOn = change
+                model.download()
             },
             onDismiss = { asking = null },
         )

@@ -1,71 +1,49 @@
 package com.illixion.convolution.ui.settings
 
-import android.content.Context
 import android.text.format.Formatter
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import com.illixion.convolution.PhotoDepth
-import com.illixion.convolution.PhotoDepthUnavailable
 import com.illixion.convolution.R
 import com.illixion.convolution.data.AI3DUnavailable
 import com.illixion.convolution.ui.components.ConfirmDialog
 import com.illixion.convolution.ui.components.ProgressBar
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
+import com.illixion.convolution.ui.viewer.DepthModelInstall
+import com.illixion.convolution.ui.viewer.ModelDownload
 import metavrx.uiset.compose.button.ButtonStyle
 import metavrx.uiset.compose.button.LabelButton
 
-/** The on-device depth model as Settings sees it: whether it is here, and what is happening to it. */
-internal class DepthModelState(private val context: Context, private val scope: CoroutineScope) {
-    var installed by mutableStateOf(PhotoDepth.installed(context))
-        private set
-    var downloading by mutableStateOf(false)
-        private set
-    var fraction by mutableStateOf<Float?>(null)
-        private set
-    var failure by mutableStateOf<AI3DUnavailable?>(null)
-        private set
-
-    /** Downloads it. The download itself outlives the page; [onFailed] hears about one that didn't work. */
-    fun download(onFailed: () -> Unit = {}) {
-        if (downloading || installed) return
-        downloading = true
-        failure = null
-        scope.launch {
-            try {
-                PhotoDepth.install(context) { fraction = it.fraction }
-            } catch (e: PhotoDepthUnavailable) {
-                failure = e.reason
-                onFailed()
-            } finally {
-                downloading = false
-                fraction = null
-                installed = PhotoDepth.installed(context)
-            }
-        }
-    }
-
-    fun delete() {
-        scope.launch {
-            PhotoDepth.remove(context)
-            installed = PhotoDepth.installed(context)
-        }
-    }
+/**
+ * The on-device depth model as Settings sees it. The viewer's [DepthModelInstall]
+ * does the work, so a download started on either screen shows its progress on both.
+ */
+internal class DepthModelState(
+    val installed: Boolean,
+    private val progress: ModelDownload,
+    val download: () -> Unit,
+    val delete: () -> Unit,
+) {
+    val downloading get() = progress is ModelDownload.Running
+    val fraction get() = (progress as? ModelDownload.Running)?.fraction
+    val failure get() = (progress as? ModelDownload.Failed)?.reason
 }
 
 @Composable
 internal fun rememberDepthModel(): DepthModelState {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    return remember { DepthModelState(context.applicationContext, scope) }
+    val context = LocalContext.current.applicationContext
+    val progress by DepthModelInstall.state.collectAsState()
+    val generation by DepthModelInstall.generation.collectAsState()
+    val installed = remember(generation, progress) { PhotoDepth.installed(context) }
+    return DepthModelState(installed, progress,
+        { DepthModelInstall.download(context) }, { DepthModelInstall.remove(context) })
 }
 
 /** The model's size and state, with Download or Delete. [onDelete] runs before it goes. */
@@ -89,7 +67,7 @@ internal fun DepthModelCard(model: DepthModelState, onDelete: () -> Unit) {
         Actions {
             if (!model.installed) LabelButton(label = stringResource(R.string.common_download),
                 enabled = !model.downloading, modifier = Modifier.testTag("settings-model-download"),
-                onClick = { model.download() })
+                onClick = model.download)
             else LabelButton(label = stringResource(R.string.settings_model_delete), style = ButtonStyle.Secondary,
                 modifier = Modifier.testTag("settings-model-delete"), onClick = { deleting = true })
         }
