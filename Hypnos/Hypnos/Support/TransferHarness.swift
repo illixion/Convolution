@@ -81,7 +81,9 @@ enum TransferHarness {
             let playable = (try? await asset.load(.isPlayable)) ?? false
             let height = (try? await asset.loadTracks(withMediaType: .video).first?.load(.naturalSize).height) ?? 0
             log("\(playable ? "PASS" : "FAIL") capped file plays")
-            log("\(Int(height) <= (level.maxHeight ?? 99999) && height > 0 ? "PASS" : "FAIL") height \(Int(height)) within \(level.maxHeight ?? 0)")
+            // A level is the video's bitrate: the picture is the source's, or what the server's table gives.
+            let sourceHeight = await library.sourcePicture(itemId: item.id)?.height ?? 99999
+            log("\(Int(height) <= sourceHeight && height > 0 ? "PASS" : "FAIL") height \(Int(height)) within the source's \(sourceHeight) at \(level.videoBitrate ?? 0) bps")
             log("\(original == 0 || record.bytes < original ? "PASS" : "FAIL") bytes \(record.bytes) under original \(original) (estimate \(capped.bytes ?? -1))")
         } else {
             log("FAIL no record after the capped download: \(downloads.jobs.values.map { "\($0.phase)" })")

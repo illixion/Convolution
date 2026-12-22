@@ -534,7 +534,7 @@ enum LibraryHarness {
                 let level = LibraryStreamQuality.level(ofStream: plan.streamURL)
                 log("streamPlan(Twin, \(quality.rawValue))=\(plan.method) \(plan.streamURL.lastPathComponent) level=\(level?.rawValue ?? "original") source=\(plan.sourceBitrate ?? -1)")
                 if quality == .mbps1_5 {
-                    log("play(Twin, 1.5 Mbps)=\(await playProbe(plan.streamURL)) (expect 854x480)")
+                    log("play(Twin, 1.5 Mbps)=\(await playProbe(plan.streamURL)) (the server's table: at most 1280 wide)")
                 }
             }
         } catch {

@@ -88,6 +88,7 @@ struct JellyfinServerSection: View {
             Text("Powers the Library tab and Film Player. Needs the Convolution Object Audio plugin on the server for a film's object audio; other items play through direct/transcoded streaming.")
         }
 
+        LibrarySoundSection()
         SkipMarkersSection()
         LibraryFilePlaybackSection()
     }
@@ -97,6 +98,35 @@ struct JellyfinServerSection: View {
         await auth.signIn(serverURL: url, username: username, password: password)
         if auth.session != nil {
             password = ""
+        }
+    }
+}
+
+/// The sound Library titles play in (`LibraryAudioPreference`), apart from
+/// the Quality level, which is the picture's bitrate alone.
+struct LibrarySoundSection: View {
+    @AppStorage(LibraryAudioPreference.defaultsKey, store: HypnosDefaults.store) private var stored = LibraryAudioPreference.automatic.rawValue
+
+    var body: some View {
+        if LibraryService.isAvailable {
+            Section {
+                Picker(String(localized: "Sound", comment: "Heading over the sound format choices"), selection: $stored) {
+                    ForEach(LibraryAudioPreference.allCases, id: \.self) { preference in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(preference.localizedTitle)
+                            Text(preference.localizedDetail).font(.caption).foregroundStyle(.secondary)
+                        }
+                        .tag(preference.rawValue)
+                    }
+                }
+                .pickerStyle(.inline)
+                .labelsHidden()
+                .accessibilityIdentifier("settings.librarySound")
+            } header: {
+                Text("Sound")
+            } footer: {
+                Text("How Library titles sound. A Quality level sets only the picture's bitrate. On a very slow connection, or with the 4 and 1.5 Mbps levels, the sound is lowered to 5.1, then stereo, and the player says so.")
+            }
         }
     }
 }

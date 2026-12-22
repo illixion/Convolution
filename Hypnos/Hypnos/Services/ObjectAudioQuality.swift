@@ -68,10 +68,23 @@ enum ObjectAudioQuality: String, CaseIterable, Sendable {
     /// One for the app: what it learned of the link on one film holds for the next.
     static let autoGovernor = FilmAudioGovernor(codec: .aac, link: { NetworkCost.shared.link })
 
-    /// Sets how `client` fetches object audio.
+    /// Sets how `client` fetches object audio. A Lossless Sound format is
+    /// lossless whatever the link.
     func apply(to client: inout FilmServerClient) {
-        client.encoding = encoding
-        client.governor = governor
+        let lossless = LibraryAudioPreference.preferred == .lossless
+        client.encoding = lossless ? .lossless : encoding
+        client.governor = lossless ? nil : governor
+    }
+
+    /// Under a Lossless Sound format, names a lossless object track where the
+    /// plugin's default is a lossy one. (The plugin's DTS objects come from
+    /// DTS-HD Master Audio.)
+    static func selectLosslessTrack(_ client: inout FilmServerClient, of tracks: [FilmAudioTrack]) {
+        func keepsEverySample(_ track: FilmAudioTrack) -> Bool { ["truehd", "mlp", "dts"].contains(track.codec.lowercased()) }
+        guard LibraryAudioPreference.preferred == .lossless,
+              let current = tracks.first(where: \.isDefault) ?? tracks.first, !keepsEverySample(current),
+              let better = tracks.first(where: keepsEverySample) else { return }
+        client.audioStream = better.index
     }
 }
 

@@ -342,8 +342,11 @@ struct VideoOrnamentsView: View {
 
     @ViewBuilder
     private var audioMenu: some View {
-        if !windowModel.audioTracks.isEmpty {
+        if !windowModel.audioTracks.isEmpty || windowModel.offersQualityChoice {
             VideoAudioTrackMenu(tracks: windowModel.audioTracks, selected: windowModel.selectedAudioTrack,
+                                sound: windowModel.offersQualityChoice ? windowModel.soundPreference : nil,
+                                soundReason: windowModel.soundReason,
+                                onSelectSound: { windowModel.setSoundPreference($0) },
                                 onOpenChanged: { chromeMenu("Audio", opened: $0) }) { track in
                 windowModel.selectAudioTrack(track)
             }
@@ -357,6 +360,7 @@ struct VideoOrnamentsView: View {
                               sourceLabel: windowModel.librarySourceLabel, label: windowModel.qualityLabel,
                               badge: windowModel.qualityBadge,
                               isChanging: windowModel.isChangingQuality,
+                              serverSize: { windowModel.librarySource?.shrunkLabel(at: $0) },
                               onOpenChanged: { chromeMenu("Quality", opened: $0) }) { quality in
                 windowModel.setQuality(quality)
             }

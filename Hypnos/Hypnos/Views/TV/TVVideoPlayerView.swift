@@ -1056,7 +1056,7 @@ private struct TVAVPlayerViewControllerRepresentable: UIViewControllerRepresenta
         @MainActor private func refreshTransportBar() {
             guard let controller else { return }
             TVTransportBarStats.refreshes += 1
-            let items: [UIMenuElement] = [qualityMenu(), subtitleMenu(), ratingMenu(), loopItem(),
+            let items: [UIMenuElement] = [qualityMenu(), soundMenu(), subtitleMenu(), ratingMenu(), loopItem(),
                                           AudioEQTVMenu.make(coverage: audioEQResult), SleepTimerTVMenu.make(), handoffMenu()]
                 .compactMap { $0 }
             let stable = items.map { Self.signature($0, volatile: false) }.joined(separator: "|")
@@ -1288,6 +1288,21 @@ private struct TVAVPlayerViewControllerRepresentable: UIViewControllerRepresenta
             }
             let playing = checked == .auto ? "Auto · \(quality.libraryLabel)" : quality.libraryLabel
             return UIMenu(title: "Quality", subtitle: playing, image: image, children: items)
+        }
+
+        /// Sound format for a Library title, its reason in the menu's subtitle
+        /// when the choice can't be what plays.
+        @MainActor private func soundMenu() -> UIMenu? {
+            guard let quality, quality.libraryItemId != nil else { return nil }
+            let chosen = quality.sound
+            let items = LibraryAudioPreference.allCases.map { preference in
+                UIAction(title: preference.localizedTitle, subtitle: preference.localizedDetail,
+                         attributes: quality.isChanging ? .disabled : [],
+                         state: preference == chosen ? .on : .off) { _ in quality.chooseSound(preference) }
+            }
+            return UIMenu(title: String(localized: "Sound", comment: "Heading over the sound format choices"),
+                          subtitle: quality.soundReason?.localizedText ?? chosen.localizedTitle,
+                          image: UIImage(systemName: "waveform"), children: items)
         }
 
         /// A Stash scene's rating: no rating or one to five stars, saved to

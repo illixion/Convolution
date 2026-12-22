@@ -16,6 +16,8 @@ struct StreamQualityMenu: View {
     /// The same, short, for the bar's badge ("720p").
     let badge: String
     var isChanging = false
+    /// The picture class the server may send at a level, when smaller than the file's.
+    var serverSize: (LibraryStreamQuality) -> String? = { _ in nil }
     var onOpenChanged: (Bool) -> Void = { _ in }
     let onSelect: (LibraryStreamQuality) -> Void
 
@@ -24,12 +26,14 @@ struct StreamQualityMenu: View {
                          badge: isChanging ? "…" : badge,
                          help: isChanging ? String(localized: "Changing quality…") : String(localized: "Streaming quality: \(label)", comment: "Help text; the argument is the quality in force, e.g. Auto · 720p"),
                          onOpenChanged: onOpenChanged) { close in
+            PlayerPopoverSectionHeader(String(localized: "Video bitrate", comment: "Heading over the streaming quality levels, which cap the picture's bitrate"))
             ForEach(offered, id: \.self) { quality in
                 Button {
                     close()
                     onSelect(quality)
                 } label: {
-                    StreamQualityRow(quality: quality, isSelected: quality == selected, sourceLabel: sourceLabel)
+                    StreamQualityRow(quality: quality, isSelected: quality == selected, sourceLabel: sourceLabel,
+                                     serverSize: serverSize(quality))
                 }
             }
         }
@@ -73,10 +77,15 @@ struct PlaybackSpeedMenu: View {
 }
 
 /// The video's audio tracks, when it has more than one
-/// (`VideoWindowModel+AudioTracks`).
+/// (`VideoWindowModel+AudioTracks`), and for a Library title the Sound format.
 struct VideoAudioTrackMenu: View {
     let tracks: [VideoAudioTrack]
     let selected: VideoAudioTrack.ID?
+    /// The Sound format in force; nil for a video that has no choice of one.
+    var sound: LibraryAudioPreference?
+    /// Why that format isn't what plays.
+    var soundReason: LibraryAudioPreferenceReason?
+    var onSelectSound: (LibraryAudioPreference) -> Void = { _ in }
     var onOpenChanged: (Bool) -> Void = { _ in }
     let onSelect: (VideoAudioTrack) -> Void
 
@@ -85,12 +94,34 @@ struct VideoAudioTrackMenu: View {
                          help: tracks.first { $0.id == selected }.map { String(localized: "Audio: \($0.title)", comment: "Help text; the argument is the audio track playing") }
                             ?? String(localized: "Audio", comment: "Player menu: audio tracks"),
                          onOpenChanged: onOpenChanged) { close in
+            if sound != nil, !tracks.isEmpty {
+                PlayerPopoverSectionHeader(String(localized: "Tracks", comment: "Heading over the audio tracks in the player's Audio menu"))
+            }
             ForEach(tracks) { track in
                 Button {
                     close()
                     onSelect(track)
                 } label: {
                     PlayerChoiceRow(track.title, isChecked: track.id == selected)
+                }
+            }
+            if let sound {
+                PlayerPopoverSectionHeader(String(localized: "Sound", comment: "Heading over the sound format choices"))
+                ForEach(LibraryAudioPreference.allCases, id: \.self) { preference in
+                    Button {
+                        close()
+                        onSelectSound(preference)
+                    } label: {
+                        LibrarySoundRow(preference: preference, isSelected: preference == sound)
+                    }
+                }
+                if let soundReason {
+                    Text(soundReason.localizedText)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 12)
+                        .accessibilityIdentifier("player.sound.reason")
                 }
             }
         }
@@ -106,8 +137,13 @@ struct StreamQualityRow: View {
     let isSelected: Bool
     /// The title's own picture ("1080p").
     var sourceLabel: String?
+    /// The picture class the server may send at this level, when smaller.
+    var serverSize: String?
 
     private var detail: String? {
+        if let serverSize {
+            return String(localized: "The server may send a \(serverSize) picture", comment: "Video window notice; the argument is a picture size such as 1080p")
+        }
         guard let sourceLabel else { return quality.detail }
         switch quality {
         case .auto: return String(localized: "Original \(sourceLabel), lowered if the stream can't keep up", comment: "Streaming quality Auto; the argument is the title's own picture, e.g. 1080p")
@@ -123,6 +159,21 @@ struct StreamQualityRow: View {
                 if let detail {
                     Text(detail).font(.caption).foregroundStyle(.secondary)
                 }
+            }
+        }
+    }
+}
+
+/// One Sound format: its name, what it means, and a checkmark on the chosen one.
+struct LibrarySoundRow: View {
+    let preference: LibraryAudioPreference
+    let isSelected: Bool
+
+    var body: some View {
+        PlayerChoiceRow(isChecked: isSelected) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(preference.localizedTitle)
+                Text(preference.localizedDetail).font(.caption).foregroundStyle(.secondary)
             }
         }
     }

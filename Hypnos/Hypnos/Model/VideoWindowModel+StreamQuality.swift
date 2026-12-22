@@ -30,9 +30,11 @@ extension VideoWindowModel {
     /// picture, none its own bitrate is already under
     /// (`LibraryStreamQuality.offered`). Every level until the server says.
     var offeredQualities: [LibraryStreamQuality] {
-        LibraryStreamQuality.offered(sourceWidth: librarySource?.width, sourceHeight: librarySource?.height,
-                                     sourceBitrate: librarySource?.bitrate)
+        LibraryStreamQuality.offered(sourceBitrate: librarySourceVideoBitrate)
     }
+
+    /// The title's own video bitrate (the file's, where the server says no more).
+    var librarySourceVideoBitrate: Int? { librarySource?.videoBitrate ?? librarySource?.bitrate }
 
     /// The choice the menu checks: the preference, or the original when the
     /// preference is a level this title doesn't offer, since it then plays
@@ -41,17 +43,16 @@ extension VideoWindowModel {
         offeredQualities.contains(qualityPreference) ? qualityPreference : .original
     }
 
-    /// What is playing, short: the capped level ("720p"; "1080p" for either
-    /// 1080p cap), else the original's own picture ("1080p"), else the
-    /// choice.
+    /// What is playing, short: the capped level ("10 Mbps"), else the
+    /// original's own picture ("1080p"), else the choice.
     private var playingQualityShortTitle: String {
-        if let level = streamLevel { return level.maxHeight == 1080 ? "1080p" : level.shortTitle }
+        if let level = streamLevel { return level.shortTitle }
         if let picture = librarySource?.classLabel { return picture }
         return checkedQuality.shortTitle
     }
 
     /// What the quality control reads: the choice, and what plays under it
-    /// ("Auto · 720p", "Original · 1080p").
+    /// ("Auto · 10 Mbps", "Original · 1080p").
     var qualityLabel: String {
         switch checkedQuality {
         case .auto, .original: "\(checkedQuality.shortTitle) · \(playingQualityShortTitle)"
@@ -59,7 +60,7 @@ extension VideoWindowModel {
         }
     }
 
-    /// The bar's badge: what is playing ("720p", "1080p", "4K").
+    /// The bar's badge: what is playing ("10 Mbps", "1080p", "4K").
     var qualityBadge: String { playingQualityShortTitle }
 
     /// The title's own picture for the menu's Auto and Original rows.
@@ -79,7 +80,8 @@ extension VideoWindowModel {
               let picture = await library.sourcePicture(itemId: itemId),
               libraryItemId == itemId else { return }
         librarySource = picture
-        sourceBitrate = (itemId, picture.bitrate)
+        defer { noteSoundAtOpen() }
+        sourceBitrate = (itemId, picture.videoBitrate ?? picture.bitrate)
         AppLogger.videoWindow.info("Source picture \(picture.width ?? 0, privacy: .public)×\(picture.height ?? 0, privacy: .public), \((picture.bitrate ?? 0) / 1000, privacy: .public) kbps; offering \(self.offeredQualities.map(\.rawValue).joined(separator: ", "), privacy: .public)")
     }
 
@@ -91,7 +93,7 @@ extension VideoWindowModel {
         ai3DAutoCappedLibrary = false
         LibraryStreamQuality.preferred = quality
         dismissQualityNotice()
-        let target: LibraryStreamQuality? = quality.maxBitrate == nil ? nil : quality
+        let target: LibraryStreamQuality? = quality.videoBitrate == nil ? nil : quality
         guard target != streamLevel else { return }
         switchStream(to: target, reason: "chosen")
     }
@@ -184,7 +186,12 @@ extension VideoWindowModel {
                 self.sourceBitrate = (itemId, bitrate)
             }
             guard !Task.isCancelled, self.libraryItemId == itemId else { return }
-            guard let next = LibraryStreamQuality.stepDown(from: self.streamLevel, sourceBitrate: bitrate) else {
+            // What the link carries decides whether the sound gives way too.
+            await library.measureLink()
+            guard !Task.isCancelled, self.libraryItemId == itemId else { return }
+            guard let next = LibraryStreamQuality.stepDown(from: self.streamLevel, sourceBitrate: bitrate,
+                                                           linkBitrate: LinkThroughput.current,
+                                                           soundBitrate: self.streamSoundBitrate) else {
                 self.isChangingQuality = false
                 self.stallMonitor.noteStepped(at: .now)
                 AppLogger.videoWindow.info("Stream \(reason, privacy: .public) at the lowest quality; nothing lower to try")
@@ -193,9 +200,59 @@ extension VideoWindowModel {
             }
             AppLogger.videoWindow.info("Auto quality: stream \(reason, privacy: .public) at \(self.streamLevel?.rawValue ?? "original", privacy: .public); stepping down to \(next.rawValue, privacy: .public)")
             self.isChangingQuality = false
+            // The same level again when only the sound is left to give way,
+            // which the new stream's own notice says.
+            if next != self.streamLevel {
+                self.showQualityNotice(self.loweredNotice(next))
+            }
             self.switchStream(to: next, reason: "auto")
-            self.showQualityNotice(String(localized: "Quality lowered to \(next.title) to keep playing", comment: "Video window notice; the argument is a quality level such as 720p"))
         }
+    }
+
+    private func loweredNotice(_ level: LibraryStreamQuality) -> String {
+        let notice = String(localized: "Quality lowered to \(level.title) to keep playing", comment: "Video window notice; the argument is a quality level such as 10 Mbps")
+        guard let size = librarySource?.shrunkLabel(at: level) else { return notice }
+        return notice + "\n" + String(localized: "The server may send a \(size) picture", comment: "Video window notice; the argument is a picture size such as 1080p")
+    }
+
+    /// What the sound of the stream playing costs, bits a second.
+    private var streamSoundBitrate: Int? {
+        let items = URLComponents(url: activeStreamURL, resolvingAgainstBaseURL: false)?.queryItems
+        if let asked = items?.first(where: { $0.name == "AudioBitrate" })?.value.flatMap(Int.init) { return asked }
+        return LibraryAudioPlanner.select(librarySource?.audio ?? [],
+                                          index: libraryItemId.flatMap(chosenLibraryAudioStream))?.sentBitrate
+    }
+
+    // MARK: Sound
+
+    /// The viewer picked a Sound format: remembered for every title, and this
+    /// one's stream and object audio follow it.
+    func setSoundPreference(_ preference: LibraryAudioPreference) {
+        guard preference != soundPreference else { return }
+        soundPreference = preference
+        LibraryAudioPreference.preferred = preference
+        dismissQualityNotice()
+        soundReasonShown = nil
+        stopObjectAudio()
+        guard offersQualityChoice else { return }
+        switchStream(to: streamLevel, reason: "sound")
+    }
+
+    /// Why the chosen Sound format isn't what this title plays, or nil.
+    var soundReason: LibraryAudioPreferenceReason? {
+        guard offersQualityChoice, let itemId = libraryItemId, let source = librarySource else { return nil }
+        return LibrarySoundPlanner.reason(soundPreference, streams: source.audio,
+                                          index: chosenLibraryAudioStream(itemId: itemId),
+                                          hasObjectAudio: JellyfinLibrary.knownObjectAudio(itemID: itemId) == true)
+    }
+
+    /// Says once a title what its sound had to be made into for the link, or
+    /// why the chosen format isn't what plays.
+    private func noteSoundAtOpen() {
+        guard soundReasonShown != libraryItemId,
+              let text = LibrarySoundStep(stream: activeStreamURL)?.notice ?? soundReason?.localizedText else { return }
+        soundReasonShown = libraryItemId
+        showQualityNotice(text)
     }
 
     /// Replaces the stream with one at `level` (nil: the original), at the
@@ -203,14 +260,21 @@ extension VideoWindowModel {
     func switchStream(to level: LibraryStreamQuality?, reason: String, forAI3D: Bool = false) {
         guard let itemId = libraryItemId, let library = LibraryService.current() else { return }
         isChangingQuality = true
+        soundPreference = .preferred
         qualitySwitchTask?.cancel()
         qualitySwitchTask = Task { [weak self] in
             defer { self?.isChangingQuality = false }
             do {
+                // The picture cap AI 3D set stays through every change until it's left.
+                let capsForAI3D = forAI3D || (self?.ai3DAutoCappedLibrary == true && level != nil)
                 let plan = try await library.streamPlan(
-                    itemId: itemId, quality: level ?? .original, forAI3D: forAI3D,
-                    audioStreamIndex: self?.chosenLibraryAudioStream(itemId: itemId))
+                    itemId: itemId, quality: level ?? .original, forAI3D: capsForAI3D,
+                    audioStreamIndex: self?.chosenLibraryAudioStream(itemId: itemId),
+                    hasObjectAudio: JellyfinLibrary.objectFilmsInVideoWindow
+                        && JellyfinLibrary.knownObjectAudio(itemID: itemId) == true)
                 guard !Task.isCancelled, let self, self.libraryItemId == itemId else { return }
+                // Object audio starts or stops with the level and the link too.
+                defer { self.refreshObjectAudio() }
                 self.sourceBitrate = (itemId, plan.sourceBitrate)
                 // A window on the server's reserve transcode (the file was
                 // undecodable, or AI 3D needed AVFoundation) keeps the same
@@ -228,10 +292,16 @@ extension VideoWindowModel {
                 self.stallMonitor.noteStepped(at: .now)
                 // Direct play and HLS can resolve to different renderers.
                 let needsRenderer = plan.streamURL.pathExtension != self.video.streamURL.pathExtension
-                    || self.usingTranscodedStream
+                    || self.usingTranscodedStream || self.remuxedStreamURL != nil
                 // The reserve transcode belongs to the stream it backs up.
                 let keepsReserve = reserveChanged && plan.streamURL == self.video.streamURL
                 self.usingTranscodedStream = keepsReserve
+                let soundBefore = LibrarySoundStep(stream: self.video.streamURL)
+                if let step = LibrarySoundStep(stream: plan.streamURL), step != soundBefore {
+                    self.showQualityNotice([self.qualityNotice, step.notice].compactMap { $0 }.joined(separator: "\n"))
+                }
+                // A file repackaged on the device would otherwise go on playing.
+                if plan.streamURL != self.video.streamURL { self.forgetRepackagedStream() }
                 self.video.transcodeStreamURL = plan.transcodeURL
                 self.video.streamURL = plan.streamURL
                 self.noteStreamLevel(plan.quality, reason: reason, forAI3D: forAI3D)
@@ -299,14 +369,15 @@ extension VideoWindowModel {
         #if HYPNOS_YOUTUBE
         if stepYouTubeDownFor3D(pictureHeight: sample.sourceHeight) { return }
         #endif
-        // Straight to 1080p, never below: on a Vision Pro 1440p still
+        // A picture of 1080p, never below: on a Vision Pro 1440p still
         // dropped frames in 3D, and below 1080p 3D isn't worth the picture.
-        if offersQualityChoice, qualityPreference == .auto, pictureHeight(sample) > 1080,
-           let next = LibraryStreamQuality.smallerPicture(than: 1081, from: streamLevel) {
-            AppLogger.videoWindow.info("3D couldn't keep up at \(self.streamLevel?.rawValue ?? "original", privacy: .public), \(sample.sourceHeight, privacy: .public) lines; stepping to \(next.rawValue, privacy: .public)")
+        // The one case the picture is asked for smaller than the file's.
+        if offersQualityChoice, qualityPreference == .auto, !ai3DAutoCappedLibrary, pictureHeight(sample) > 1080 {
+            let next = streamLevel.flatMap { ($0.videoBitrate ?? .max) <= 20_000_000 ? $0 : nil } ?? .mbps20
+            AppLogger.videoWindow.info("3D couldn't keep up at \(self.streamLevel?.rawValue ?? "original", privacy: .public), \(sample.sourceHeight, privacy: .public) lines; asking for 1080p at \(next.rawValue, privacy: .public)")
             ai3DAutoCappedLibrary = true
             switchStream(to: next, reason: "3D couldn't keep up after buffering", forAI3D: true)
-            showQualityNotice(String(localized: "Quality lowered to \(next.title) so 3D plays smoothly", comment: "Video window notice; the argument is a quality level such as 720p"))
+            showQualityNotice(String(localized: "Picture lowered to 1080p so 3D plays smoothly", comment: "Video window notice"))
             return
         }
         if shouldUsePseudo3D, video.ai3DStreamURL != nil, !ai3DUsesStashTier,
@@ -345,11 +416,11 @@ extension VideoWindowModel {
         return DepthConversionManager.shared.isProcessing(videoIdentity: video.identity)
     }
 
-    /// The picture's height: as the pump measured it, else what the level
-    /// playing allows (the original counts as 4K).
+    /// The picture's height: as the pump measured it, else the file's own
+    /// (unknown counts as 4K).
     private func pictureHeight(_ sample: StereoPerformance) -> Int {
         if sample.sourceHeight > 0 { return sample.sourceHeight }
-        return streamLevel?.maxHeight ?? 2160
+        return librarySource?.height ?? 2160
     }
 
     // MARK: Notice
@@ -375,6 +446,8 @@ extension VideoWindowModel {
     func resetStreamQualityState() {
         cancelStreamQualityTasks()
         qualityPreference = .preferred
+        soundPreference = .preferred
+        soundReasonShown = nil
         isChangingQuality = false
         isBuffering = false
         qualityNotice = nil

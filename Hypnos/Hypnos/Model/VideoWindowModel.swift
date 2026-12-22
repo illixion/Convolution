@@ -727,8 +727,13 @@ final class VideoWindowModel {
     var qualityPreference: LibraryStreamQuality = .preferred
     /// A new stream at another quality is being fetched.
     var isChangingQuality = false
-    /// Shown under the window for a few seconds after Auto lowered quality.
+    /// Shown under the window for a few seconds after Auto lowered quality, or
+    /// to say why the chosen sound isn't what plays.
     var qualityNotice: String?
+    /// The Sound format in force (`LibraryAudioPreference`).
+    var soundPreference: LibraryAudioPreference = .preferred
+    /// The Library title whose sound reason has been said.
+    @ObservationIgnored var soundReasonShown: String?
     /// The picture is Dolby Vision profile 5 (`notePictureNeedsSystemRenderer`).
     private(set) var pictureNeedsSystemRenderer = false
     /// The player is waiting for data while it means to play.
@@ -845,6 +850,15 @@ final class VideoWindowModel {
     @ObservationIgnored private(set) var reindexedStreamURL: URL?
     /// The native player failed on the re-indexed file: the original plays.
     @ObservationIgnored private var reindexRefused = false
+
+    /// The window is given another stream of the same title (another quality or
+    /// sound): the repackaging of the old one is no longer what plays.
+    func forgetRepackagedStream() {
+        remuxedStreamURL = nil
+        remuxRefused = false
+        reindexedStreamURL = nil
+        reindexRefused = false
+    }
     /// Rebuilds a native player that waits for data it has stopped fetching.
     @ObservationIgnored var stuckPlayerWatch = StuckPlayerWatch()
     @ObservationIgnored private var playbackRendererTask: Task<Void, Never>?
@@ -1254,9 +1268,10 @@ final class VideoWindowModel {
             }
             // A download plays its file whatever the level.
             if let level = carry.streamLevel, !plan.streamURL.isFileURL {
-                plan = try await library.streamPlan(itemId: next.id, quality: level,
-                                                    resumeSeconds: next.userData.resumeSeconds,
-                                                    forAI3D: carry.ai3D)
+                plan = try await library.streamPlan(
+                    itemId: next.id, quality: level, resumeSeconds: next.userData.resumeSeconds, forAI3D: carry.ai3D,
+                    hasObjectAudio: JellyfinLibrary.objectFilmsInVideoWindow
+                        && JellyfinLibrary.knownObjectAudio(itemID: next.id) == true)
             }
             // The user moved on, or back into this one, while it resolved.
             guard !Task.isCancelled, libraryItemId == itemId, endHandled else { return }

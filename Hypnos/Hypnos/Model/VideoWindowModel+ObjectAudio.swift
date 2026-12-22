@@ -59,8 +59,13 @@ extension VideoWindowModel {
     /// Starts, moves or ends the object audio for what the window plays now:
     /// called as the video or its player changes.
     func refreshObjectAudio() {
-        let itemID = JellyfinLibrary.objectFilmsInVideoWindow
+        var itemID = JellyfinLibrary.objectFilmsInVideoWindow
             ? LibraryPlaybackCoordinator.jellyfinItemId(fromVideoIdentity: video.identity) : nil
+        // A Sound format asking for a plain or compressed sound, or a link too
+        // slow for objects beside the picture, leaves the player its own sound.
+        if let id = itemID, !wantsFilmSound || (JellyfinLibrary.knownObjectAudio(itemID: id) == true && !wantsObjects) {
+            itemID = nil
+        }
         if let current = objectAudio, current.itemID != itemID {
             stopObjectAudio()
         }
@@ -89,18 +94,50 @@ extension VideoWindowModel {
             await loadOwnSurround(state)
             return
         }
+        JellyfinLibrary.noteObjectAudio(itemID: state.itemID, true)
+        // Which format plays turns on the file's tracks.
+        await waitForLibrarySource(state)
+        guard objectAudio === state, !Task.isCancelled else { return }
+        guard wantsObjects else {
+            stopObjectAudio()
+            return
+        }
         state.hasObjects = true
+        var client = client
+        ObjectAudioQuality.selectLosslessTrack(&client, of: tracks)
         await follow(client, state: state)
+    }
+
+    /// The film engine's sound (objects, or the file's own many-channel track)
+    /// is one the chosen format asks for.
+    private var wantsFilmSound: Bool {
+        switch LibraryAudioPreference.preferred {
+        case .compressed, .surround: false
+        case .automatic, .objectAudio, .lossless: true
+        }
+    }
+
+    /// The title's object audio is what plays, given the format and the link.
+    private var wantsObjects: Bool {
+        LibrarySoundPlanner.playsObjects(
+            .preferred, streams: librarySource?.audio ?? [], quality: streamLevel ?? .original,
+            videoBitrate: streamLevel?.videoBitrate ?? librarySourceVideoBitrate ?? 0,
+            linkBitrate: streamLevel == nil ? nil : LinkThroughput.current)
+    }
+
+    /// The server's description of the file arrives as the window opens.
+    private func waitForLibrarySource(_ state: WindowObjectAudio) async {
+        for _ in 0 ..< 30 where librarySource == nil {
+            try? await Task.sleep(for: .milliseconds(100))
+            guard objectAudio === state, !Task.isCancelled else { return }
+        }
     }
 
     /// The file's own sound through the film engine, when it has more
     /// channels than the window's player can be given (see the header).
     private func loadOwnSurround(_ state: WindowObjectAudio) async {
-        // The server's description of the file arrives as the window opens.
-        for _ in 0 ..< 30 where librarySource == nil {
-            try? await Task.sleep(for: .milliseconds(100))
-            guard objectAudio === state, !Task.isCancelled else { return }
-        }
+        await waitForLibrarySource(state)
+        guard objectAudio === state, !Task.isCancelled else { return }
         guard isMatroskaFile else {
             if objectAudio === state { giveUpObjectAudio(state) }
             return
