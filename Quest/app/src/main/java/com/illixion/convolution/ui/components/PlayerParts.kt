@@ -99,9 +99,11 @@ fun Ai3dControl(
     ai3d: Ai3dUi,
     onSelect: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
-    stereoSource: Boolean = false,
-    twoDEnabled: Boolean = true,
+    /** A short reason beside the buttons, such as why AI 3D is off. */
     note: String? = null,
+    stereoSource: Boolean = false,
+    /** False where the source can only be shown in 3D, so 2D is not offered. */
+    flatEnabled: Boolean = true,
 ) {
     var asking by rememberSaveable { mutableStateOf(false) }
     val state = ai3d.state
@@ -111,8 +113,8 @@ fun Ai3dControl(
     Row(modifier.testTag("ai3d-control"), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            LabelButton(label = stringResource(R.string.common_2d), onClick = { onSelect(false) },
-                enabled = twoDEnabled, style = if (!on) ButtonStyle.Primary else ButtonStyle.Secondary, modifier = Modifier.testTag("ai3d-off"))
+            LabelButton(label = stringResource(R.string.common_2d), onClick = { onSelect(false) }, enabled = flatEnabled,
+                style = if (!on) ButtonStyle.Primary else ButtonStyle.Secondary, modifier = Modifier.testTag("ai3d-off"))
             LabelButton(label = label, enabled = !unavailable, modifier = Modifier.testTag("ai3d-on"),
                 style = if (on) ButtonStyle.Primary else ButtonStyle.Secondary,
                 onClick = { if (!stereoSource && state is Ai3dState.NeedsModel) asking = true else onSelect(true) })

@@ -117,7 +117,7 @@ fun PlayerTransport(
 private fun ViewModeControl(state: PlayerViewState, modifier: Modifier) {
     if (state.packing != 0) {
         Ai3dControl(Ai3dUi(wanted = true, state = Ai3dState.Unavailable(Ai3dReason.AlreadyStereo)), onSelect = {},
-            modifier = modifier, stereoSource = true, twoDEnabled = false,
+            modifier = modifier, stereoSource = true, flatEnabled = false,
             note = stringResource(R.string.player_3d_no_2d))
     } else {
         val ai3d = state.now?.let { ai3dUi(it.ai3d, wanted = false) }
