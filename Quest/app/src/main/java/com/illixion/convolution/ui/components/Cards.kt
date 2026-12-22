@@ -1,7 +1,8 @@
 package com.illixion.convolution.ui.components
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -58,6 +59,7 @@ private fun BoxScope.ResumeBar(fraction: Float) {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ArtCard(
     title: String,
@@ -70,10 +72,12 @@ private fun ArtCard(
     badges: List<String>,
     watched: Boolean,
     downloaded: Boolean,
+    onLongClick: (() -> Unit)?,
     art: @Composable BoxScope.() -> Unit,
 ) {
-    // Artwork and labels are one target.
-    Column(modifier.width(width).clip(CardShape).clickable(onClick = onClick).padding(bottom = 4.dp),
+    // Artwork and labels are one target; a long press is for what else can be done.
+    Column(modifier.width(width).clip(CardShape).combinedClickable(onClick = onClick, onLongClick = onLongClick)
+        .padding(bottom = 4.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Surface(Modifier.size(width, height), shape = CardShape, colors = panelColors()) {
             Box(Modifier.fillMaxSize().clip(CardShape)) {
@@ -114,9 +118,10 @@ fun PosterCard(
     watched: Boolean = false,
     downloaded: Boolean = false,
     width: Dp = 132.dp,
+    onLongClick: (() -> Unit)? = null,
     art: @Composable BoxScope.() -> Unit,
 ) = ArtCard(title, subtitle, onClick, width, width * 1.5f, modifier.testTag("card-poster"), progress, badges,
-    watched, downloaded, art)
+    watched, downloaded, onLongClick, art)
 
 @Composable
 fun LandscapeCard(
@@ -129,9 +134,10 @@ fun LandscapeCard(
     watched: Boolean = false,
     downloaded: Boolean = false,
     width: Dp = 248.dp,
+    onLongClick: (() -> Unit)? = null,
     art: @Composable BoxScope.() -> Unit,
 ) = ArtCard(title, subtitle, onClick, width, width * 140f / 248f, modifier.testTag("card-landscape"), progress,
-    badges, watched, downloaded, art)
+    badges, watched, downloaded, onLongClick, art)
 
 @Composable
 fun AlbumCard(
@@ -142,4 +148,4 @@ fun AlbumCard(
     width: Dp = 180.dp,
     art: @Composable BoxScope.() -> Unit,
 ) = ArtCard(title, subtitle, onClick, width, width * 0.75f, modifier.testTag("card-album"), null, emptyList(),
-    false, false, art)
+    false, false, null, art)

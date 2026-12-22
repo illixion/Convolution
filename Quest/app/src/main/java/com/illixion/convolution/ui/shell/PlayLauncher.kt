@@ -72,6 +72,11 @@ class PlayLauncher(private val context: Context, private val library: LibraryApi
         if (PlaybackSession.current() != null) start(HomePlayerActivity::class.java)
     }
 
+    /** The same session in the passthrough player. */
+    fun showSpatialPlayer() {
+        if (PlaybackSession.current() != null) start(SpatialPlayerActivity::class.java)
+    }
+
     private fun open(plan: PlaybackPlan, subtitleIndex: Int) {
         PlaybackSession.open(context, JSONObject(library.chooseSubtitle(plan, subtitleIndex)))
         val type = when {

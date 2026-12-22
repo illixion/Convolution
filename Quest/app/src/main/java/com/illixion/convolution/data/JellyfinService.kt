@@ -58,10 +58,11 @@ class JellyfinService(private val core: CoreClient, private val capabilities: ()
 
     suspend fun browse(
         access: Access, types: List<ItemType>, start: Int, sortBy: String = "SortName",
-        parentId: String? = null, recursive: Boolean = true, term: String? = null,
+        parentId: String? = null, recursive: Boolean = true, term: String? = null, descending: Boolean = false,
     ): ItemPage = page(call(access, "browse") {
         putJsonArray("itemTypes") { types.forEach { add(it.name) } }
         put("startIndex", start); put("limit", PAGE_SIZE); put("sortBy", sortBy); put("recursive", recursive)
+        if (descending) put("sortDescending", true)
         parentId?.let { put("parentID", it) }
         term?.let { put("text", it) }
     })

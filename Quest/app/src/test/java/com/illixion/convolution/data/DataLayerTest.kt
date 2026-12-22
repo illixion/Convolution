@@ -177,6 +177,31 @@ class DataLayerTest {
         assertEquals(LibraryState(), store.library.value)
     }
 
+    @Test fun aNewOrderReloadsTheBrowsedCatalogFromTheStart() {
+        acceptLogin()
+        core.on("home") { homeOf() }
+        core.on("browse") { items("one", "two") }
+        signIn()
+        store.openCatalog(Catalog.All)
+        val first = core.sent("browse").single()
+        assertEquals(listOf("Movie", "Series"), first.getValue("itemTypes").jsonArray.map { it.jsonPrimitive.content })
+        assertEquals("SortName", first.text("sortBy"))
+        assertNull(first["sortDescending"])
+
+        store.sortCatalogs(CatalogSort.DateAdded)
+        assertTrue(store.library.value.catalog(Catalog.All).items.isEmpty())
+        store.openCatalog(Catalog.All)
+        val second = core.sent("browse").last()
+        assertEquals("DateCreated", second.text("sortBy"))
+        assertEquals("true", second.text("sortDescending"))
+
+        // The same order again asks for nothing.
+        store.sortCatalogs(CatalogSort.DateAdded)
+        store.openCatalog(Catalog.All)
+        assertEquals(2, core.sent("browse").size)
+        assertEquals(CatalogSort.DateAdded, store.library.value.sort)
+    }
+
     @Test fun anOlderSearchNeverReplacesANewerOne() {
         acceptLogin()
         val slow = CompletableDeferred<JsonObject>()

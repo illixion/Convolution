@@ -43,6 +43,8 @@ interface PlayerActions {
     fun stop()
     /** Brings up the player for the playing title. */
     fun showPlayer()
+    /** Moves the playing title into the passthrough player. */
+    fun showSpatialPlayer() {}
 }
 
 /** How a title reaches the headset and what is converted on the way (spec §5). */

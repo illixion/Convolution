@@ -122,11 +122,24 @@ data class PagedList(
 }
 
 /** The type-specific lists. */
-enum class Catalog(val type: ItemType, val sortBy: String) {
+enum class Catalog(val type: ItemType, val sortBy: String, private val also: List<ItemType> = emptyList()) {
     Movies(ItemType.Movie, "SortName"),
     Series(ItemType.Series, "SortName"),
     Collections(ItemType.BoxSet, "SortName"),
     Episodes(ItemType.Episode, "SeriesSortName,ParentIndexNumber,IndexNumber"),
+    /** Movies and shows together: Browse's "All". */
+    All(ItemType.Movie, "SortName", listOf(ItemType.Series));
+
+    /** Every item type the list holds. */
+    val types: List<ItemType> get() = listOf(type) + also
+}
+
+/** An order the person chose for a catalog: newest and best first, names A to Z. */
+enum class CatalogSort(val wire: String, val descending: Boolean) {
+    Title("SortName", false),
+    DateAdded("DateCreated", true),
+    Year("ProductionYear", true),
+    Rating("CommunityRating", true),
 }
 
 data class HomeState(
@@ -167,6 +180,8 @@ data class DetailState(
 data class LibraryState(
     val home: HomeState = HomeState(),
     val catalogs: Map<Catalog, PagedList> = emptyMap(),
+    /** The order chosen for the browsed catalogs. */
+    val sort: CatalogSort = CatalogSort.Title,
     val search: SearchState = SearchState(),
     /** Keyed by the series' id, so going back shows the one that was open. */
     val series: Map<String, SeriesState> = emptyMap(),

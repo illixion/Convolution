@@ -55,7 +55,7 @@ class MainActivity : ComponentActivity() {
                         override val library = this@MainActivity.library
                         override val stash = this@MainActivity.stash
                         override val navigation = navigation
-                        override val playback = SessionPlayerActions(launcher::showPlayer)
+                        override val playback = SessionPlayerActions(launcher::showPlayer, launcher::showSpatialPlayer)
                         override fun play(item: LibraryItem, choice: PlayChoice) = launcher.play(item, choice)
                     }
                 }

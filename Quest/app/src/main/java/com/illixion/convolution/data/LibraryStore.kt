@@ -48,6 +48,11 @@ interface LibraryApi {
     fun openCatalog(kind: Catalog)
     fun loadMore(kind: Catalog)
     fun refreshCatalog(kind: Catalog)
+    /**
+     * Orders the browsed catalogs. Those loaded in another order are dropped, so
+     * the next [openCatalog] starts again from the first page.
+     */
+    fun sortCatalogs(sort: CatalogSort) {}
     fun search(term: String)
     fun loadMoreSearch()
     /** Fills library.series[id] for a series, or the series of an episode or season. */
@@ -299,7 +304,18 @@ class LibraryStore(
 
     private fun catalogPage(kind: Catalog, reset: Boolean) = loadPage(
         "catalog:$kind", reset, { catalog(kind) }, { copy(catalogs = catalogs + (kind to it)) },
-    ) { access, start -> service.browse(access, listOf(kind.type), start, kind.sortBy) }
+    ) { access, start ->
+        // Episodes stay in series and episode order whatever is chosen.
+        val sort = libraryState.value.sort.takeIf { kind != Catalog.Episodes }
+        service.browse(access, kind.types, start, sort?.wire ?: kind.sortBy, descending = sort?.descending ?: false)
+    }
+
+    override fun sortCatalogs(sort: CatalogSort) {
+        if (libraryState.value.sort == sort) return
+        val dropped = Catalog.entries.filter { it != Catalog.Episodes }
+        dropped.forEach { jobs.remove("catalog:$it")?.cancel() }
+        update { copy(sort = sort, catalogs = catalogs - dropped.toSet()) }
+    }
 
     override fun openCatalog(kind: Catalog) {
         if (!libraryState.value.catalog(kind).loaded) loadMore(kind)

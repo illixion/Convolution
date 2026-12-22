@@ -607,8 +607,9 @@ public final class PlaybackSession {
         player.setPlayWhenReady(active && intendedPlay);
         report("seekGrace"); report("progress"); publish();
     }
-    public void seekVideo(int seconds) { main.post(() -> { if (player != null) { player.seekTo(Math.max(0,player.getCurrentPosition()+seconds*1000L)); report("seekGrace"); report("progress"); } }); }
-    public void seekTo(double seconds) { main.post(() -> { if (player != null) { player.seekTo(Math.max(0,(long)(seconds*1000))); report("seekGrace"); report("progress"); } }); }
+    // Published at once: a detached session has no ticking clock to show the new position.
+    public void seekVideo(int seconds) { main.post(() -> { if (player != null) { player.seekTo(Math.max(0,player.getCurrentPosition()+seconds*1000L)); report("seekGrace"); report("progress"); publish(); } }); }
+    public void seekTo(double seconds) { main.post(() -> { if (player != null) { player.seekTo(Math.max(0,(long)(seconds*1000))); report("seekGrace"); report("progress"); publish(); } }); }
     public float speed() { return speed; }
     public void setSpeed(float value) { main.post(() -> {
         speed = value;

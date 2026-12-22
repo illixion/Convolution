@@ -4,8 +4,8 @@ import com.illixion.convolution.PlaybackSession
 import com.illixion.convolution.data.StreamQuality
 import com.illixion.convolution.ui.contracts.PlayerActions
 
-/** [PlayerActions] over the one PlaybackSession. [showPlayer] is the host's way to open it. */
-class SessionPlayerActions(private val show: () -> Unit) : PlayerActions {
+/** [PlayerActions] over the one PlaybackSession. [show] and [showSpatial] are the host's ways to open its players. */
+class SessionPlayerActions(private val show: () -> Unit, private val showSpatial: () -> Unit = {}) : PlayerActions {
     private val session get() = PlaybackSession.current()
 
     override fun setPlaying(playing: Boolean) { session?.setPlaying(playing) }
@@ -23,4 +23,5 @@ class SessionPlayerActions(private val show: () -> Unit) : PlayerActions {
     override fun convertOnServer() { session?.convertOnServer() }
     override fun stop() { session?.close() }
     override fun showPlayer() { if (session != null) show() }
+    override fun showSpatialPlayer() { if (session != null) showSpatial() }
 }

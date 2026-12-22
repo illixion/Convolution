@@ -1,18 +1,52 @@
 {
-  "library_browse": {
-    "en": "Browse",
+  "library_all": {
+    "en": "All",
     "translations": {
       "de": {
         "state": "translated",
-        "value": "Durchsuchen"
+        "value": "Alle"
       },
       "ja": {
         "state": "translated",
-        "value": "一覧"
+        "value": "すべて"
       },
       "ru": {
         "state": "translated",
-        "value": "Обзор"
+        "value": "Все"
+      }
+    }
+  },
+  "library_browse_search": {
+    "en": "Browse & Search",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Durchsuchen & Suchen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "ブラウズと検索"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Обзор и поиск"
+      }
+    }
+  },
+  "library_collections": {
+    "en": "Collections",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Sammlungen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "コレクション"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Коллекции"
       }
     }
   },
@@ -33,6 +67,57 @@
       }
     }
   },
+  "library_delete_download_message": {
+    "en": "“{title}” will be removed from this headset.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "„{title}“ wird von diesem Headset entfernt."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "「{title}」をこのヘッドセットから削除します。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "«{title}» будет удалено с этой гарнитуры."
+      }
+    }
+  },
+  "library_delete_download_title": {
+    "en": "Remove download?",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Download entfernen?"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "ダウンロードを削除しますか？"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Удалить загрузку?"
+      }
+    }
+  },
+  "library_details": {
+    "en": "Details",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Details"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "詳細"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Подробнее"
+      }
+    }
+  },
   "library_downloads": {
     "en": "Downloads",
     "translations": {
@@ -47,6 +132,24 @@
       "ru": {
         "state": "translated",
         "value": "Загрузки"
+      }
+    }
+  },
+  "library_episode_code": {
+    "en": "S{season} E{episode}",
+    "comment": "Short season and episode numbers under a title",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "S{season} E{episode}"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "S{season} E{episode}"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "S{season} E{episode}"
       }
     }
   },
@@ -67,54 +170,54 @@
       }
     }
   },
-  "library_featured_hint": {
-    "en": "Open details to see playback options.",
+  "library_mark_unwatched": {
+    "en": "Mark as Unwatched",
     "translations": {
       "de": {
         "state": "translated",
-        "value": "Öffnen Sie die Details, um die Wiedergabeoptionen zu sehen."
+        "value": "Als ungesehen markieren"
       },
       "ja": {
         "state": "translated",
-        "value": "詳細を開くと再生オプションを確認できます。"
+        "value": "未視聴にする"
       },
       "ru": {
         "state": "translated",
-        "value": "Откройте сведения, чтобы увидеть параметры воспроизведения."
+        "value": "Отметить как непросмотренное"
       }
     }
   },
-  "library_home": {
-    "en": "Home",
+  "library_mark_watched": {
+    "en": "Mark as Watched",
     "translations": {
       "de": {
         "state": "translated",
-        "value": "Startseite"
+        "value": "Als gesehen markieren"
       },
       "ja": {
         "state": "translated",
-        "value": "ホーム"
+        "value": "視聴済みにする"
       },
       "ru": {
         "state": "translated",
-        "value": "Главная"
+        "value": "Отметить как просмотренное"
       }
     }
   },
-  "library_matching_titles": {
-    "en": "Matching titles: {count}",
+  "library_move_to_spatial": {
+    "en": "Move to Spatial",
     "translations": {
       "de": {
         "state": "translated",
-        "value": "Gefundene Titel: {count}"
+        "value": "In den Raum verschieben"
       },
       "ja": {
         "state": "translated",
-        "value": "一致する作品：{count}"
+        "value": "空間に移動"
       },
       "ru": {
         "state": "translated",
-        "value": "Найдено видео: {count}"
+        "value": "Переместить в пространство"
       }
     }
   },
@@ -149,6 +252,40 @@
       "ru": {
         "state": "translated",
         "value": "Пока ничего не загружено."
+      }
+    }
+  },
+  "library_no_matches": {
+    "en": "No matches",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Keine Treffer"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "一致する項目はありません"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Нет совпадений"
+      }
+    }
+  },
+  "library_no_results": {
+    "en": "No results",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Keine Ergebnisse"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "結果なし"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Нет результатов"
       }
     }
   },
@@ -203,6 +340,40 @@
       }
     }
   },
+  "library_partial_home": {
+    "en": "Some rows couldn’t be loaded.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Einige Reihen konnten nicht geladen werden."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "一部の行を読み込めませんでした。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Не удалось загрузить некоторые разделы."
+      }
+    }
+  },
+  "library_playback_stopped": {
+    "en": "Playback stopped",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Wiedergabe angehalten"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "再生が停止しました"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Воспроизведение остановлено"
+      }
+    }
+  },
   "library_recent_movies": {
     "en": "Recently Added Movies",
     "translations": {
@@ -254,37 +425,258 @@
       }
     }
   },
-  "library_results": {
-    "en": "Results",
+  "library_remove": {
+    "en": "Remove",
     "translations": {
       "de": {
         "state": "translated",
-        "value": "Ergebnisse"
+        "value": "Entfernen"
       },
       "ja": {
         "state": "translated",
-        "value": "検索結果"
+        "value": "削除"
       },
       "ru": {
         "state": "translated",
-        "value": "Результаты"
+        "value": "Удалить"
       }
     }
   },
-  "library_search_jellyfin": {
-    "en": "Search Jellyfin",
+  "library_resume": {
+    "en": "Resume",
     "translations": {
       "de": {
         "state": "translated",
-        "value": "Jellyfin durchsuchen"
+        "value": "Fortsetzen"
       },
       "ja": {
         "state": "translated",
-        "value": "Jellyfinを検索"
+        "value": "再開"
       },
       "ru": {
         "state": "translated",
-        "value": "Поиск по Jellyfin"
+        "value": "Продолжить"
+      }
+    }
+  },
+  "library_search_all": {
+    "en": "Search movies, shows and episodes",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Filme, Serien und Folgen suchen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "映画、番組、エピソードを検索"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Поиск фильмов, сериалов и серий"
+      }
+    }
+  },
+  "library_search_downloads": {
+    "en": "Search downloads",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Downloads durchsuchen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "ダウンロードを検索"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Поиск по загрузкам"
+      }
+    }
+  },
+  "library_show_player": {
+    "en": "Show player",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Player anzeigen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "プレーヤーを表示"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Показать плеер"
+      }
+    }
+  },
+  "library_shows": {
+    "en": "Shows",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Serien"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "番組"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Сериалы"
+      }
+    }
+  },
+  "library_size_on_headset": {
+    "en": "{size} on this headset",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "{size} auf diesem Headset"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "このヘッドセット上: {size}"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "{size} на этой гарнитуре"
+      }
+    }
+  },
+  "library_sort": {
+    "en": "Sort By",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Sortieren nach"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "並べ替え条件"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Сортировать по"
+      }
+    }
+  },
+  "library_sort_added": {
+    "en": "Date Added",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Hinzugefügt am"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "追加日"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Дата добавления"
+      }
+    }
+  },
+  "library_sort_rating": {
+    "en": "Rating",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Bewertung"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "評価"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Оценка"
+      }
+    }
+  },
+  "library_sort_recent": {
+    "en": "Recently added",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Zuletzt hinzugefügt"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "最近追加した項目"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Недавно добавленные"
+      }
+    }
+  },
+  "library_sort_size": {
+    "en": "Size",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Größe"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "サイズ"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Размер"
+      }
+    }
+  },
+  "library_sort_title": {
+    "en": "Title",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Titel"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "タイトル"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Название"
+      }
+    }
+  },
+  "library_sort_year": {
+    "en": "Year",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Jahr"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "年"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Год"
+      }
+    }
+  },
+  "library_stop": {
+    "en": "Stop",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Stoppen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "停止"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Остановить"
       }
     }
   },
@@ -323,20 +715,20 @@
       }
     }
   },
-  "library_view_details": {
-    "en": "View details",
+  "library_videos": {
+    "en": "Videos",
     "translations": {
       "de": {
         "state": "translated",
-        "value": "Details anzeigen"
+        "value": "Videos"
       },
       "ja": {
         "state": "translated",
-        "value": "詳細を表示"
+        "value": "ビデオ"
       },
       "ru": {
         "state": "translated",
-        "value": "Показать сведения"
+        "value": "Видео"
       }
     }
   }
