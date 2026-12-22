@@ -1,4 +1,191 @@
 {
+  "detail_about": {
+    "en": "About",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Infos"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "概要"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "О фильме"
+      }
+    }
+  },
+  "detail_audio_choice": {
+    "en": "Audio: {track}",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Ton: {track}"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "音声: {track}"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Звук: {track}"
+      }
+    }
+  },
+  "detail_base_layer": {
+    "en": "{range}, base picture only",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "{range}, nur Basisbild"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "{range}（基本映像のみ）"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "{range}, только базовое изображение"
+      }
+    }
+  },
+  "detail_bit_depth": {
+    "en": "{depth}-bit",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "{depth} Bit"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "{depth}ビット"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "{depth} бит"
+      }
+    }
+  },
+  "detail_burn_in": {
+    "en": "Burn into the picture: {name}",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Ins Bild einbrennen: {name}"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "映像に焼き込む: {name}"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Вшить в видео: {name}"
+      }
+    }
+  },
+  "detail_burn_in_cost": {
+    "en": "The server converts the video",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Der Server konvertiert das Video"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "サーバーが映像を変換します"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Сервер преобразует видео"
+      }
+    }
+  },
+  "detail_collection_empty": {
+    "en": "This collection is empty.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Diese Sammlung ist leer."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "このコレクションは空です。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Эта коллекция пуста."
+      }
+    }
+  },
+  "detail_converted_sdr": {
+    "en": "{range} converted to SDR",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "{range} in SDR umgewandelt"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "{range}をSDRに変換"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "{range} преобразуется в SDR"
+      }
+    }
+  },
+  "detail_default": {
+    "en": "Default",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Standard"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "既定"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "По умолчанию"
+      }
+    }
+  },
+  "detail_delete_download_message": {
+    "en": "{name} will no longer play without the server.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "{name} läuft dann nicht mehr ohne Server."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "{name}はサーバーなしで再生できなくなります。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "{name} больше нельзя будет смотреть без сервера."
+      }
+    }
+  },
+  "detail_delete_download_title": {
+    "en": "Remove the download?",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Download entfernen?"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "ダウンロードを削除しますか？"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Удалить загрузку?"
+      }
+    }
+  },
   "detail_download": {
     "en": "Download for offline",
     "translations": {
@@ -16,6 +203,57 @@
       }
     }
   },
+  "detail_episode_details": {
+    "en": "Episode details",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Folgendetails"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "エピソードの詳細"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "О серии"
+      }
+    }
+  },
+  "detail_episode_label": {
+    "en": "S{season} E{episode}",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "S{season} E{episode}"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "S{season} E{episode}"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "S{season} E{episode}"
+      }
+    }
+  },
+  "detail_facts_failed": {
+    "en": "Couldn’t read the file’s details.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Die Dateidetails konnten nicht gelesen werden."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "ファイルの詳細を読み込めませんでした。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Не удалось прочитать сведения о файле."
+      }
+    }
+  },
   "detail_favorite": {
     "en": "Favorite",
     "translations": {
@@ -30,6 +268,193 @@
       "ru": {
         "state": "translated",
         "value": "В избранное"
+      }
+    }
+  },
+  "detail_forced": {
+    "en": "Forced",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Erzwungen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "強制"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Принудительные"
+      }
+    }
+  },
+  "detail_fps": {
+    "en": "{rate} fps",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "{rate} fps"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "{rate} fps"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "{rate} кадр/с"
+      }
+    }
+  },
+  "detail_genre": {
+    "en": "Genre: {value}",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Genre: {value}"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "ジャンル: {value}"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Жанр: {value}"
+      }
+    }
+  },
+  "detail_go_to_series": {
+    "en": "Go to {series}",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Zu {series}"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "{series}へ"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "К сериалу «{series}»"
+      }
+    }
+  },
+  "detail_info": {
+    "en": "Playback details",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Wiedergabedetails"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "再生の詳細"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Сведения о воспроизведении"
+      }
+    }
+  },
+  "detail_khz": {
+    "en": "{rate} kHz",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "{rate} kHz"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "{rate} kHz"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "{rate} кГц"
+      }
+    }
+  },
+  "detail_layout_mvc": {
+    "en": "3D (MVC)",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "3D (MVC)"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "3D（MVC）"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "3D (MVC)"
+      }
+    }
+  },
+  "detail_layout_sbs": {
+    "en": "3D side by side",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "3D Side-by-Side"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "3Dサイドバイサイド"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "3D, стереопара бок о бок"
+      }
+    }
+  },
+  "detail_layout_spatial": {
+    "en": "Spatial video",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Spatial Video"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "空間ビデオ"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Пространственное видео"
+      }
+    }
+  },
+  "detail_layout_tb": {
+    "en": "3D top and bottom",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "3D Top-and-Bottom"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "3Dトップアンドボトム"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "3D, стереопара сверху вниз"
+      }
+    }
+  },
+  "detail_load_failed": {
+    "en": "Couldn’t load this title.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Dieser Titel konnte nicht geladen werden."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "この作品を読み込めませんでした。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Не удалось загрузить это видео."
       }
     }
   },
@@ -67,54 +492,88 @@
       }
     }
   },
-  "detail_more_options": {
-    "en": "More playback options",
+  "detail_more_like_this": {
+    "en": "More Like This",
     "translations": {
       "de": {
         "state": "translated",
-        "value": "Weitere Wiedergabeoptionen"
+        "value": "Ähnliche Titel"
       },
       "ja": {
         "state": "translated",
-        "value": "その他の再生オプション"
+        "value": "こちらもおすすめ"
       },
       "ru": {
         "state": "translated",
-        "value": "Другие параметры воспроизведения"
+        "value": "Похожее"
       }
     }
   },
-  "detail_no_description": {
-    "en": "No description is available for this title.",
+  "detail_mvc_flat": {
+    "en": "This 3D format plays in 2D on this headset.",
     "translations": {
       "de": {
         "state": "translated",
-        "value": "Zu diesem Titel gibt es keine Beschreibung."
+        "value": "Dieses 3D-Format wird auf diesem Headset in 2D abgespielt."
       },
       "ja": {
         "state": "translated",
-        "value": "この作品の説明はありません。"
+        "value": "この3D形式は、このヘッドセットでは2Dで再生します。"
       },
       "ru": {
         "state": "translated",
-        "value": "У этого видео нет описания."
+        "value": "Этот 3D-формат на этой гарнитуре воспроизводится в 2D."
       }
     }
   },
-  "detail_original_quality": {
-    "en": "Original quality",
+  "detail_needs_server": {
+    "en": "Connect to the server to play. Download a title to watch it offline.",
     "translations": {
       "de": {
         "state": "translated",
-        "value": "Originalqualität"
+        "value": "Zum Abspielen mit dem Server verbinden. Lade Titel herunter, um sie offline zu sehen."
       },
       "ja": {
         "state": "translated",
-        "value": "オリジナル画質"
+        "value": "再生するにはサーバーに接続してください。オフラインで見るにはダウンロードします。"
       },
       "ru": {
         "state": "translated",
-        "value": "Исходное качество"
+        "value": "Для воспроизведения подключитесь к серверу. Чтобы смотреть без сети, загрузите видео."
+      }
+    }
+  },
+  "detail_no_episodes": {
+    "en": "No episodes in this season.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Keine Folgen in dieser Staffel."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "このシーズンにエピソードはありません。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "В этом сезоне нет серий."
+      }
+    }
+  },
+  "detail_picture_subtitle_reason": {
+    "en": "Picture subtitles can’t be drawn on this headset.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Bild-Untertitel kann dieses Headset nicht darstellen."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "このヘッドセットは画像字幕を表示できません。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Гарнитура не может отображать графические субтитры."
       }
     }
   },
@@ -135,20 +594,190 @@
       }
     }
   },
-  "detail_quality_title": {
-    "en": "Playback quality",
+  "detail_play_episode": {
+    "en": "Play {episode}",
     "translations": {
       "de": {
         "state": "translated",
-        "value": "Wiedergabequalität"
+        "value": "{episode} abspielen"
       },
       "ja": {
         "state": "translated",
-        "value": "再生画質"
+        "value": "{episode}を再生"
       },
       "ru": {
         "state": "translated",
-        "value": "Качество воспроизведения"
+        "value": "Смотреть {episode}"
+      }
+    }
+  },
+  "detail_plays_in_3d": {
+    "en": "This file is 3D and plays in 3D.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Diese Datei ist 3D und wird in 3D abgespielt."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "このファイルは3Dで、3Dで再生します。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Это 3D-файл, он воспроизводится в 3D."
+      }
+    }
+  },
+  "detail_quality_choice": {
+    "en": "Quality: {quality}",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Qualität: {quality}"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "画質: {quality}"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Качество: {quality}"
+      }
+    }
+  },
+  "detail_quality_converts": {
+    "en": "Server converts to {codecs}",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Server konvertiert zu {codecs}"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "サーバーが{codecs}に変換"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Сервер преобразует в {codecs}"
+      }
+    }
+  },
+  "detail_quality_loses_both": {
+    "en": "{cost}; HDR and object audio are lost",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "{cost}; HDR und objektbasierter Ton gehen verloren"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "{cost}（HDRとオブジェクトオーディオは失われます）"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "{cost}; теряются HDR и объектный звук"
+      }
+    }
+  },
+  "detail_quality_loses_hdr": {
+    "en": "{cost}; HDR is lost",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "{cost}; HDR geht verloren"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "{cost}（HDRは失われます）"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "{cost}; HDR теряется"
+      }
+    }
+  },
+  "detail_quality_loses_objects": {
+    "en": "{cost}; object audio is lost",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "{cost}; objektbasierter Ton geht verloren"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "{cost}（オブジェクトオーディオは失われます）"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "{cost}; объектный звук теряется"
+      }
+    }
+  },
+  "detail_quality_spatial": {
+    "en": "Spatial video is converted to side by side at every quality.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Spatial Video wird bei jeder Qualität zu Side-by-Side konvertiert."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "空間ビデオはどの画質でもサイドバイサイドに変換されます。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Пространственное видео преобразуется в side-by-side при любом качестве."
+      }
+    }
+  },
+  "detail_rating": {
+    "en": "Rating: {value}",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Bewertung: {value}"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "評価: {value}"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Рейтинг: {value}"
+      }
+    }
+  },
+  "detail_released": {
+    "en": "Released: {value}",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Erschienen: {value}"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "公開: {value}"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Год выхода: {value}"
+      }
+    }
+  },
+  "detail_remove": {
+    "en": "Remove",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Entfernen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "削除"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Удалить"
       }
     }
   },
@@ -169,29 +798,29 @@
       }
     }
   },
-  "detail_resume": {
-    "en": "Resume",
+  "detail_resume_episode": {
+    "en": "Resume {episode}",
     "translations": {
       "de": {
         "state": "translated",
-        "value": "Fortsetzen"
+        "value": "{episode} fortsetzen"
       },
       "ja": {
         "state": "translated",
-        "value": "再開"
+        "value": "{episode}を再開"
       },
       "ru": {
         "state": "translated",
-        "value": "Продолжить"
+        "value": "Продолжить {episode}"
       }
     }
   },
-  "detail_resume_at": {
-    "en": "Resume at {time}",
+  "detail_resume_time": {
+    "en": "Resume {time}",
     "translations": {
       "de": {
         "state": "translated",
-        "value": "Fortsetzen bei {time}"
+        "value": "Fortsetzen {time}"
       },
       "ja": {
         "state": "translated",
@@ -203,20 +832,241 @@
       }
     }
   },
-  "detail_stereoscopic": {
-    "en": "Stereoscopic · {format}",
+  "detail_runtime": {
+    "en": "Runtime: {value}",
     "translations": {
       "de": {
         "state": "translated",
-        "value": "Stereoskopisch · {format}"
+        "value": "Laufzeit: {value}"
       },
       "ja": {
         "state": "translated",
-        "value": "立体映像 · {format}"
+        "value": "再生時間: {value}"
       },
       "ru": {
         "state": "translated",
-        "value": "Стереоскопическое видео · {format}"
+        "value": "Длительность: {value}"
+      }
+    }
+  },
+  "detail_season_count": {
+    "en": "{count} seasons",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "{count} Staffeln"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "{count}シーズン"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Сезонов: {count}"
+      }
+    }
+  },
+  "detail_season_count_one": {
+    "en": "1 season",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "1 Staffel"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "1シーズン"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "1 сезон"
+      }
+    }
+  },
+  "detail_shown_as_sdr": {
+    "en": "{range} shown as SDR on this display",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "{range} auf diesem Display als SDR"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "{range}はこの画面ではSDR表示"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "{range} показывается как SDR на этом экране"
+      }
+    }
+  },
+  "detail_source": {
+    "en": "Source",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Quelle"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "ソース"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Источник"
+      }
+    }
+  },
+  "detail_star_rating": {
+    "en": "★ {value}",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "★ {value}"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "★ {value}"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "★ {value}"
+      }
+    }
+  },
+  "detail_start_over": {
+    "en": "Start over",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Von vorne"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "最初から"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Сначала"
+      }
+    }
+  },
+  "detail_subtitle_choice": {
+    "en": "Subtitles: {track}",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Untertitel: {track}"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "字幕: {track}"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Субтитры: {track}"
+      }
+    }
+  },
+  "detail_subtitle_count": {
+    "en": "Subtitles: {count} tracks",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Untertitel: {count} Spuren"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "字幕: {count}トラック"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Субтитров: {count}"
+      }
+    }
+  },
+  "detail_titles": {
+    "en": "{count} titles",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "{count} Titel"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "{count}本"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Видео: {count}"
+      }
+    }
+  },
+  "detail_track_number": {
+    "en": "Track {number}",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Spur {number}"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "トラック{number}"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Дорожка {number}"
+      }
+    }
+  },
+  "detail_unknown_subtitle_reason": {
+    "en": "This subtitle format isn’t supported.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Dieses Untertitelformat wird nicht unterstützt."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "この字幕形式には対応していません。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Этот формат субтитров не поддерживается."
+      }
+    }
+  },
+  "detail_up_next": {
+    "en": "Up Next",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Als Nächstes"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "次に見る"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Дальше"
+      }
+    }
+  },
+  "detail_view": {
+    "en": "View",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Ansicht"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "表示"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Вид"
       }
     }
   }

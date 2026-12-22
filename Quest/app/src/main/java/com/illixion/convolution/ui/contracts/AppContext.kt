@@ -34,4 +34,9 @@ data class PlayChoice(
     val startOver: Boolean = false,
     /** Opens the passthrough player instead of a window. */
     val spatial: Boolean = false,
+    /**
+     * Whether the quality and the subtitle language become the new defaults.
+     * A title page's choices are for this play only.
+     */
+    val remember: Boolean = true,
 )

@@ -64,6 +64,8 @@ fun OptionRow(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     enabled: Boolean = true,
+    /** Short facts beside the title, such as "Default" or "Object audio". */
+    badges: List<String> = emptyList(),
 ) {
     // Not the UI Set's TextTileButton: it is a square tile, far too tall for a list.
     val colors = if (selected) UiSetTheme.colorScheme.selected else UiSetTheme.colorScheme.surface
@@ -74,6 +76,7 @@ fun OptionRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(title, style = UiSetTheme.typography.label, color = colors.content.primary)
+            if (badges.isNotEmpty()) BadgeRow(badges, Modifier.padding(vertical = 2.dp))
             subtitle?.let { Text(it, style = UiSetTheme.typography.bodySmall, color = colors.content.secondary) }
         }
         if (selected) Icon(Icons.Regular.CheckAlt, contentDescription = null, tint = colors.content.primary)

@@ -162,6 +162,8 @@ data class DetailState(
     val info: MediaInfo? = null,
     val loading: Boolean = true,
     val error: CoreError? = null,
+    /** "More Like This"; empty until (and unless) the server has suggestions. */
+    val similar: List<LibraryItem> = emptyList(),
 )
 
 data class LibraryState(
@@ -193,7 +195,10 @@ data class LibraryState(
             yield(it.collection)
             yieldAll(it.items.items)
         }
-        details.values.forEach { state -> state.item?.let { yield(it) } }
+        details.values.forEach { state ->
+            state.item?.let { yield(it) }
+            yieldAll(state.similar)
+        }
     }.firstOrNull { it.id == id }
 
     /** Every listed copy of every item, replaced by what [change] makes of it. */
@@ -211,7 +216,9 @@ data class LibraryState(
             collections = collections.mapValues { (_, state) ->
                 state.copy(collection = change(state.collection), items = state.items.mapped())
             },
-            details = details.mapValues { (_, state) -> state.copy(item = state.item?.let(change)) },
+            details = details.mapValues { (_, state) ->
+                state.copy(item = state.item?.let(change), similar = state.similar.map(change))
+            },
         )
     }
 }
