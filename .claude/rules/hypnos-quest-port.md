@@ -8,19 +8,34 @@ paths:
 
 ## Resume here
 
-The port is merged into Hypnos and RAVESDK `main` (2026-10-08). The authoritative
-forward plan is `docs/plans/quest-parity-roadmap.md`; it records source evidence,
-open findings, ownership boundaries and milestone exit criteria. `Quest/README.md`
-contains the working toolchain/deployment recipe and prior device observations.
-Read both before extending features. Old work branches are not required to build.
+`docs/plans/quest-parity-roadmap.md` is the forward plan (findings, ownership
+boundaries, exit criteria); `Quest/README.md` has the toolchain/deployment
+recipe and device observations. Read both before extending features.
 
-The next slice is correctness and ownership: account-scoped downloads/offline
-sync, chapter ends derived from all chapters, and correct active stream/job IDs
-when switching quality. Then migrate duplicated Jellyfin backend decisions into
-portable RAVESDK services and replace mutable JSON/global UI state with typed
-repositories/ViewModels. The earlier first-two-milestone implementation is a
-foundation, not completed production parity. Do not start object audio before
-these session/backend boundaries are established.
+As of 2026-12-22 (branch `quest-core`) the correctness findings are fixed and
+the app has a typed data layer; none of it has run on a headset. Next: the UI
+redesign on that layer, then one shared Jellyfin client and planner in RAVESDK
+(`RAVEQuestCore` still has its own). AI 3D and accurate AV reproduction are the
+two core features; object audio comes after.
+
+## The data layer (`com.illixion.convolution.data`)
+
+- UI reads `StateFlow` snapshots and sends requests: `LibraryViewModel` /
+  `LibraryApi` (app-scoped `LibraryStore`), `StashViewModel`, `NowPlaying.state`
+  for the live player, commands on `PlaybackSession.current()`. Get instances
+  from `data/platform/AppGraph`. Never put network calls or JSON in UI code.
+- Everything outside `data/platform/` is plain Kotlin, testable on the JVM
+  (`org.json` is stubbed there: the layer uses kotlinx.serialization).
+- Work started for an account runs in its `accountScope`, so sign-out cancels it.
+  Offline records are keyed by `offlineScope(server, user)`; a position is only
+  sent by the account that watched it.
+- The plan is chosen from `deviceCapabilities` (MediaCodecList): direct play,
+  lossless remux, then the narrowest transcode. Never convert video unasked
+  after an error: only Remux and ConvertAudio recover automatically
+  (`automaticRecovery`), and both are announced.
+- A session is one logical title (`logicalID`); each server stream under it has
+  its own `playSessionID`. Change streams only through `changeStream`, which
+  keeps position, pause intent and tracks and ends the replaced transcode.
 
 ## Architecture constraints
 
@@ -72,10 +87,9 @@ eye crops inset one pixel to avoid an adjacent-eye filtering seam. These were
 device-found fixes; preserve them when refactoring presentation bindings.
 
 Home stereo is gated by OS SDK 207; older releases route stereo into Spatial
-mode. Secondary windows have the SDK's inline fallback. Settings currently
-shows informational rows. Object audio is not rendered; film/disc package
-downloads, offline subtitle sidecars, series/season navigation and fake-3D
-remain incomplete. Read the roadmap for the additional correctness risks.
+mode. Secondary windows have the SDK's inline fallback. The settings, series/season
+and collection state exist in the data layer but have no screens yet. Object
+audio is not rendered; film/disc package downloads and fake-3D video remain.
 
 ## Build and validation
 

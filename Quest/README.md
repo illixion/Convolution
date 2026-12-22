@@ -36,19 +36,31 @@ records the current code-sharing gaps, correctness findings and ordered next ste
   stream-quality choices. Shelves include Continue Watching, Up Next and recent
   movies/shows. Catalog browsing is paged, and search, favorite/watched actions,
   skip-intro/credits controls, and permitted Jellyfin downloads are available.
-  Downloaded files use Android's background DownloadManager; playback resumes
-  locally and queues its latest position for sync at the next sign-in. Artwork
+  Downloaded files use Android's background DownloadManager and have their own
+  Downloads destination (queued, downloading, ready, failed), which works with
+  no sign-in or network; text subtitles and a poster are saved with them, and
+  positions watched offline sync to the account that downloaded them. Artwork
   is requested from Jellyfin using the signed-in session. A compact dock shows the retained title and playhead while browsing;
   opening its Player action reattaches the decoder surface before playback can
-  resume. Catalog pages load 40 titles at a time; Movies/Episodes currently filter
-  the loaded combined catalog rather than issuing separate type-specific queries.
+  resume. Catalog pages load 40 titles at a time, one query per type.
+- `app/src/main/java/com/illixion/convolution/data/` is the typed data layer:
+  `LibraryStore` / `LibraryViewModel` (sign-in, lists, series, collections,
+  search, downloads, settings) and `NowPlaying` publish immutable `StateFlow`
+  snapshots; the screens only read them and send requests.
+- Playback is planned from what the headset's decoders report: the file itself
+  when it can be decoded, else a lossless remux, else the narrowest server
+  transcode, with the reason in the plan. A track that can't be decoded is
+  converted and announced, never dropped silently; a playback error leaves the
+  player open with Try again / Convert on server / Close.
 - The library activity uses Meta VR Layout SDK's `SpatialScene`. Settings are a
   separate opaque secondary window when supported, with the SDK's inline
   fallback on older or unsupported systems. The Settings panel is an initial
-  layout spike; its rows do not yet edit playback preferences.
+  layout spike; preferences are persisted by the data layer, but only quality and
+  subtitle language are chosen from the current screens.
 - Compose owns the library and shared transport UI. An app-scoped Java
   `PlaybackSession` owns Media3 / MediaCodec, soundtrack audio, subtitles and
-  watch reports. Activities borrow surfaces; switching presentation preserves
+  watch reports, and can change server stream (quality, audio, burned subtitle)
+  without moving the playhead. Activities borrow surfaces; switching presentation preserves
   position, pause intent, subtitle track and the reporting session. Playback
   pauses while detached. This is not a background-playback service, and state
   does not survive process termination.
@@ -321,9 +333,11 @@ readable text after the theme foreground fix, and Settings appearing as a
 separate movable Home window. The compact dock pauses from the library and
 reopens the player with its picture surface attached.
 
-Still outside this slice: series/season drill-down, Stash browsing, offline
-subtitle sidecars and film-package downloads, object audio / Opus rendering, MVC
-discs, separate confirmation of controller versus hand input, rich subtitle
+The 2026-12-22 data-layer, planner and download changes are covered by JVM and
+Swift tests only; none of them has been tried on a headset.
+
+Still outside this slice: screens for series/seasons, collections and settings,
+film-package downloads, object audio / Opus rendering, MVC discs, separate confirmation of controller versus hand input, rich subtitle
 styling and adjustable stereo subtitle depth,
 HDR tone-mapping validation, and depth-based 2D→3D. No comparison against
 Bigscreen's sampling path or other players has been established.

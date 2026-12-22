@@ -30,6 +30,16 @@ public final class PlayerActivity extends NativeActivity implements PlaybackSess
     public void leavePlayer() { runOnUiThread(this::finish); }
     public void stopVideo() { if (session != null) session.detach(this); }
     @Override public void picture(float aspect, int layout, boolean ready, int width, int height) { setPicture(aspect,layout,ready,width,height); }
-    @Override public void failed() { leavePlayer(); }
+    @Override public void failed() {
+        // This presentation has nowhere to say what happened; the Home player does.
+        android.content.Intent panel = new android.content.Intent(this, HomePlayerActivity.class)
+            .setAction(android.content.Intent.ACTION_MAIN).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+        android.app.PendingIntent pending = android.app.PendingIntent.getActivity(this, 0, panel,
+            android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE);
+        startActivity(new android.content.Intent(android.content.Intent.ACTION_MAIN)
+            .addCategory(android.content.Intent.CATEGORY_HOME).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            .putExtra("extra_launch_in_home_pending_intent", pending));
+        leavePlayer();
+    }
     @Override public void onDestroy() { stopVideo(); super.onDestroy(); }
 }

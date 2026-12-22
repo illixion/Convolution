@@ -16,6 +16,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.illixion.convolution.data.NowPlaying
+import com.illixion.convolution.data.PlaybackError
+import com.illixion.convolution.data.PlaybackErrorKind
 import kotlinx.coroutines.delay
 import metavr.view.SurfaceControlExt
 import metavr.view.SurfaceViewExt
@@ -97,6 +100,31 @@ fun PlayerControls(session: PlaybackSession, spatial: Boolean, switchMode: () ->
     }
 }
 
+/** A stopped title says why and waits: nothing is converted or closed unasked. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PlaybackErrorCard(error: PlaybackError, modifier: Modifier, retry: () -> Unit, convert: () -> Unit,
+                              close: () -> Unit) = UiSetTheme {
+    Surface(modifier.padding(24.dp), color = Color(0xFF1D1D26), contentColor = Color.White,
+        shape = MaterialTheme.shapes.large) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(stringResource(when (error.kind) {
+                PlaybackErrorKind.Network -> R.string.error_playback_network
+                PlaybackErrorKind.Container -> R.string.error_playback_container
+                PlaybackErrorKind.AudioDecoder -> R.string.error_playback_audio
+                PlaybackErrorKind.VideoDecoder -> R.string.error_playback_video
+                PlaybackErrorKind.Other -> R.string.error_playback_other
+            }), style = MaterialTheme.typography.titleMedium)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                LabelButton(label = stringResource(R.string.try_again), onClick = retry)
+                if (error.canConvert) LabelButton(label = stringResource(R.string.convert_on_server),
+                    style = ButtonStyle.Secondary, onClick = convert)
+                LabelButton(label = stringResource(R.string.close), style = ButtonStyle.Secondary, onClick = close)
+            }
+        }
+    }
+}
+
 class HomePlayerActivity : ComponentActivity(), PlaybackSession.Host {
     private lateinit var session: PlaybackSession
     private var surface: SurfaceView? = null
@@ -108,7 +136,7 @@ class HomePlayerActivity : ComponentActivity(), PlaybackSession.Host {
         val existing = if (plan == null) PlaybackSession.current() else PlaybackSession.open(this,JSONObject(plan))
         if (existing == null) { finish(); return }; session = existing
         // Older systems can still browse in Home; stereo falls back to the spatial presentation.
-        if (session.packing() != 0 && !WindowStereo.supported()) { switchToSpatial(); return }
+        if (session.packing() != 0 && !WindowStereo.supported() && session.error() == null) { switchToSpatial(); return }
         setContent {
             MaterialTheme {
                 Column(Modifier.fillMaxSize().padding(12.dp)) {
@@ -133,6 +161,12 @@ class HomePlayerActivity : ComponentActivity(), PlaybackSession.Host {
                         if (caption.isNotEmpty()) Surface(Modifier.align(Alignment.BottomCenter).padding(24.dp), color = MaterialTheme.colorScheme.surface.copy(alpha=.85f)) { Text(caption,Modifier.padding(8.dp),style=MaterialTheme.typography.titleLarge) }
                         if (top.isNotEmpty()) Surface(Modifier.align(Alignment.TopCenter).padding(24.dp), color = MaterialTheme.colorScheme.surface.copy(alpha=.85f)) { Text(top,Modifier.padding(8.dp),style=MaterialTheme.typography.titleLarge) }
                       }
+                      val playing by NowPlaying.state.collectAsState()
+                      playing?.error?.let { error ->
+                          PlaybackErrorCard(error, Modifier.align(Alignment.Center), session::retry, session::convertOnServer) {
+                              session.close(); finish()
+                          }
+                      }
                     }
                     PlayerControls(session,false,::switchToSpatial) { session.detach(this@HomePlayerActivity); finish() }
                 }
@@ -145,7 +179,8 @@ class HomePlayerActivity : ComponentActivity(), PlaybackSession.Host {
         finish()
     }
     override fun picture(aspect: Float, layout: Int, ready: Boolean, width: Int, height: Int) { this.aspect = aspect }
-    override fun failed() { finish() }
+    // The error card above watches NowPlaying.
+    override fun failed() { }
     override fun onPause() { if (::session.isInitialized) session.detach(this); super.onPause() }
     override fun onResume() {
         super.onResume()

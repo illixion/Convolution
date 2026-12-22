@@ -145,7 +145,8 @@ class SpatialPlayerActivity : AppSystemActivity(), PlaybackSession.Host {
         videoEntity?.setComponent(PanelDimensions(Vector2(2.4f,2.4f/aspect)))
         videoEntity?.setComponent(IsdkPanelDimensions(Vector2(2.4f,2.4f/aspect)))
     }
-    override fun failed() { returnHome(true) }
+    // The Home player shows why, and what can be done about it.
+    override fun failed() { returnHome(false) }
     private fun returnHome(library: Boolean) {
         playback.detach(this)
         val panel = Intent(this,if(library) MainActivity::class.java else HomePlayerActivity::class.java).setAction(Intent.ACTION_MAIN).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

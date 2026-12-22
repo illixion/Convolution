@@ -16,6 +16,24 @@ visionOS (build-and-sign without deployment), iOS Simulator, tvOS and macOS
 builds. Documentation links and whitespace checks passed. No new headset
 interaction checks or test suites were run for this integration.
 
+## Update 2026-12-22 (branch `quest-core`)
+
+The correctness findings and the typed data layer (step 1 and the Android half
+of step 2) are done; the table below records each. Verified by build, JVM tests,
+`Quest/native-tests/run.sh`, `swift test --filter RAVEQuestCoreTests` (75) and
+live tests against the disposable Jellyfin 12.2. **Nothing here has run on a
+headset or in the Spatial Simulator yet.**
+
+Product direction added since the review:
+
+- Accurate audio and video reproduction is the main proposition. Playback is
+  planned from what the headset's decoders report (direct play, then lossless
+  remux, then the narrowest server transcode), and the plan says what is
+  converted and why.
+- 2D→3D (AI 3D) is foundational, for photos and video. The state types have
+  its slot (`AI3DState`); nothing renders it yet, and `applyVideoSurface` is
+  still the single decoder→surface router it plugs into.
+
 ## Assessment
 
 The hybrid architecture is worth continuing. Compose/VR Layout SDK owns Home
@@ -53,16 +71,26 @@ JSON/global-state design before adding object audio or additional sources.
 
 | Priority | Finding and evidence | Required outcome |
 | --- | --- | --- |
-| P0 | Downloads, saved plans and offline positions in `MainActivity.kt` are keyed only by item ID. Plans erase server/user identity; `syncOfflineProgress` sends every queued record using the newly signed-in account. | Namespace records by stable server/account/item identity, preserve non-secret ownership metadata and sync only the owning account. Migrate or quarantine legacy records rather than guessing their owner. |
+| Fixed | Download records and pending positions are keyed by account scope (server + user) and item, and only the owning account syncs them. | `data/Offline.kt`; the first build's per-account preferences are imported. JVM tests. |
 | Fixed | Apple and Quest share chapter boundaries in `LibrarySegmentSkipPolicy.chapterSegments`. A named intro ends at the next timestamp, including an ordinary or unnamed chapter. | Portable regression tests cover both boundary cases. |
-| P0 | `PlaybackSession.switchQuality` receives a newly generated `playSessionID` but replaces only URL/quality. Reports continue using the old ID; outgoing transcodes have no explicit cleanup path. Core planning also hardcodes `DeviceId=convolution-quest`, although login has a generated device ID. | Keep a stable logical playback identity while tracking each server stream/job identity separately. Use the installation's device ID, report the active stream correctly and retire replaced jobs without resetting the playhead. |
-| P1 | `signIn` publishes a nonempty authorization header before authentication succeeds; errors do not clear it. The UI uses nonempty authorization to select the signed-in screen. `signOut` leaves home/search shelves and paging state behind. | Explicit authentication state; commit the account only after successful login, clear all account state/caches on logout, reject stale completions from an earlier account generation. |
-| P1 | `RAVEQuestCore` has its own Jellyfin DTOs, list requests, playback URL construction and download routing. Apple uses PlaybackInfo, remux/object-audio/disc routing and richer permission/offline behavior. Shared HTTP construction alone does not share that backend. | One portable server client and planner, with platform capability input. Apple and Quest become adapters around it. |
-| P1 | `MainActivity` owns network operations, settings and download records; Compose reads mutable `JSONObject` lists and global `LibrarySession`. In-place changes and IO callbacks lack a coherent state publication/cancellation rule. Poster cache keys omit server/account. | Typed immutable UI state, repository/ViewModel ownership and account-aware cache keys. Publish state on the UI dispatcher and bound/cancel work on account changes. |
-| P1 | Downloads are marked `downloaded` when queued. No downloaded-library entry exists without signing in; saved plans omit duration, while completion sync reads duration. Subtitle tracks are deliberately removed for offline playback. | Durable offline catalog, explicit queued/running/ready/failed states, completion metadata and subtitle sidecars. Offline launch works without reaching Jellyfin. |
-| P1 | Most successful core replies omit `protocolVersion`; Java accepts missing versions and discards structured error codes. The synchronous C entry waits without an overall deadline and Kotlin coroutine cancellation does not cancel its detached Swift task. | Consistent typed response envelope, validated versions/errors, request IDs, bounded requests and cancellation semantics. |
-| P2 | Playback controls expose basic transport; Settings is informational. Series shelves can open the generic Play detail even though Series/Season items need navigation. Movies/Episodes filter the pages of a combined catalog. | Type-specific paging and navigation, real settings, playback audio/subtitle/quality controls and next-episode behavior. |
+| Fixed | One logical session, one Jellyfin play session per stream: reports name the current one and its real PlayMethod, the plan uses the installation's device ID, and a replaced transcode is ended (`DELETE Videos/ActiveEncodings`). | `PlaybackSession.changeStream`; core `stopEncoding`, probed against Jellyfin 12.2 (204). Headset check open. |
+| Fixed | Sign-in commits only on success; sign-out clears every list; work for a departed account is cancelled; a refused token and an unreachable server are different states. | `data/LibraryStore.kt`. JVM tests. |
+| P1, open | `RAVEQuestCore` still has its own Jellyfin DTOs and planner (`PlaybackPlanner.swift`), separate from the Apple client. | One portable server client and planner, with platform capability input. Apple and Quest become adapters around it. |
+| Fixed | `LibraryStore` / `LibraryViewModel` publish immutable `StateFlow` snapshots of data classes; series and collections are keyed by id; posters are cached per account and artwork tag. | `data/`. The screens are only adapted, not redesigned. |
+| Fixed | Queued, running, ready and failed come from DownloadManager; duration, text subtitles and a poster are saved; downloads list and play with no account and no network. | `data/Offline.kt`. JVM tests; DownloadManager itself needs the headset. |
+| Fixed | Every reply carries `protocolVersion` and `requestID`, errors have codes that reach Kotlin, and each command has a deadline. Kotlin cancellation still does not cancel the Swift task; the deadline bounds it. | `QuestCore.swift`, `data/CoreApi.kt`. |
+| P2, partly | The data layer has type-specific paging, Series → Seasons → Episodes, collections, search, settings, audio/subtitle/quality choices and playback errors. The screens don't show most of it yet (the UI redesign does), and next-episode autoplay is a stored setting with no behaviour. | UI redesign (branch `quest-ui`). |
 | P2 | Subtitle cues are scanned in full every 50 ms. JNI skip polling serializes every segment repeatedly and uses `controlsVisible=true`. Spatial pose publication allocates arrays each frame; sink lifecycle/reference-space invalidation is unspecified. | Indexed cue lookup and event/snapshot state. Reuse session metadata and pass actual chrome visibility. Keep realtime pose/audio paths allocation-free and explicitly invalidate stale poses. |
+
+Also fixed with the planner: a file whose sound the headset can't decode no
+longer plays silently (another track, an audio-only transcode, or an error), a
+file Media3 can't read (M2TS, a zlib-compressed Matroska track) is repackaged
+by the server, HDR sources are never asked for as H.264, and a capped stream no
+longer collapses to 416×234 (`VideoBitrate`, not `MaxStreamingBitrate`).
+
+Known limit: Jellyfin tone-maps HDR to SDR on **any** video transcode, and
+produces HEVC only when the server allows HEVC encoding. The plan reports it
+(`hdr_converted_to_sdr`).
 
 Evidence files: [MainActivity](../../Quest/app/src/main/java/com/illixion/convolution/MainActivity.kt),
 [PlaybackSession](../../Quest/app/src/main/java/com/illixion/convolution/PlaybackSession.java),
@@ -104,8 +132,9 @@ session, server stream job, presentation attachment and account identity.
 
 ### 1. Repair correctness and define account/session ownership
 
-- Fix the P0 findings: scoped offline ownership, shared chapter boundaries and
-  server stream identity/cleanup. Preserve position and pause intent on every
+- Done 2026-12-22 except the lifecycle state document. The P0 findings were:
+  scoped offline ownership, shared chapter boundaries and server stream
+  identity/cleanup. Preserve position and pause intent on every
   handoff, quality change and source renewal; never report an accidental zero.
 - Make authentication transactional, clear account-owned state on logout and
   fence asynchronous callbacks by account/session generation.

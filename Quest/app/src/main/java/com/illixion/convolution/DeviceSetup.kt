@@ -68,6 +68,12 @@ internal class SetupStore(context: Context) {
         secure.put("servers", settings.toString())
     }
 
+    fun forgetStash() {
+        val settings = settings()
+        settings.remove("stash")
+        secure.put("servers", if (settings.length() == 0) null else settings.toString())
+    }
+
     fun forgetJellyfin() {
         val settings = settings()
         settings.remove("jellyfin")

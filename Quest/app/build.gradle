@@ -78,5 +78,8 @@ dependencies {
     implementation 'org.tensorflow:tensorflow-lite:2.16.1'
     implementation 'org.tensorflow:tensorflow-lite-gpu:2.16.1'
     implementation 'org.tensorflow:tensorflow-lite-gpu-api:2.16.1'
+    // The data layer's JSON (org.json is Android's and stubbed in JVM tests).
+    implementation 'org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3'
     testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0'
 }
