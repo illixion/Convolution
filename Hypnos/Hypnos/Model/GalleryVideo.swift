@@ -191,7 +191,11 @@ struct GalleryVideo: Identifiable, Equatable, Hashable, Codable {
     /// to `streamURL` — fine for native MP4/MOV, and the caller surfaces a clear
     /// error for a raw WebM. Auth (apikey / ApiKey header) is layered by callers.
     var transcodedDownloadURL: URL {
-        let source = transcodeStreamURL ?? streamURL
+        Self.downloadURL(forStream: transcodeStreamURL ?? streamURL)
+    }
+
+    /// The progressive download of a server's HLS stream; `source` otherwise.
+    static func downloadURL(forStream source: URL) -> URL {
         // Jellyfin's HLS transcode (`main.m3u8`) has a progressive sibling
         // that takes the same parameters. It runs as its own job, so it
         // gets its own play session rather than sharing the one playing.

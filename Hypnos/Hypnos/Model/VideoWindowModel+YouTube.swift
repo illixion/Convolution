@@ -29,6 +29,7 @@
 
 import DebugTrace
 import Foundation
+import RAVEMedia
 import RAVEMediaCore
 
 extension VideoWindowModel {
@@ -196,10 +197,10 @@ extension VideoWindowModel {
             if let text, !renditions.isEmpty {
                 self.youTubeMaster = (master, text)
                 self.youTubeRenditions = renditions
-                let maximumHeight = self.pseudo3DEnabled ? 1080 : nil
+                let maximumHeight = self.youTubeAI3DMaximumHeight
                 if let chosen = self.youTubeChosenHeight {
                     // Honor an explicit quality choice, bounded by AI 3D's
-                    // 1080p ceiling.
+                    // 1080p ceiling unless lifted for this video.
                     let limit = min(chosen, maximumHeight ?? chosen)
                     self.youTubeChosenHeight = renditions.first { $0.height <= limit }?.height ?? renditions.last?.height
                 } else {
@@ -378,17 +379,19 @@ extension VideoWindowModel {
     /// YouTube video (the nearest level at or below it), and played now,
     /// swapped in at the playhead.
     func setYouTubeQuality(height: Int?) {
-        let boundedHeight = pseudo3DEnabled ? height.map { min($0, 1080) } : height
-        let autoHeight = boundedHeight == nil && pseudo3DEnabled
-            ? youTubeRenditions.first { $0.height <= 1080 }?.height
+        let maximum = youTubeAI3DMaximumHeight
+        let boundedHeight = height.map { min($0, maximum ?? $0) }
+        let autoHeight = boundedHeight == nil
+            ? maximum.flatMap { limit in youTubeRenditions.first { $0.height <= limit }?.height }
             : nil
+        // The viewer's own pick is what's remembered, not AI 3D's bound.
+        YouTubeQuality.preferred = height.map(YouTubeQuality.level(height:)) ?? .auto
         guard boundedHeight != youTubeChosenHeight || autoHeight != youTubeAutoHeight else { return }
-        YouTubeQuality.preferred = boundedHeight.map(YouTubeQuality.level(height:)) ?? .auto
         youTubeChosenHeight = boundedHeight
         youTubeAutoHeight = autoHeight
         // Auto starts again from the best rendition allowed.
         youTubeAutoServedHeight = boundedHeight == nil
-            ? youTubeRenditions.first { $0.height <= (pseudo3DEnabled ? 1080 : .max) }?.height
+            ? youTubeRenditions.first { $0.height <= (maximum ?? .max) }?.height
             : nil
         dismissQualityNotice()
         AppLogger.youtube.info("Quality set to \(height.map { "\($0)p" } ?? "Auto", privacy: .public)")
@@ -399,6 +402,33 @@ extension VideoWindowModel {
         youTubeSwapTask = Task { [weak self] in
             await self?.playChosenYouTubeRendition(swapping: true)
         }
+    }
+
+    /// The tallest rendition AI 3D asks for, or nil for any.
+    var youTubeAI3DMaximumHeight: Int? {
+        pseudo3DEnabled && ai3DLimited ? AI3DLimits.maximumHeight : nil
+    }
+
+    /// Entering or leaving AI 3D, or lifting its limit: the rendition playing
+    /// follows, keeping the viewer's own choice where the limit allows.
+    func applyYouTubeAI3DLimit() {
+        guard youTubeID != nil, youTubeMaster != nil else { return }
+        let maximum = youTubeAI3DMaximumHeight
+        let before = (youTubeChosenHeight, youTubeAutoServedHeight)
+        if let wanted = YouTubeQuality.preferred.height {
+            let limit = min(wanted, maximum ?? wanted)
+            youTubeChosenHeight = youTubeRenditions.first { $0.height <= limit }?.height ?? youTubeRenditions.last?.height
+            youTubeAutoHeight = nil
+            youTubeAutoServedHeight = nil
+        } else {
+            youTubeChosenHeight = nil
+            youTubeAutoHeight = maximum.flatMap { limit in youTubeRenditions.first { $0.height <= limit }?.height }
+            youTubeAutoServedHeight = youTubeRenditions.first { $0.height <= (maximum ?? .max) }?.height
+        }
+        updatePictureResolutionCap()
+        guard before != (youTubeChosenHeight, youTubeAutoServedHeight) else { return }
+        youTubeSwapTask?.cancel()
+        youTubeSwapTask = Task { [weak self] in await self?.playChosenYouTubeRendition(swapping: true) }
     }
 
     /// Under Auto the stream kept stalling (or never started) at the served

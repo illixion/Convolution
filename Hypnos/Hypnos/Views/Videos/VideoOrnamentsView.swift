@@ -731,6 +731,23 @@ struct VideoOrnamentsView: View {
                     windowModel.requestPreprocessedPseudo3D()
                 }
                 .disabled(!windowModel.pseudo3DAvailable)
+
+                // AI 3D works at 1080p60 at most; a viewer lifts that for one
+                // video, and it is remembered.
+                if windowModel.pseudo3DAvailable, windowModel.offersAI3DFullResolution {
+                    Button {
+                        close()
+                        windowModel.setAI3DFullResolution(!windowModel.ai3DFullResolution)
+                    } label: {
+                        PlayerChoiceRow(isChecked: windowModel.ai3DFullResolution) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("AI 3D at Full Resolution")
+                                Text("This video only. Above 1080p60 it may stutter.")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
             }
 
             if windowModel.smoothMotionApplies || windowModel.upscalingApplies || windowModel.aiHDRApplies {
