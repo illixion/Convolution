@@ -781,6 +781,40 @@
       }
     }
   },
+  "common_note_audio_format": {
+    "en": "The chosen sound format isn’t available",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Das gewählte Tonformat ist nicht verfügbar"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "選択した音声形式は利用できません"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Выбранный формат звука недоступен"
+      }
+    }
+  },
+  "common_note_audio_network": {
+    "en": "Sound reduced for a slow connection",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Ton wegen langsamer Verbindung reduziert"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "接続が遅いため音声を軽くしています"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Звук уменьшен из-за медленного соединения"
+      }
+    }
+  },
   "common_note_downmix": {
     "en": "Sound is mixed down to fewer channels",
     "translations": {
@@ -880,6 +914,23 @@
       "ru": {
         "state": "translated",
         "value": "Звук преобразуется с потерями"
+      }
+    }
+  },
+  "common_note_may_downscale": {
+    "en": "The server may send a smaller picture at this bitrate",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Bei dieser Bitrate sendet der Server eventuell ein kleineres Bild"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "このビットレートではサーバーが小さい映像を送る場合があります"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "При этом битрейте сервер может передать изображение меньшего размера"
       }
     }
   },
@@ -1087,6 +1138,23 @@
       }
     }
   },
+  "common_quality_converts_range": {
+    "en": "The server converts to {low}p or {high}p",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Server konvertiert auf {low}p oder {high}p"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "サーバーが{low}pまたは{high}pに変換"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Сервер преобразует в {low}p или {high}p"
+      }
+    }
+  },
   "common_quality_lower": {
     "en": "Lower quality",
     "translations": {
@@ -1220,6 +1288,23 @@
       "ru": {
         "state": "translated",
         "value": "Звук в отдельном файле"
+      }
+    }
+  },
+  "common_reason_audio_format": {
+    "en": "Another sound format was chosen",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Ein anderes Tonformat wurde gewählt"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "別の音声形式が選択されています"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Выбран другой формат звука"
       }
     }
   },

@@ -89,6 +89,7 @@ fun reasonText(reason: ConversionReason): String = stringResource(when (reason) 
     ConversionReason.AudioExternal -> R.string.common_reason_audio_external
     ConversionReason.AudioNotRemuxable -> R.string.common_reason_audio_remux
     ConversionReason.BitrateCap -> R.string.common_reason_bitrate
+    ConversionReason.AudioPreference -> R.string.common_reason_audio_format
     ConversionReason.SubtitleBurnIn -> R.string.common_reason_burn_in
     ConversionReason.PlaybackFailed -> R.string.common_reason_failed
     ConversionReason.SpatialVideo -> R.string.common_reason_spatial
@@ -105,6 +106,9 @@ fun noteText(note: PlaybackNote): String? = when (note) {
     PlaybackNote.AudioLossy -> R.string.common_note_lossy
     PlaybackNote.AudioDownmixed -> R.string.common_note_downmix
     PlaybackNote.VideoDownscaled -> R.string.common_note_downscale
+    PlaybackNote.VideoMayDownscale -> R.string.common_note_may_downscale
+    PlaybackNote.AudioNetwork -> R.string.common_note_audio_network
+    PlaybackNote.AudioFormatUnavailable -> R.string.common_note_audio_format
     PlaybackNote.Other -> null
 }?.let { stringResource(it) }
 
@@ -116,12 +120,13 @@ fun qualityText(quality: StreamQuality): String = when (quality) {
 }
 
 private fun bitrateLabel(quality: StreamQuality) = when (quality) {
-    StreamQuality.Mbps40 -> "4K · 40 Mbps"
-    StreamQuality.Mbps30 -> "1440p · 30 Mbps"
-    StreamQuality.Mbps20 -> "1080p · 20 Mbps"
-    StreamQuality.Mbps10 -> "1080p · 10 Mbps"
-    StreamQuality.Mbps4 -> "720p · 4 Mbps"
-    StreamQuality.Mbps1_5 -> "480p · 1.5 Mbps"
+    // A level is the video's bitrate alone: the picture keeps its size and the sound comes on top.
+    StreamQuality.Mbps40 -> "40 Mbps"
+    StreamQuality.Mbps30 -> "30 Mbps"
+    StreamQuality.Mbps20 -> "20 Mbps"
+    StreamQuality.Mbps10 -> "10 Mbps"
+    StreamQuality.Mbps4 -> "4 Mbps"
+    StreamQuality.Mbps1_5 -> "1.5 Mbps"
     StreamQuality.Auto, StreamQuality.Original -> ""
 }
 

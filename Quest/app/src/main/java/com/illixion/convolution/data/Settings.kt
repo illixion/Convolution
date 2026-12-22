@@ -28,6 +28,8 @@ data class AppSettings(
     val autoHideControls: Boolean = true,
     /** A language code; "" takes the file's default track. */
     val audioLanguage: String = "",
+    /** The kind of sound asked for, whatever the picture's quality. */
+    val audioFormat: AudioFormat = AudioFormat.Automatic,
     /** A language code; "" shows forced tracks only, "off" none at all. */
     val subtitleLanguage: String = "",
     val subtitleSize: SubtitleSize = SubtitleSize.Medium,
@@ -86,6 +88,7 @@ class SettingsRepository(private val store: KeyValueStore, private val enhanceme
             playNextEpisode = flag("playNextEpisode", d.playNextEpisode),
             autoHideControls = flag("autoHideControls", d.autoHideControls),
             audioLanguage = store.get("audioLanguage") ?: d.audioLanguage,
+            audioFormat = AudioFormat.of(store.get("audioFormat")),
             subtitleLanguage = store.get("subtitleLanguage") ?: d.subtitleLanguage,
             subtitleSize = choice("subtitleSize", d.subtitleSize),
             ai3dPhotos = flag("ai3dPhotos", d.ai3dPhotos),
@@ -112,6 +115,7 @@ class SettingsRepository(private val store: KeyValueStore, private val enhanceme
         put("playNextEpisode", old.playNextEpisode, new.playNextEpisode)
         put("autoHideControls", old.autoHideControls, new.autoHideControls)
         put("audioLanguage", old.audioLanguage, new.audioLanguage)
+        if (old.audioFormat != new.audioFormat) store.put("audioFormat", new.audioFormat.wire)
         put("subtitleLanguage", old.subtitleLanguage, new.subtitleLanguage)
         put("subtitleSize", old.subtitleSize, new.subtitleSize)
         put("ai3dPhotos", old.ai3dPhotos, new.ai3dPhotos)

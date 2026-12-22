@@ -41,6 +41,12 @@ code never owns another owner's folder.
   lossless remux, then the narrowest transcode. Never convert video unasked
   after an error: only Remux and ConvertAudio recover automatically
   (`automaticRecovery`), and both are announced.
+- A quality level is the video's bitrate alone. The picture is asked at the
+  source's size (Jellyfin shrinks it below its own bitrate table, see
+  `serverWidthLimit`), and the sound follows `LibraryAudioPreference`, lossless
+  or copied by default. Only a very poor link steps the sound down (5.1, then
+  stereo), and the plan says so (`audio_lossy`, `audio_downmixed`,
+  `audio_network`). Jellyfin's AAC encoder stops at 5.1.
 - A session is one logical title (`logicalID`); each server stream under it has
   its own `playSessionID`. Change streams only through `changeStream`, which
   keeps position, pause intent and tracks and ends the replaced transcode.

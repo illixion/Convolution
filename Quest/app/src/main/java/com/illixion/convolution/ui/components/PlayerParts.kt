@@ -30,6 +30,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.illixion.convolution.R
 import com.illixion.convolution.data.Chapter
+import com.illixion.convolution.data.PlaybackNote
 import com.illixion.convolution.data.QualityEvent
 import com.illixion.convolution.data.QualityReason
 import com.illixion.convolution.data.Severity
@@ -222,7 +223,10 @@ fun ColumnScope.QualityPicker(qualities: List<QualityUi>, onSelect: (StreamQuali
         val cost = when {
             level.method == null -> null
             level.method == com.illixion.convolution.data.StreamMethod.VideoTranscode && level.height != null ->
-                stringResource(R.string.common_quality_converts, level.height.toString())
+                // A server that can't encode HEVC keeps less of the picture at a low bitrate.
+                if (level.fallbackHeight != null && level.fallbackHeight != level.height) stringResource(
+                    R.string.common_quality_converts_range, level.fallbackHeight.toString(), level.height.toString())
+                else stringResource(R.string.common_quality_converts, level.height.toString())
             else -> methodText(level.method)
         }
         OptionRow(qualityText(level.quality), selected = level.selected, subtitle = cost,
@@ -259,7 +263,8 @@ fun QualityBanner(
 ) {
     var dismissed by dismissedAt
     if (proposal != null) {
-        Banner(stringResource(R.string.common_quality_proposal, qualityText(proposal.to)), modifier.testTag("quality-proposal"),
+        Banner(withSoundNotes(stringResource(R.string.common_quality_proposal, qualityText(proposal.to)), proposal),
+            modifier.testTag("quality-proposal"),
             actionLabel = stringResource(R.string.common_quality_lower), onAction = onAccept,
             dismissLabel = stringResource(R.string.common_keep_current), onDismiss = onReject)
         return
@@ -268,9 +273,19 @@ fun QualityBanner(
     val restore = if (applied.from == StreamQuality.Auto || applied.from == StreamQuality.Original)
         stringResource(R.string.common_quality_restore)
     else stringResource(R.string.common_quality_restore_to, qualityText(applied.from))
-    Banner(stringResource(R.string.common_quality_banner, qualityText(applied.to)), modifier.testTag("quality-banner"),
+    Banner(withSoundNotes(stringResource(R.string.common_quality_banner, qualityText(applied.to)), applied),
+        modifier.testTag("quality-banner"),
         actionLabel = restore, onAction = { onRestore(applied.from) },
         dismissLabel = stringResource(R.string.common_dismiss), onDismiss = { dismissed = applied.atMillis })
+}
+
+/** [message], and what the change in [event] costs the sound. */
+@Composable
+private fun withSoundNotes(message: String, event: QualityEvent): String {
+    val sound = event.stream?.notes.orEmpty()
+        .filter { it == PlaybackNote.AudioLossy || it == PlaybackNote.AudioDownmixed }
+        .mapNotNull { noteText(it) }
+    return (listOf(message) + sound.map { "$it." }).joinToString(" ")
 }
 
 /** The playing title along the bottom of the app's window. */

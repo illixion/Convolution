@@ -425,7 +425,8 @@ class LibraryStore(
                 // A series or a collection has no file of its own.
                 if (item.type == ItemType.Movie || item.type == ItemType.Episode || item.type == ItemType.Other) {
                     val preferences = settingsStore.current
-                    val info = service.mediaInfo(access, itemId, preferences.quality, preferences.audioLanguage)
+                    val info = service.mediaInfo(access, itemId, preferences.quality, preferences.audioLanguage,
+                                                 preferences.audioFormat)
                     updateDetail(itemId) { copy(info = info, loading = false) }
                 } else {
                     updateDetail(itemId) { copy(loading = false) }
@@ -522,7 +523,7 @@ class LibraryStore(
                                    startOver: Boolean, logicalId: String): PlaybackPlan {
         val preferences = settingsStore.current
         val request = StreamRequest(preferences.quality, audioIndex, preferences.audioLanguage, subtitleIndex,
-                                    if (startOver) 0.0 else null)
+                                    if (startOver) 0.0 else null, preferences.audioFormat)
         val reply = service.playback(access, item.id, request)
         // Skip segments are a convenience: a server without them still plays.
         val segments = try { service.segments(access, item.id) } catch (e: CoreException) { JsonArray(emptyList()) }

@@ -190,6 +190,11 @@ object AppGraph {
     fun rememberQuality(context: Context, quality: String) =
         settings(context).update { copy(quality = StreamQuality.of(quality)) }
 
+    /** The sound format asked for, by its wire name. */
+    @JvmStatic
+    fun rememberAudioFormat(context: Context, format: String) =
+        settings(context).update { copy(audioFormat = AudioFormat.of(format)) }
+
     /** As does a subtitle language, or "off". */
     @JvmStatic
     fun rememberSubtitle(context: Context, language: String) =

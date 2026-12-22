@@ -103,6 +103,7 @@ enum class ConversionReason(val wire: String) {
     VideoChroma("video_chroma"), VideoSize("video_size"), VideoRange("video_range"),
     VideoNotRemuxable("video_not_remuxable"), AudioCodec("audio_codec"), AudioChannels("audio_channels"),
     AudioExternal("audio_external"), AudioNotRemuxable("audio_not_remuxable"), BitrateCap("bitrate_cap"),
+    AudioPreference("audio_preference"),
     SubtitleBurnIn("subtitle_burn_in"), PlaybackFailed("playback_failed"), SpatialVideo("spatial_video"),
     Other("");
 
@@ -116,6 +117,12 @@ enum class PlaybackNote(val wire: String) {
     ObjectAudioNotRendered("object_audio_not_rendered"), DolbyVisionBaseLayer("dolby_vision_base_layer"),
     HdrOnSdrDisplay("hdr_on_sdr_display"), HdrConvertedToSdr("hdr_converted_to_sdr"),
     AudioLossy("audio_lossy"), AudioDownmixed("audio_downmixed"), VideoDownscaled("video_downscaled"),
+    /** A server that can't encode HEVC would send the picture smaller. */
+    VideoMayDownscale("video_may_downscale"),
+    /** The sound was made smaller because the link can't carry it. */
+    AudioNetwork("audio_network"),
+    /** The sound asked for isn't what plays; [StreamInfo.audioFormatReason] says why. */
+    AudioFormatUnavailable("audio_format_unavailable"),
     Other("");
 
     companion object {
@@ -132,8 +139,13 @@ data class VideoStreamInfo(
     val range: String,
     val converted: Boolean,
     val targetCodec: String? = null,
+    /** The size expected to arrive; the video's bitrate is all the level limits. */
     val targetWidth: Int? = null,
     val targetHeight: Int? = null,
+    val targetBitrate: Int? = null,
+    /** What a server that can't encode HEVC sends instead, when smaller. */
+    val fallbackWidth: Int? = null,
+    val fallbackHeight: Int? = null,
 )
 
 data class AudioStreamInfo(
@@ -144,7 +156,59 @@ data class AudioStreamInfo(
     val converted: Boolean,
     val targetCodec: String? = null,
     val targetChannels: Int? = null,
+    /** What the sound costs as sent, bits a second (an estimate for a conversion). */
+    val bitrate: Int? = null,
 )
+
+/**
+ * Which kind of sound to ask for, independent of the picture's quality. A
+ * choice a title or this headset can't meet falls back to [Automatic], and
+ * [AudioFormatReason] says why.
+ */
+enum class AudioFormat(val wire: String) {
+    /** The title's own track, untouched where the headset decodes it, else converted without loss. */
+    Automatic("automatic"),
+    /** Audio objects rendered as objects. Not built on Quest yet. */
+    ObjectAudio("object"),
+    /** Nothing lost from the source. */
+    Lossless("lossless"),
+    /** A lossy track, the file's own where it has one, at a fraction of the bandwidth. */
+    Compressed("compressed"),
+    /** A plain 5.1 channel mix without objects. */
+    Surround("surround");
+
+    companion object {
+        fun of(wire: String?) = entries.firstOrNull { it.wire == wire } ?: Automatic
+    }
+}
+
+/** Why a sound format isn't what plays. */
+enum class AudioFormatReason(val wire: String) {
+    /** The title has objects but this build can't render them; an object track decoded to channels is not object audio. */
+    NoObjectRenderer("no_object_renderer"),
+    NoObjects("no_objects"),
+    SourceIsLossy("source_lossy"),
+    SourceIsStereo("source_stereo"),
+    NoDecoder("no_decoder"),
+    /** The track picked can't meet it, though another could. */
+    TrackPicked("track_picked"),
+    Network("network"),
+    Other("");
+
+    companion object {
+        fun of(wire: String?) = wire?.let { name -> entries.firstOrNull { it.wire == name } ?: Other }
+    }
+}
+
+/** One way to ask for the sound, for this title: what it would send, or why it can't. */
+data class AudioFormatChoice(val format: AudioFormat, val reason: AudioFormatReason?, val stream: AudioStreamInfo?) {
+    val available: Boolean get() = reason == null
+
+    companion object {
+        fun from(json: JsonObject) = AudioFormatChoice(AudioFormat.of(json.string("format")),
+            AudioFormatReason.of(json.string("reason")), json.obj("audio")?.let { StreamInfo.audioFrom(it) })
+    }
+}
 
 data class StreamInfo(
     val method: StreamMethod = StreamMethod.DirectPlay,
@@ -157,6 +221,8 @@ data class StreamInfo(
      * quality and an object-audio track the headset decodes plays instead.
      */
     val substitutedAudio: Int? = null,
+    /** Why the chosen [AudioFormat] isn't what plays. */
+    val audioFormatReason: AudioFormatReason? = null,
 ) {
     /** What the server converts, in codec names: "DTS-HD MA 6ch → FLAC 6ch". Null when nothing is. */
     fun conversions(): String? {
@@ -193,16 +259,19 @@ data class StreamInfo(
                 video = json.obj("video")?.let {
                     VideoStreamInfo(it.string("codec").orEmpty(), it.int("width") ?: 0, it.int("height") ?: 0,
                         it.int("bitDepth") ?: 8, it.string("range") ?: "SDR", it.bool("converted") ?: false,
-                        it.string("targetCodec"), it.int("targetWidth"), it.int("targetHeight"))
+                        it.string("targetCodec"), it.int("targetWidth"), it.int("targetHeight"),
+                        it.int("targetBitrate"), it.int("fallbackWidth"), it.int("fallbackHeight"))
                 },
-                audio = json.obj("audio")?.let {
-                    AudioStreamInfo(it.int("index") ?: -1, it.string("codec").orEmpty(), it.string("profile").orEmpty(),
-                        it.int("channels") ?: 2, it.bool("converted") ?: false, it.string("targetCodec"),
-                        it.int("targetChannels"))
-                },
+                audio = json.obj("audio")?.let(::audioFrom),
                 substitutedAudio = json.int("substitutedAudio"),
+                audioFormatReason = AudioFormatReason.of(json.string("audioFormatReason")),
             )
         }
+
+        internal fun audioFrom(json: JsonObject) = AudioStreamInfo(json.int("index") ?: -1,
+            json.string("codec").orEmpty(), json.string("profile").orEmpty(), json.int("channels") ?: 2,
+            json.bool("converted") ?: false, json.string("targetCodec"), json.int("targetChannels"),
+            json.int("bitrate"))
     }
 }
 
@@ -331,6 +400,9 @@ data class MediaInfo(
     val levels: List<LevelPlan>,
     /** Spatial video the server converts to side by side. */
     val spatialVideo: Boolean,
+    /** The sound format in force, and what each would do with this title. */
+    val audioFormat: AudioFormat = AudioFormat.Automatic,
+    val audioFormats: List<AudioFormatChoice> = emptyList(),
 ) {
     companion object {
         fun from(json: JsonObject) = MediaInfo(
@@ -347,9 +419,14 @@ data class MediaInfo(
             stream = StreamInfo.from(json.obj("streaming")),
             levels = levelPlans(json),
             spatialVideo = json.bool("spatialVideo") ?: false,
+            audioFormat = AudioFormat.of(json.string("audioFormat")),
+            audioFormats = audioFormatChoices(json),
         )
     }
 }
+
+internal fun audioFormatChoices(json: JsonObject): List<AudioFormatChoice> =
+    json.objects("audioFormats").map(AudioFormatChoice::from)
 
 /** What the server says it is doing for this headset's stream. */
 data class TranscodingInfo(

@@ -114,12 +114,15 @@ data class QualityUi(
     val method: StreamMethod? = null,
     /** The picture's height as it would be sent, when the server converts it. */
     val height: Int? = null,
+    /** The height a server that can't encode HEVC would send, when smaller. */
+    val fallbackHeight: Int? = null,
 )
 
 fun qualitiesUi(selected: StreamQuality, levels: List<LevelPlan> = emptyList()): List<QualityUi> =
     StreamQuality.entries.map { quality ->
         val plan = levels.firstOrNull { it.quality == quality }
-        QualityUi(quality, quality == selected, plan?.stream?.method, plan?.stream?.video?.targetHeight)
+        QualityUi(quality, quality == selected, plan?.stream?.method, plan?.stream?.video?.targetHeight,
+            plan?.stream?.video?.fallbackHeight)
     }
 
 val PLAYBACK_SPEEDS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
