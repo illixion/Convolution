@@ -1,7 +1,8 @@
 # Quest AI 3D plan (photos and video)
 
-Status: 2026-12-22. **M1 and M3 are built** (see [Photo depth in the app](#photo-depth-in-the-app)); they ran in
-the Meta Spatial Simulator but not on a headset yet. Measured on a Quest 3 (SXR2230P, build 53145330026600520) and an M2 Max Mac. No Quest 2 or
+Status: 2026-12-23. **M1 and M3 are built** (see [Photo depth in the app](#photo-depth-in-the-app)); they ran in
+the Meta Spatial Simulator but not on a headset yet. The whole video chain was benchmarked on a Quest 3 on
+2026-12-23 ([Video chain benchmark](#video-chain-benchmark)). Measured on a Quest 3 (SXR2230P, build 53145330026600520) and an M2 Max Mac. No Quest 2 or
 3S was available. The user decided the same day that the app hosts no model files (see Model files) and that
 about 30 % battery an hour is acceptable for now. Read with [quest-av-fidelity.md](quest-av-fidelity.md) (track A),
 [quest-ui-redesign.md](quest-ui-redesign.md) §6, [analysis-workers.md](analysis-workers.md) and
@@ -150,6 +151,81 @@ resizing it fails (tried with the interpreter on the Mac). Rewriting that third-
 nothing to check the result against. Publishing converted files: unnecessary. If the upstream repository ever
 disappears, the fallback is our own copy on Hugging Face (Apache-2.0 allows it, with the licence text).
 
+## Video chain benchmark
+
+`scripts/quest-ai3d-bench/run.sh` (2026-12-23, Quest 3) measures the chain a player would run: MediaCodec decodes
+an HEVC clip into a SurfaceTexture, the frame is copied into an RGBA texture, shrunk and read back for the model,
+Depth Anything V2 Small runs on LiteRT's GPU at low priority, and at each frame's display time the app's
+`DepthWarpPass` draws both eyes (side by side at the source size, or capped at 1080 lines) into the window.
+Frames are paced like a player: the decoder hands each one over a **lead** before its display time (Media3: 50 ms).
+A configuration **holds** when no more than 1 % of frames are drawn with depth two or more frames old (one old is
+allowed), none are skipped and the eyes finish within two 72 Hz refreshes.
+
+**Alone** (GPU, upload and read-back, low / default priority): 280×154 22 / 21 ms, 392×224 37 / 33 ms,
+518×294 69 / 61 ms, 686×518 212 / 186 ms; all correlate ≥ 0.9996 with PyTorch. Decode to texture runs at over
+100 fps even at 2160p, so the decoder is never the limit. In the chain, inference slows: 392×224 takes 48–57 ms
+at 24–30 fps and 80 ms or more at 60 fps.
+
+**What holds** (12 s runs, 100 ms lead; "✓ 50" also holds at Media3's 50 ms, "✓ 100" needs that much lead):
+
+| source and fps | 280×154 every frame | 280×154 every other | 392×224 every frame | 392×224 every other | 518×294 |
+|---|---|---|---|---|---|
+| 720p24 | ✓ 50 | ✓ 50 | ✓ 75 | ✓ 75 | ✗ |
+| 720p30 | ✓ 50 | ✓ 75 | ✓ 100 | ✓ 75 | ✗ |
+| 720p60 | ✗ | ✗ | ✗ | ✗ | ✗ |
+| 1080p24 | ✓ 50 | ✓ 50 | ✓ 100 | ✓ 75 | ✗ |
+| 1080p30 | ✓ 50 | ✓ 75 | ✓ 100 | ✓ 75 | ✗ |
+| 1080p60 | ✗ | ✗ | ✗ | ✗ | ✗ |
+| 1440p24 | ✓ 50 | ✓ 75 | ✓ 100 | ✓ 75 | ✗ |
+| 1440p30 | ✓ 75 | ✓ 75 | ✓ 150 | ✓ 100 | ✗ |
+| 1440p60 | ✗ | ✗ | ✗ | ✗ | ✗ |
+| 2160p24 | ✓ 50 | ✓ 50 | ✓ 100 | ✓ 100 | ✗ |
+| 2160p30 | ✓ 75 | ✓ 75 | ✗ | ✗ | ✗ |
+| 2160p60 | ✗ | ✗ | ✗ | ✗ | ✗ |
+
+With the eyes capped at 1080 lines:
+
+| source, eye capped at 1080 lines | 392×224 every | 392×224 every other |
+|---|---|---|
+| 1440p24 | ✓ 100 | ✓ 75 |
+| 1440p30 | ~ 150 | ✓ 75 |
+| 1440p60 | ✗ | ✗ |
+| 2160p24 | ✓ 100 | ✓ 75 |
+| 2160p30 | ✓ 100 | ✓ 100 |
+| 2160p60 | ✗ | ✗ |
+
+(✗ fails, ~ marginal. The lead needed is worked out by replaying each map's delay after its frame arrived at
+shorter leads; two runs at a real 50 ms lead agreed with it.)
+
+**Sustained** (lead 100 ms, plugged in, whole-run figures):
+
+| run | length | result |
+|---|---|---|
+| 1080p30, 392×224 every other frame | 30 min | 15 maps/s; 1.8 % stale. 168 of 179 ten-second windows had 1 % or less; four spells of 10–60 s (up to 47 %) when inference slowed from 54 to 63 ms |
+| 2160p24, 392×224 every other frame | 10 min | 5.9 % stale, from one 70 s spell at 81 ms inference; needs a 150 ms lead |
+| 1080p24, 280×154 every frame, 50 ms lead | 10 min | no stale frame, 24 maps/s, maps ready 39 ms (p99) after the frame |
+
+Thermal status stayed 0, headroom 0.69–0.73 (1.0 is severe throttling), battery 46–50 °C. The slow spells are not
+thermal; their cause is unknown.
+
+**Findings.**
+
+- **60 fps does not work** at any size, and **518×294 does not work** at any rate.
+- **With Media3's 50 ms lead only 280×154 works** (24 fps, and some 30 fps). 392×224 needs a player that holds
+  decoded frames about 100 ms (150 ms to ride out slow spells) and delays the audio to match.
+- **Low GPU priority is required.** At default priority, half the warps finished after their refresh.
+- The compositor alone keeps the GPU about 35 % busy, and the chain runs it at 80–90 % at 640 MHz.
+- 2160p30 works at 392×224 only with the eyes capped at 1080 lines. Each eye's display is 2064×2208, so a
+  1920×1080 eye loses little.
+
+**Limits.** The headset reported itself mounted throughout, but nobody watched the picture, so this is neither worn
+use nor a resting headset. It is not the real player: raw MediaCodec instead of Media3, no server, audio,
+captions or UI, and a flat side-by-side picture in a 2D panel rather than the stereo Home window or the Spatial SDK
+scene, whose GPU clocks may differ. The clips are synthetic 8-bit HEVC (no HDR, H.264 or real film), so depth
+quality was not judged; maps are scaled per frame rather than anchored per shot, with no cut detection; the frame
+reaches the model through `glReadPixels` and a float tensor (no zero-copy path tried). Matrix runs were short and
+back to back. Battery drain and unplugged behaviour were not measured. Quest 2 and 3S were not measured.
+
 ## Go / no-go criteria
 
 Measured per headset model. A model that has not been measured uses the analysis computer for video, and for
@@ -168,9 +244,10 @@ plugged in (the assumed use, and the warmer case), for 30 minutes:
 3. Thermal status ≤ light, headroom < 0.9, no audio underruns.
 Battery drain and temperature are recorded, not gates: about 30 % an hour is accepted for now.
 
-**Quest 3 today: not passed yet.** Every-frame depth at 24 fps leaves no margin and 30 and 60 fps are out of
-reach; the every-other-frame design below might pass, and needs the real player to find out. Battery is not the
-obstacle. **Quest 2: no-go expected** (32 ms becomes about 80 ms), to be confirmed.
+**Quest 3 today: not passed yet.** The [benchmark](#video-chain-benchmark) says the every-other-frame design
+below holds at 24 and 30 fps only with about 100 ms of lead, and still had slow spells over half an hour; 60 fps is
+out of reach. Criteria 1–3 need the real player. Battery is not the obstacle. **Quest 2: no-go expected** (32 ms
+becomes about 80 ms), to be confirmed with `scripts/quest-ai3d-bench/run.sh`.
 
 **On-device pre-processing** of a download is not worth building: at 518×294 and 14.8 maps/s a two-hour 24 fps
 film takes 3.2 hours and drains the battery, and `vergence convert` on a computer already does it.
@@ -296,6 +373,7 @@ stretch to 686×518. No new download: each size is built from the same weights.
 
 ### M4: on-device video spike (medium, after M2)
 
+The benchmark answered the latency question below: 50 ms of lead is not enough at 392×224, about 100 ms is.
 The design worth testing: 392×224 depth on **every other frame**, the next frame reusing it (within the one-frame
 rule), plus an own map at each cut (48×48 luma check, as on Apple). That needs 12 maps/s at 24 fps and 15 at
 30 fps, about half of what was measured. The open question is latency: Media3 hands frames to the renderer up to
@@ -346,10 +424,25 @@ PyTorch on the Mac. Everything generated,
 including results, is under the ignored `build/quest-ai3d/`. Keep the headset worn: results record whether it was
 awake.
 
+The video chain benchmark works the same way (package `…quest.ai3dbench`, results under the ignored
+`build/quest-ai3d-bench/`):
+
+```bash
+scripts/quest-ai3d-bench/run.sh --quick                 # about 5 minutes: 1080p, 24 and 60 fps
+scripts/quest-ai3d-bench/run.sh                         # about 90 minutes: every configuration, then three sustained runs
+scripts/quest-ai3d-bench/run.sh --serial SERIAL         # a Quest 2 or 3S, unchanged; needed with two Quests connected
+scripts/quest-ai3d-bench/run.sh --phases sustain --sustain 1080p:30:2:392x224:30
+```
+
+It needs a Mac with ffmpeg, uv and the Android SDK; the first run makes its clips (~350 MB) and exports the
+models. A Quest 2 needs developer mode and USB debugging. Leave the headset plugged in; it refuses to start while
+another app is in the foreground (`--force` overrides).
+
 ## Still to measure
 
-- Quest 2 and 3S: everything (`run.sh` covers the model build and self-test too).
+- Quest 2 and 3S: everything (the probe covers the model build and self-test, `quest-ai3d-bench` the video chain).
 - The weights download from the headset itself (M1).
-- Quest 3: 30 minutes unplugged; with video decode, the Spatial SDK compositor and object audio; 10-bit sampling
-  of decoder surfaces; the frame lead for M4; side-by-side presentation in both players; GPU memory.
+- Quest 3: 30 minutes unplugged; in the real player (Media3, the Spatial SDK compositor and object audio); 10-bit
+  sampling of decoder surfaces; side-by-side presentation in both players; GPU memory; the cause of the slow spells;
+  a zero-copy path from the frame texture to the model.
 - Depth quality at 392×224 on real films, by eye.
