@@ -91,6 +91,9 @@ forced display of its own, which took GPU memory from 0.8 to 4.4 GB and got the
 app killed (2026-12-22, once taking the shell with it). Say things in the app's
 own UI: `data/PlayerMessages` for the player; `PlayerMessagesTest` fails on a Toast.
 
+`ConvolutionRenderersFactory` gives the FLAC decoder 512 KB of input: its 32 KB
+default stops 24-bit 7.1 (TrueHD converted by the server) after a few seconds.
+
 Direct video panels bind ISDK interaction in `panelSetup` after SceneObject
 creation. Captions use `NoCollision` so they cannot intercept picture input.
 Initial placement waits for a valid head pose and seeds previous picture pose

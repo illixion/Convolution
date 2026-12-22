@@ -144,7 +144,7 @@ public final class PlaybackSession {
             DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory()
                 .setDefaultRequestProperties(Collections.singletonMap("Authorization",plan.optString("authorization")))
                 .setConnectTimeoutMs(20000).setReadTimeoutMs(20000);
-            player = new ExoPlayer.Builder(context).setMediaSourceFactory(
+            player = new ExoPlayer.Builder(context, new ConvolutionRenderersFactory(context)).setMediaSourceFactory(
                 new DefaultMediaSourceFactory(new DefaultDataSource.Factory(context,http))).build();
             applyVideoSurface();
             player.setAudioAttributes(new AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),true);
