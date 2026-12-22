@@ -75,7 +75,9 @@ fun ViewerRoute(app: AppContext, page: Page.Viewer) {
     var playing by rememberSaveable { mutableStateOf(page.slideshow) }
     var waiting by remember { mutableStateOf(false) }
     var seconds by rememberSaveable { mutableIntStateOf(app.library.settings.value.slideshowSeconds) }
-    var stereo by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
+    val supportsStereo = remember { WindowStereo.supported() }
+    var stereo by rememberSaveable { mutableStateOf(page.ai3d && supportsStereo && PhotoDepth.installed(context)) }
     var adjusting by rememberSaveable { mutableStateOf(false) }
     var choosingInterval by remember { mutableStateOf(false) }
     var brightness by rememberSaveable { mutableFloatStateOf(0f) }
@@ -87,9 +89,7 @@ fun ViewerRoute(app: AppContext, page: Page.Viewer) {
     val picture = items.getOrNull(index)
     var settled by remember(picture?.id, stereo) { mutableStateOf(false) }
     var conversion by remember(picture?.id, stereo) { mutableStateOf<Ai3dState?>(null) }
-    val context = LocalContext.current
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
-    val supportsStereo = remember { WindowStereo.supported() }
 
     // The depth model stays loaded while this viewer shows 3D.
     DisposableEffect(stereo) {

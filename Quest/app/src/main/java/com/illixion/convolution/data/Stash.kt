@@ -70,14 +70,22 @@ data class StashState(
 )
 
 const val STASH_PAGE_SIZE = 40
+private const val KEPT_LISTS = 8
+private const val KEPT_MILLIS = 5 * 60_000L
 
 /** Stash pictures and albums, through the Swift core. */
 class StashRepository(
     private val core: CoreClient,
     private val credentials: StashCredentialStore,
     private val scope: CoroutineScope,
+    /** Milliseconds, for how long a list put aside stays good. */
+    private val clock: () -> Long = System::currentTimeMillis,
 ) {
+    private class Kept(val pictures: StashPaged<StashPicture>, val at: Long)
+
     private val state = MutableStateFlow(StashState())
+    /** Lists shown before, oldest first: going back to one shows it without asking again. */
+    private val kept = LinkedHashMap<StashQuery, Kept>()
     val stash = state.asStateFlow()
     private var pictureJob: Job? = null
     private var albumJob: Job? = null
@@ -99,6 +107,7 @@ class StashRepository(
     private fun drop() {
         pictureJob?.cancel()
         albumJob?.cancel()
+        kept.clear()
     }
 
     private suspend fun request(target: StashCredential, operation: String, build: JsonObjectBuilder.() -> Unit = {}) =
@@ -135,12 +144,23 @@ class StashRepository(
         state.value = StashState()
     }
 
-    /** Shows the pictures a query selects, from the first page. */
+    /**
+     * Shows the pictures a query selects, from the first page, or the pages it
+     * already had if it was shown lately: an album and the grid it was opened
+     * from must not fetch each other away.
+     */
     fun show(query: StashQuery) {
-        if (query == state.value.query && state.value.pictures.loaded) return
+        val old = state.value
+        if (query == old.query && old.pictures.loaded) return
         pictureJob?.cancel()
-        state.update { it.copy(query = query, pictures = StashPaged()) }
-        loadMorePictures()
+        if (query != old.query && old.pictures.loaded) {
+            kept.remove(old.query)
+            kept[old.query] = Kept(old.pictures.copy(loading = false, error = null), clock())
+            while (kept.size > KEPT_LISTS) kept.remove(kept.keys.first())
+        }
+        val back = kept.remove(query)?.takeIf { clock() - it.at < KEPT_MILLIS }?.pictures
+        state.update { it.copy(query = query, pictures = back ?: StashPaged()) }
+        if (back == null) loadMorePictures()
     }
 
     fun loadMorePictures() {

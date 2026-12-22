@@ -36,7 +36,13 @@ sealed interface Page {
     data class AlbumPictures(val albumId: String, val title: String) : Page
 
     /** The viewer, and the slideshow, over what [query] finds. Owner D. */
-    data class Viewer(val query: StashQuery, val pictureId: String? = null, val slideshow: Boolean = false) : Page
+    data class Viewer(
+        val query: StashQuery,
+        val pictureId: String? = null,
+        val slideshow: Boolean = false,
+        /** Starts in AI 3D, where the headset can at once. */
+        val ai3d: Boolean = false,
+    ) : Page
 
     /** One Settings section, where the section list and it don't fit side by side. Owner F. */
     data class SettingsSection(val section: String) : Page
@@ -156,6 +162,7 @@ private fun Page.toJson(): JsonObject = buildJsonObject {
             put("descending", page.query.descending)
             page.pictureId?.let { put("pictureId", it) }
             put("slideshow", page.slideshow)
+            put("ai3d", page.ai3d)
         }
         is Page.SettingsSection -> { type("settingsSection"); put("section", page.section) }
         Page.StashSetup -> type("stashSetup")
@@ -177,7 +184,8 @@ private fun pageFrom(json: JsonObject): Page {
         "viewer" -> Page.Viewer(
             StashQuery(text("term"), optional("albumId"), StashSort.valueOf(text("sort")),
                 json.getValue("descending").jsonPrimitive.boolean),
-            optional("pictureId"), json.getValue("slideshow").jsonPrimitive.boolean)
+            optional("pictureId"), json.getValue("slideshow").jsonPrimitive.boolean,
+            (json["ai3d"] as? JsonPrimitive)?.booleanOrNull ?: false)
         "settingsSection" -> Page.SettingsSection(text("section"))
         "stashSetup" -> Page.StashSetup
         "deviceSetup" -> Page.DeviceSetup

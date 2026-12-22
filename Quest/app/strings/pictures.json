@@ -1,4 +1,72 @@
 {
+  "pictures_ai3d_needs_model": {
+    "en": "Download the 3D model in the viewer first",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Lade zuerst im Betrachter das 3D-Modell herunter"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "先にビューアーで3Dモデルをダウンロードしてください"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Сначала скачайте 3D-модель в окне просмотра"
+      }
+    }
+  },
+  "pictures_ai3d_unsupported": {
+    "en": "Needs newer headset software",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Erfordert neuere Headset-Software"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "ヘッドセットの新しいソフトウェアが必要です"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Нужна более новая версия ПО гарнитуры"
+      }
+    }
+  },
+  "pictures_album_banner": {
+    "en": "Album: {title}",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Album: {title}"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "アルバム: {title}"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Альбом: {title}"
+      }
+    }
+  },
+  "pictures_album_empty": {
+    "en": "This album has no pictures.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Dieses Album enthält keine Bilder."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "このアルバムに画像はありません。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "В этом альбоме нет изображений."
+      }
+    }
+  },
   "pictures_albums_title": {
     "en": "Albums",
     "translations": {
@@ -13,6 +81,40 @@
       "ru": {
         "state": "translated",
         "value": "Альбомы"
+      }
+    }
+  },
+  "pictures_clear": {
+    "en": "Clear search",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Suche löschen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "検索をクリア"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Сбросить поиск"
+      }
+    }
+  },
+  "pictures_close_album": {
+    "en": "Close album",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Album schließen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "アルバムを閉じる"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Закрыть альбом"
       }
     }
   },
@@ -84,6 +186,74 @@
       }
     }
   },
+  "pictures_error_message": {
+    "en": "The server answered with an error ({code}).",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Der Server antwortete mit einem Fehler ({code})."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "サーバーがエラーを返しました（{code}）。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Сервер вернул ошибку ({code})."
+      }
+    }
+  },
+  "pictures_error_title": {
+    "en": "Couldn’t load from Stash",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Laden von Stash fehlgeschlagen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "Stashから読み込めませんでした"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Не удалось загрузить из Stash"
+      }
+    }
+  },
+  "pictures_layout_original": {
+    "en": "Show original aspect ratios",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Originalseitenverhältnisse anzeigen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "元の縦横比で表示"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Показывать с исходным соотношением сторон"
+      }
+    }
+  },
+  "pictures_layout_square": {
+    "en": "Show square thumbnails",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Quadratische Miniaturen anzeigen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "正方形のサムネイルで表示"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Показывать квадратные миниатюры"
+      }
+    }
+  },
   "pictures_load_failed": {
     "en": "Could not load Stash. Check the server address and API key.",
     "translations": {
@@ -115,6 +285,40 @@
       "ru": {
         "state": "translated",
         "value": "Альбомы не найдены."
+      }
+    }
+  },
+  "pictures_no_albums_match": {
+    "en": "No albums match “{term}”.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Keine Alben passen zu „{term}“."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "「{term}」に一致するアルバムはありません。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Нет альбомов по запросу «{term}»."
+      }
+    }
+  },
+  "pictures_no_match": {
+    "en": "No pictures match “{term}”.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Keine Bilder passen zu „{term}“."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "「{term}」に一致する画像はありません。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Нет изображений по запросу «{term}»."
       }
     }
   },
@@ -169,6 +373,142 @@
       }
     }
   },
+  "pictures_order_az": {
+    "en": "A to Z",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "A bis Z"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "A→Z"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "От А до Я"
+      }
+    }
+  },
+  "pictures_order_highest": {
+    "en": "Highest first",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Höchste zuerst"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "高い順"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Сначала высокие"
+      }
+    }
+  },
+  "pictures_order_largest": {
+    "en": "Largest first",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Größte zuerst"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "大きい順"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Сначала большие"
+      }
+    }
+  },
+  "pictures_order_lowest": {
+    "en": "Lowest first",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Niedrigste zuerst"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "低い順"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Сначала низкие"
+      }
+    }
+  },
+  "pictures_order_newest": {
+    "en": "Newest first",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Neueste zuerst"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "新しい順"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Сначала новые"
+      }
+    }
+  },
+  "pictures_order_oldest": {
+    "en": "Oldest first",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Älteste zuerst"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "古い順"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Сначала старые"
+      }
+    }
+  },
+  "pictures_order_smallest": {
+    "en": "Smallest first",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Kleinste zuerst"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "小さい順"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Сначала маленькие"
+      }
+    }
+  },
+  "pictures_order_za": {
+    "en": "Z to A",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Z bis A"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "Z→A"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "От Я до А"
+      }
+    }
+  },
   "pictures_picture": {
     "en": "Picture",
     "translations": {
@@ -200,6 +540,40 @@
       "ru": {
         "state": "translated",
         "value": "Начать слайд-шоу"
+      }
+    }
+  },
+  "pictures_refused_message": {
+    "en": "The API key is missing or wrong.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Der API-Schlüssel fehlt oder ist falsch."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "APIキーがないか、間違っています。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Ключ API отсутствует или неверен."
+      }
+    }
+  },
+  "pictures_refused_title": {
+    "en": "Stash refused the sign-in",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Stash hat die Anmeldung abgelehnt"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "Stashがサインインを拒否しました"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Stash отклонил вход"
       }
     }
   },
@@ -237,6 +611,142 @@
       }
     }
   },
+  "pictures_slideshow_from_here": {
+    "en": "Slideshow from here",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Diashow ab hier"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "ここからスライドショー"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Слайд-шоу отсюда"
+      }
+    }
+  },
+  "pictures_sort": {
+    "en": "Sort pictures",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Bilder sortieren"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "画像の並べ替え"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Сортировка изображений"
+      }
+    }
+  },
+  "pictures_sort_added": {
+    "en": "Date added",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Hinzugefügt am"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "追加日"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Дата добавления"
+      }
+    }
+  },
+  "pictures_sort_date": {
+    "en": "Date taken",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Aufnahmedatum"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "撮影日"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Дата съёмки"
+      }
+    }
+  },
+  "pictures_sort_random": {
+    "en": "Random",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Zufällig"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "ランダム"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Случайно"
+      }
+    }
+  },
+  "pictures_sort_rating": {
+    "en": "Rating",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Bewertung"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "評価"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Оценка"
+      }
+    }
+  },
+  "pictures_sort_size": {
+    "en": "File size",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Dateigröße"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "ファイルサイズ"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Размер файла"
+      }
+    }
+  },
+  "pictures_sort_title": {
+    "en": "Title",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Titel"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "タイトル"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Название"
+      }
+    }
+  },
   "pictures_stash_settings": {
     "en": "Stash settings",
     "translations": {
@@ -268,6 +778,57 @@
       "ru": {
         "state": "translated",
         "value": "Картинки"
+      }
+    }
+  },
+  "pictures_unreachable_message": {
+    "en": "Check that the server is running and that the headset is on the same network.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Prüfe, ob der Server läuft und das Headset im selben Netzwerk ist."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "サーバーが起動していて、ヘッドセットが同じネットワークにあることを確認してください。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Проверьте, что сервер запущен и гарнитура в той же сети."
+      }
+    }
+  },
+  "pictures_unreachable_title": {
+    "en": "Can’t reach the Stash server",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Stash-Server nicht erreichbar"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "Stashサーバーに接続できません"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Сервер Stash недоступен"
+      }
+    }
+  },
+  "pictures_view_ai3d": {
+    "en": "View in AI 3D",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "In KI-3D ansehen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "AI 3Dで表示"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Смотреть в AI 3D"
       }
     }
   }
