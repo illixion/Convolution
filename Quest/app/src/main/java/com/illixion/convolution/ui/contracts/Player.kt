@@ -157,7 +157,7 @@ data class PlayerUiState(
             skipTitle = now.skipTitle, info = PlaybackInfoUi.of(now),
             audio = audioTracksUi(now.audioTracks, now.audioIndex),
             subtitles = subtitleTracksUi(now.subtitles, now.subtitleIndex),
-            qualities = qualitiesUi(if (now.autoQuality) StreamQuality.Auto else now.quality),
+            qualities = qualitiesUi(if (now.autoQuality) StreamQuality.Auto else now.quality, now.levels),
             ai3d = ai3dUi(now.ai3d, wanted = false), chapters = now.chapters, proposal = now.proposal,
             events = now.events, error = now.error, stereo = now.stereo, offline = now.offline,
         )

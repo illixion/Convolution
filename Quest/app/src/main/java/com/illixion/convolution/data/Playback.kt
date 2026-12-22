@@ -152,6 +152,11 @@ data class StreamInfo(
     val notes: List<PlaybackNote> = emptyList(),
     val video: VideoStreamInfo? = null,
     val audio: AudioStreamInfo? = null,
+    /**
+     * The track that would have played, when converting it would have cost
+     * quality and an object-audio track the headset decodes plays instead.
+     */
+    val substitutedAudio: Int? = null,
 ) {
     /** What the server converts, in codec names: "DTS-HD MA 6ch → FLAC 6ch". Null when nothing is. */
     fun conversions(): String? {
@@ -195,6 +200,7 @@ data class StreamInfo(
                         it.int("channels") ?: 2, it.bool("converted") ?: false, it.string("targetCodec"),
                         it.int("targetChannels"))
                 },
+                substitutedAudio = json.int("substitutedAudio"),
             )
         }
     }
@@ -296,6 +302,17 @@ data class SourceVideo(
 /** What one quality level would do with a title. */
 data class LevelPlan(val quality: StreamQuality, val stream: StreamInfo)
 
+/** The "levels" of a plan or a title's facts. */
+internal fun levelPlans(json: JsonObject): List<LevelPlan> =
+    json.objects("levels").map { LevelPlan(StreamQuality.of(it.string("quality")), StreamInfo.from(it)) }
+
+/** What the plan says is being sent now. */
+fun currentStream(plan: String): StreamInfo? = parseObject(plan)?.obj("streaming")?.let(StreamInfo::from)
+
+/** What the plan says [quality] would send. */
+fun predictedStream(plan: String, quality: String): StreamInfo? =
+    parseObject(plan)?.let { json -> levelPlans(json).firstOrNull { it.quality.wire == quality }?.stream }
+
 /** A title before it is played: what the file is, and how it would reach this headset. */
 data class MediaInfo(
     val itemId: String,
@@ -328,7 +345,7 @@ data class MediaInfo(
             subtitles = json.objects("subtitles").map(SubtitleTrack::from),
             chapters = json.objects("chapters").map(Chapter::from),
             stream = StreamInfo.from(json.obj("streaming")),
-            levels = json.objects("levels").map { LevelPlan(StreamQuality.of(it.string("quality")), StreamInfo.from(it)) },
+            levels = levelPlans(json),
             spatialVideo = json.bool("spatialVideo") ?: false,
         )
     }
@@ -386,6 +403,11 @@ data class QualityEvent(
     val applied: Boolean,
     /** SystemClock.elapsedRealtime at the change. */
     val atMillis: Long,
+    /**
+     * What [to] sends: what it costs, in its notes. For a change applied, the
+     * stream the server gave; for a proposal, the plan's prediction.
+     */
+    val stream: StreamInfo? = null,
 )
 
 enum class PlaybackErrorKind { Network, Container, AudioDecoder, VideoDecoder, Other }

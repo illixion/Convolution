@@ -539,6 +539,8 @@ class LibraryStore(
             put("audioLanguage", preferences.audioLanguage)
             put("subtitleLanguage", preferences.subtitleLanguage)
             burned?.let { put("burnSubtitleIndex", it) }
+            // A track the person picked stays; a preselected one the planner may better.
+            put("audioChosen", audioIndex != null)
         })
         return PlaybackPlan.from(json, title(item, reply.string("name")))
     }

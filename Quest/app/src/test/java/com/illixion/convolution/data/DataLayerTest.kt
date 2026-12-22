@@ -396,6 +396,35 @@ class DataLayerTest {
         assertFalse(report.getValue("containers").toString().contains("m2ts"))
     }
 
+    @Test fun aDolbyDigitalDecoderTakesFivePointOne() {
+        val report = deviceCapabilities(listOf(
+            DecoderInfo("audio/ac3", hardware = false),
+            DecoderInfo("audio/eac3-joc", hardware = false, maxChannels = 2),
+        ), hdrDisplay = false)
+        val audio = report.getValue("audio").jsonArray.associate { it.jsonObject.text("codec") to it.jsonObject.text("maxChannels") }
+        assertEquals(mapOf("ac3" to "6", "eac3" to "6", "pcm" to "8"), audio)
+    }
+
+    @Test fun aPlanSaysWhatEachLevelCosts() {
+        val plan = playbackReply {
+            put("itemID", "film")
+            putJsonObject("streaming") { put("method", "directPlay"); put("substitutedAudio", 1) }
+            putJsonArray("levels") {
+                addJsonObject {
+                    put("quality", "mbps4"); put("method", "videoTranscode")
+                    putJsonArray("notes") { add("audio_lossy") }
+                }
+            }
+        }
+        val text = plan.toString()
+        assertEquals(listOf(PlaybackNote.AudioLossy), predictedStream(text, "mbps4")?.notes)
+        assertNull(predictedStream(text, "mbps10"))
+        assertEquals(1, currentStream(text)?.substitutedAudio)
+        NowPlaying.publish(text, 0.0, 1.0, false, false, 1f, -1, null, emptyList(), null, null)
+        assertEquals(listOf(StreamQuality.of("mbps4")), NowPlaying.state.value!!.levels.map { it.quality })
+        NowPlaying.clear()
+    }
+
     @Test fun errorsRecoverOnlyWithoutLoss() {
         assertEquals(PlaybackErrorKind.Container, playbackErrorKind(3001, false))
         assertEquals(PlaybackErrorKind.AudioDecoder, playbackErrorKind(4003, true))

@@ -70,7 +70,11 @@ fun deviceCapabilities(decoders: List<DecoderInfo>, hdrDisplay: Boolean): JsonOb
         val channels = sortedMapOf("pcm" to 8)  // Media3 plays PCM without a decoder.
         decoders.forEach { decoder ->
             AUDIO_CODECS[decoder.mime.lowercase()]?.forEach { codec ->
-                channels[codec] = maxOf(channels[codec] ?: 0, decoder.maxChannels)
+                // A Dolby Digital decoder takes 5.1 whatever it reports: the
+                // format is 5.1. Quest 3 gives six channels from it (and twelve
+                // from an object-audio E-AC-3 track), measured 2026-12.
+                val count = if (codec == "ac3" || codec == "eac3") maxOf(decoder.maxChannels, 6) else decoder.maxChannels
+                channels[codec] = maxOf(channels[codec] ?: 0, count)
             }
         }
         channels.forEach { (codec, maximum) -> addJsonObject { put("codec", codec); put("maxChannels", maximum) } }
