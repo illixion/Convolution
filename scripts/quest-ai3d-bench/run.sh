@@ -44,7 +44,7 @@ if [ "$quick" = 1 ]; then
   resolutions=1080p; rates=24,60; depths=392x224; seconds=8
   [ ${#sustains[@]} -gt 0 ] || sustains=("1080p:30:2:392x224:2")
 fi
-[ ${#sustains[@]} -gt 0 ] || sustains=("1080p:24:1:392x224:10" "1080p:30:2:392x224:20" "2160p:24:2:392x224:10")
+[ ${#sustains[@]} -gt 0 ] || sustains=("1080p:30:2:392x224:30" "2160p:24:2:392x224:10" "1080p:24:1:280x154:10:low:source:50")
 has() { case ",$phases," in *",$1,"*) return 0 ;; *) return 1 ;; esac; }
 
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
@@ -123,7 +123,7 @@ results="$out/results/$stamp.jsonl"; notes="$out/results/$stamp.notes.jsonl"; lo
 : >"$results"; : >"$notes"
 n=0
 sample() { # one line of GPU clock, GPU load, SoC temperature and mount state
-  q shell 'echo "$(cat /sys/class/kgsl/kgsl-3d0/gpuclk 2>/dev/null) $(cat /sys/class/kgsl/kgsl-3d0/gpu_busy_percentage 2>/dev/null | tr -d " %") $(dumpsys thermalservice 2>/dev/null | grep soc-usr | awk "NR==1" | sed "s/.*mValue=\\([0-9.]*\\).*/\\1/") $(dumpsys vrpowermanager 2>/dev/null | grep "^State:" | awk "NR==1" | sed "s/State: //")"' </dev/null | tr -d '\r'
+  q shell 'echo "$(cat /sys/class/kgsl/kgsl-3d0/gpuclk 2>/dev/null) $(cat /sys/class/kgsl/kgsl-3d0/gpu_busy_percentage 2>/dev/null | tr -d " %") $(dumpsys thermalservice 2>/dev/null | sed -n "/Current temperatures from HAL/,/cooling/p" | grep soc-usr | awk "NR==1" | sed "s/.*mValue=\\([0-9.]*\\).*/\\1/") $(dumpsys vrpowermanager 2>/dev/null | grep "^State:" | awk "NR==1" | sed "s/State: //")"' </dev/null | tr -d '\r'
 }
 run_one() { # tag limit-seconds key=value...
   local tag="$1" limit="$2"; shift 2
@@ -136,8 +136,10 @@ run_one() { # tag limit-seconds key=value...
   q shell am force-stop "$pkg" </dev/null
   since="$(q shell date '+%m-%d\ %H:%M:%S.000' </dev/null | tr -d '\r')"
   q shell "am start -W -n $pkg/.MainActivity --es run $id$extras" </dev/null >/dev/null
+  local every=3
+  [ "$limit" -le 180 ] || every=10
   while :; do
-    sleep 3; waited=$((waited + 3))
+    sleep "$every"; waited=$((waited + every))
     line="$(sample || true)"
     read -r clock busy temp state <<<"$line" || true
     printf '{"run":"%s","gpu_mhz":%s,"gpu_busy":%s,"soc_c":%s,"mount":"%s"}\n' "$id" \

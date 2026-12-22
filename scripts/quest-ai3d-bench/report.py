@@ -7,14 +7,17 @@ Chain columns. "maps/s": depth maps made per second. "ready p99": from a decoded
 its texture to its depth map being ready; a player needs that much lead for a frame to show its own
 map. "current": share of frames that get depth which were drawn with their own map. "stale": frames
 drawn with a map two or more frames old (or none), at the run's lead (the decoder handing a frame over
-that long before its display time; Media3 gives 50 ms); "stale @50" is the same maps' delays replayed
-at a 50 ms lead. "lead needed": the shortest of 50, 75, 100, 150 ms at which
-the replayed delays leave 1 % stale or less. "late": eyes finished more than one 72 Hz refresh
-after the display time. "skip": frames never drawn. A configuration holds ("yes") with stale <= 1 %,
-late <= 1 %, skipped <= 0.5 % and decoder-late <= 1 %; "marginal" within 5 / 5 / 2 %.
+that long before its display time; Media3 gives 50 ms); "lead needed": the shortest of 50, 75, 100, 150 ms at which
+the replayed delays leave 1 % stale or less. "draw p99": from issuing the warp (at the display time)
+until the GPU has finished both eyes; a player issues that much early. "skip": frames never drawn.
+A configuration holds ("yes") with stale <= 1 %, skipped <= 0.5 %, decoder-late <= 1 % and draw p99
+within two 72 Hz refreshes (27.8 ms); "marginal" within 5 %, 2 %, 5 % and three refreshes.
 """
 import json
 import sys
+
+
+REFRESH_MS = 1000 / 72
 
 
 def rows_of(path):
@@ -42,10 +45,11 @@ def verdict(row):
         return 'error'
     if not row.get('finished', True):
         return 'no'
-    stale, late, skip, behind = (row.get(k, 0) for k in ('stale_pct', 'late_pct', 'skip_pct', 'decode_late_pct'))
-    if stale <= 1 and late <= 1 and skip <= 0.5 and behind <= 1:
+    stale, skip, behind = (row.get(k, 0) for k in ('stale_pct', 'skip_pct', 'decode_late_pct'))
+    draw = row.get('done_ms_p99', 0)
+    if stale <= 1 and skip <= 0.5 and behind <= 1 and draw <= 2 * REFRESH_MS:
         return 'yes'
-    if stale <= 5 and late <= 5 and skip <= 2 and behind <= 5:
+    if stale <= 5 and skip <= 2 and behind <= 5 and draw <= 3 * REFRESH_MS:
         return 'marginal'
     return 'no'
 
@@ -72,7 +76,7 @@ def line(results, run):
             print(f"   decode {row['res']} {row['clip_fps']}: {fmt(row['max_fps'])} fps max, {row['decoder']}")
         elif kind == 'chain':
             print(f"   {verdict(row):8} maps/s {fmt(row.get('maps_per_s'))} ready p99 {fmt(row.get('ready_ms_p99'), 0)} ms "
-                  f"current {fmt(row.get('current_pct'), 0)}% stale {fmt(row.get('stale_pct'))}% (lead needed {'-' if row.get('depth') == 'none' else lead_needed(row)}) late {fmt(row.get('late_pct'))}% "
+                  f"current {fmt(row.get('current_pct'), 0)}% stale {fmt(row.get('stale_pct'))}% (lead needed {'-' if row.get('depth') == 'none' else lead_needed(row)}) draw p99 {fmt(row.get('done_ms_p99'), 0)} ms "
                   f"skip {fmt(row.get('skip_pct'))}% warp {fmt(row.get('warp_gpu_ms_p50'))} ms headroom {fmt(row.get('headroom'), 2)} "
                   f"window={row.get('window')} awake={row.get('interactive')}")
 
@@ -137,22 +141,30 @@ def report(results_path, notes_path):
                          r['depth'], r['eye'], verdict(r), fmt(r.get('maps_per_s')), fmt(r.get('infer_ms_p50'), 0),
                          fmt(r.get('ready_ms_p99'), 0), '-' if r['depth'] == 'none' else fmt(r.get('current_pct'), 0),
                          '-' if r['depth'] == 'none' else fmt(r.get('stale_pct')),
-                         '-' if r['depth'] == 'none' else lead_needed(r), fmt(r.get('late_pct')), fmt(r.get('skip_pct')),
-                         fmt(r.get('warp_gpu_ms_p50')), mhz, busy, fmt(r.get('headroom'), 2), mount])
+                         '-' if r['depth'] == 'none' else lead_needed(r), fmt(r.get('done_ms_p99'), 0), fmt(r.get('skip_pct')),
+                         mhz, busy, fmt(r.get('headroom'), 2), mount])
         table(['source', 'fps', 'depth for', 'input', 'eye', 'holds', 'maps/s', 'infer p50', 'ready p99', 'current %',
-               'stale %', 'lead needed', 'late %', 'skip %', 'warp ms', 'GPU MHz', 'GPU %', 'headroom', 'headset'], body)
+               'stale %', 'lead needed', 'draw p99', 'skip %', 'GPU MHz', 'GPU %', 'headroom', 'headset'], body)
 
     chain_table('Paced chain: each eye at the source size', 'matrix')
     chain_table('Paced chain: each eye capped at 1080 lines', 'eyecap')
     chain_table('Sustained runs (whole run)', 'sustain')
 
-    windows = [r for r in rows if r.get('kind') == 'chain_window' and tags.get(r['run'], {}).get('tag') == 'sustain']
+    windows = []
+    per_run = {}
+    for r in rows:
+        if r.get('kind') == 'chain_window' and tags.get(r['run'], {}).get('tag') == 'sustain':
+            per_run.setdefault(r['run'], []).append(r)
+    for found in per_run.values():
+        # about twelve rows a run, the last one always
+        step = max(1, len(found) // 12)
+        windows += found[::step] + ([found[-1]] if (len(found) - 1) % step else [])
     if windows:
-        print('### Sustained runs, every 10 s\n')
-        table(['run', 't s', 'maps/s', 'infer p50', 'stale %', 'late %', 'warp ms', 'thermal', 'headroom', 'battery C'],
+        print('### Sustained runs over time (10 s windows)\n')
+        table(['run', 't s', 'maps/s', 'infer p50', 'stale %', 'draw p99', 'skip %', 'thermal', 'headroom', 'battery C'],
               [[f"{r['res']}{r['fps']} {'every' if r['every'] == 1 else 'every other'} {r['depth']}", str(r['t_s']),
-                fmt(r.get('maps_per_s')), fmt(r.get('infer_ms_p50'), 0), fmt(r.get('stale_pct')), fmt(r.get('late_pct')),
-                fmt(r.get('warp_gpu_ms_p50')), str(r.get('thermal_status')), fmt(r.get('headroom'), 2), fmt(r.get('battery_c'))]
+                fmt(r.get('maps_per_s')), fmt(r.get('infer_ms_p50'), 0), fmt(r.get('stale_pct')), fmt(r.get('done_ms_p99'), 0),
+                fmt(r.get('skip_pct')), str(r.get('thermal_status')), fmt(r.get('headroom'), 2), fmt(r.get('battery_c'))]
                for r in windows])
     if errors:
         print('### Errors\n')
