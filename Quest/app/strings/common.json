@@ -1784,6 +1784,380 @@
       }
     }
   },
+  "common_sound_as_file": {
+    "en": "As in the file: {sound}",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Wie in der Datei: {sound}"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "ファイルのまま：{sound}"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Как в файле: {sound}"
+      }
+    }
+  },
+  "common_sound_automatic": {
+    "en": "Automatic",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Automatisch"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "自動"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Авто"
+      }
+    }
+  },
+  "common_sound_automatic_summary": {
+    "en": "The title’s own track, converted losslessly if needed",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Die Tonspur des Titels, bei Bedarf verlustfrei gewandelt"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "作品の音声。必要なら劣化なしで変換します"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Дорожка файла; при необходимости без потерь"
+      }
+    }
+  },
+  "common_sound_compressed": {
+    "en": "Compressed",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Komprimiert"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "圧縮"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Сжатый"
+      }
+    }
+  },
+  "common_sound_compressed_summary": {
+    "en": "A smaller, lossy version",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Eine kleinere, verlustbehaftete Fassung"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "容量を抑えた非可逆版"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Меньший вариант с потерями"
+      }
+    }
+  },
+  "common_sound_converted": {
+    "en": "Converted to {sound}",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Umgewandelt in {sound}"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "{sound}に変換"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Преобразуется в {sound}"
+      }
+    }
+  },
+  "common_sound_fallback": {
+    "en": "{reason}. The title’s own sound plays instead.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "{reason}. Stattdessen läuft der Ton des Titels."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "{reason}。代わりに作品の音声を再生します。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "{reason}. Вместо этого играет звук самого файла."
+      }
+    }
+  },
+  "common_sound_format": {
+    "en": "Sound format",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Tonformat"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "音声形式"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Формат звука"
+      }
+    }
+  },
+  "common_sound_lossless": {
+    "en": "Lossless",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Verlustfrei"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "ロスレス"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Без потерь"
+      }
+    }
+  },
+  "common_sound_lossless_summary": {
+    "en": "Nothing lost from the source",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Ohne Verlust gegenüber der Quelle"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "元の音質から何も失われません"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Без потерь по сравнению с источником"
+      }
+    }
+  },
+  "common_sound_object_summary": {
+    "en": "Sound objects placed around you",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Klangobjekte rund um dich platziert"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "音声オブジェクトを周囲に配置します"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Звуковые объекты размещаются вокруг вас"
+      }
+    }
+  },
+  "common_sound_offline": {
+    "en": "A downloaded copy plays its sound as it is.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Eine heruntergeladene Kopie spielt ihren Ton unverändert."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "ダウンロードしたコピーは音声をそのまま再生します。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Скачанная копия воспроизводит звук без изменений."
+      }
+    }
+  },
+  "common_sound_reason_decoder": {
+    "en": "This headset has no decoder for it",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Dieses Headset hat keinen passenden Decoder"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "このヘッドセットには対応するデコーダーがありません"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "На шлеме нет подходящего декодера"
+      }
+    }
+  },
+  "common_sound_reason_lossy": {
+    "en": "This title has no lossless sound",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Dieser Titel hat keinen verlustfreien Ton"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "この作品にはロスレス音声がありません"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "В этом фильме нет звука без потерь"
+      }
+    }
+  },
+  "common_sound_reason_network": {
+    "en": "The connection is too slow for it",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Die Verbindung ist dafür zu langsam"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "接続が遅すぎます"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Соединение для этого слишком медленное"
+      }
+    }
+  },
+  "common_sound_reason_no_objects": {
+    "en": "This title has no object audio",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Dieser Titel hat keinen objektbasierten Ton"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "この作品にはオブジェクトオーディオがありません"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "В этом фильме нет объектного звука"
+      }
+    }
+  },
+  "common_sound_reason_no_renderer": {
+    "en": "This headset can’t render object audio yet",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Dieses Headset kann noch keinen objektbasierten Ton wiedergeben"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "このヘッドセットはまだオブジェクトオーディオを再生できません"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Этот шлем пока не воспроизводит объектный звук"
+      }
+    }
+  },
+  "common_sound_reason_other": {
+    "en": "Not available for this title",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Für diesen Titel nicht verfügbar"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "この作品では利用できません"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Недоступно для этого фильма"
+      }
+    }
+  },
+  "common_sound_reason_stereo": {
+    "en": "This title’s sound has fewer than 6 channels",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Der Ton dieses Titels hat weniger als 6 Kanäle"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "この作品の音声は6チャンネル未満です"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "В звуке этого фильма меньше 6 каналов"
+      }
+    }
+  },
+  "common_sound_reason_track": {
+    "en": "The track you picked can’t do this; another one can",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Die gewählte Tonspur kann das nicht, eine andere schon"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "選択した音声トラックでは対応できません。別のトラックは対応しています"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Выбранная дорожка этого не позволяет, но другая позволяет"
+      }
+    }
+  },
+  "common_sound_surround": {
+    "en": "Surround (5.1)",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Surround (5.1)"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "サラウンド（5.1）"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Объёмный (5.1)"
+      }
+    }
+  },
+  "common_sound_surround_summary": {
+    "en": "Plain 5.1 channels",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Einfaches 5.1"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "通常の5.1チャンネル"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Обычные 5.1-канальные звуки"
+      }
+    }
+  },
   "common_speed": {
     "en": "Speed",
     "translations": {

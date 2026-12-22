@@ -6,9 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -33,19 +30,16 @@ import com.illixion.convolution.coordinatorBaseUrl
 import com.illixion.convolution.pairTarget
 import com.illixion.convolution.ui.components.FormField
 import com.illixion.convolution.ui.components.SecureFormField
-import com.illixion.convolution.ui.components.SettingSwitchRow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import metavrx.uiset.compose.Surface
-import com.illixion.convolution.ui.theme.panelColors
 import metavrx.uiset.compose.Text
 import metavrx.uiset.compose.button.ButtonStyle
 import metavrx.uiset.compose.button.LabelButton
 import metavrx.uiset.compose.theme.UiSetTheme
 
 /**
- * Settings → Analysis computer: pair with a Vergence coordinator (the desktop
+ * The analysis computer card of the AI features section: pair with a Vergence coordinator (the desktop
  * app or the home server's `vergenced`) by its six-digit code, or paste its
  * address and a token as the Vision Pro's Analysis Server section takes
  * them. Smooth Motion for 3D titles reads the fields it prepares.
@@ -56,9 +50,6 @@ fun AnalysisSettingsSection() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var summary by remember { mutableStateOf(AnalysisSettings.summary(context)) }
-    var smooth by remember { mutableStateOf(AnalysisSettings.smoothMotion(context)) }
-    var hdr by remember { mutableStateOf(AnalysisSettings.aiHdr(context)) }
-    val hdrDisplay = remember { AnalysisSettings.displayIsHdr(context) }
     var found by remember { mutableStateOf<List<CoordinatorDiscovery.Found>>(emptyList()) }
     var searching by remember { mutableStateOf(false) }
     var code by remember { mutableStateOf<Pair<String, String>?>(null) }
@@ -89,19 +80,8 @@ fun AnalysisSettingsSection() {
     }
 
     val secondary = UiSetTheme.colorScheme.surface.content.secondary
-    Surface(Modifier.fillMaxWidth().testTag("settings-analysis"), colors = panelColors(),
-        shape = RoundedCornerShape(16.dp)) {
-    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(stringResource(R.string.settings_analysis_title), style = UiSetTheme.typography.label)
-        Text(summary ?: stringResource(R.string.settings_analysis_intro), style = UiSetTheme.typography.bodySmall,
-            color = secondary)
-        SettingSwitchRow(stringResource(R.string.settings_smooth_motion), smooth,
-            { smooth = it; AnalysisSettings.setSmoothMotion(context, it) },
-            summary = stringResource(R.string.settings_smooth_motion_summary))
-        SettingSwitchRow(stringResource(R.string.settings_ai_hdr), hdr && hdrDisplay,
-            { hdr = it; AnalysisSettings.setAiHdr(context, it) },
-            summary = stringResource(if (hdrDisplay) R.string.settings_ai_hdr_summary else R.string.settings_ai_hdr_no_display),
-            enabled = hdrDisplay)
+    SettingsCard(stringResource(R.string.settings_analysis_title), Modifier.testTag("settings-analysis")) {
+        Note(summary ?: stringResource(R.string.settings_analysis_intro))
         code?.let { (digits, host) ->
             Text(digits, style = UiSetTheme.typography.display.copy(fontFamily = FontFamily.Monospace))
             Text(stringResource(R.string.settings_analysis_same_code, host), style = UiSetTheme.typography.bodySmall)
@@ -177,6 +157,5 @@ fun AnalysisSettingsSection() {
                 })
         }
         if (message.isNotEmpty()) Text(message, style = UiSetTheme.typography.bodySmall, color = secondary)
-    }
     }
 }

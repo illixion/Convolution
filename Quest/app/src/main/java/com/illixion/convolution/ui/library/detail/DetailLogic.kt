@@ -1,5 +1,6 @@
 package com.illixion.convolution.ui.library.detail
 
+import com.illixion.convolution.data.AudioFormat
 import com.illixion.convolution.data.AudioTrack
 import com.illixion.convolution.data.DownloadEntry
 import com.illixion.convolution.data.DownloadStatus
@@ -29,6 +30,7 @@ data class DetailChoices(
     /** -1 is Off. */
     val subtitleIndex: Int? = null,
     val quality: StreamQuality? = null,
+    val audioFormat: AudioFormat? = null,
 )
 
 /** The subtitle track the page shows as selected: the choice, else the preferred language; -1 is none. */
@@ -55,7 +57,7 @@ fun detailPlayChoice(
         else selectedSubtitle(info.subtitles, preferredLanguage, choices.subtitleIndex)
     val burn = burnedSubtitle(info?.subtitles.orEmpty(), selected)
     return PlayChoice(
-        quality = choices.quality, audioIndex = choices.audioIndex,
+        quality = choices.quality, audioIndex = choices.audioIndex, audioFormat = choices.audioFormat,
         subtitleIndex = if (burn != null) -1 else selected, burnSubtitleIndex = burn,
         startOver = startOver, remember = false,
     )
@@ -63,7 +65,8 @@ fun detailPlayChoice(
 
 /** Whether Play would use the downloaded copy: nothing about the stream was changed. */
 fun playsFromDownload(download: DownloadEntry?, choices: DetailChoices, burned: Int?): Boolean =
-    download?.status == DownloadStatus.Ready && choices.quality == null && choices.audioIndex == null && burned == null
+    download?.status == DownloadStatus.Ready && choices.quality == null && choices.audioIndex == null &&
+        choices.audioFormat == null && burned == null
 
 /** The track that would play. */
 fun playingTrack(info: MediaInfo, chosen: Int?): AudioTrack? =

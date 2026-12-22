@@ -1,5 +1,6 @@
 package com.illixion.convolution.ui.contracts
 
+import com.illixion.convolution.data.AudioFormat
 import com.illixion.convolution.data.AudioTrack
 import com.illixion.convolution.data.AudioStreamInfo
 import com.illixion.convolution.data.Chapter
@@ -29,6 +30,8 @@ interface PlayerActions {
     fun seekBy(seconds: Int)
     fun setSpeed(speed: Float)
     fun selectAudio(index: Int)
+    /** The person's choice of sound format; it is remembered. */
+    fun selectAudioFormat(format: AudioFormat) {}
     /** -1 turns subtitles off; a picture track is burned in by the server. */
     fun selectSubtitle(index: Int)
     /** The person's choice; it is remembered. */

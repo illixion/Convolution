@@ -2,9 +2,8 @@ package com.illixion.convolution.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -24,6 +23,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.illixion.convolution.R
+import com.illixion.convolution.ui.components.ConfirmDialog
 import com.illixion.convolution.ui.components.FormField
 import com.illixion.convolution.ui.components.ProgressBar
 import com.illixion.convolution.ui.components.ScreenScaffold
@@ -31,13 +31,10 @@ import com.illixion.convolution.ui.components.SecureFormField
 import com.illixion.convolution.ui.contracts.AppContext
 import com.illixion.convolution.ui.contracts.Page
 import com.illixion.convolution.ui.theme.Layout
-import metavrx.uiset.compose.Text
 import metavrx.uiset.compose.button.ButtonStyle
 import metavrx.uiset.compose.button.LabelButton
-import metavrx.uiset.compose.theme.UiSetTheme
 
-/** The Stash server: the repository tries it and saves it only when it answers. */
-@OptIn(ExperimentalLayoutApi::class)
+/** A Stash server's address and key, saved only once the server has answered. */
 @Composable
 fun StashSetupRoute(app: AppContext) {
     val state by app.stash.stash.collectAsState()
@@ -45,9 +42,13 @@ fun StashSetupRoute(app: AppContext) {
     // Never saved: the key stays in memory only.
     var key by remember { mutableStateOf("") }
     var submitted by rememberSaveable { mutableStateOf(false) }
+    var removing by remember { mutableStateOf(false) }
+    val ready = server.isNotBlank() && !state.connecting
     val connect = {
-        submitted = true
-        app.stash.connect(server, key)
+        if (ready) {
+            submitted = true
+            app.stash.connect(server, key)
+        }
     }
     LaunchedEffect(submitted, state.connecting, state.connectError, state.server) {
         if (submitted && !state.connecting && state.connectError == null && state.server != null) {
@@ -57,31 +58,41 @@ fun StashSetupRoute(app: AppContext) {
     }
     ScreenScaffold(stringResource(R.string.settings_stash_title), tag = "stash-setup-screen",
         onBack = { app.navigation.back() }) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Layout.gutter)
-            .widthIn(max = 560.dp).align(Alignment.TopCenter), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            state.server?.let {
-                Text(stringResource(R.string.settings_stash_connected, it), style = UiSetTheme.typography.bodySmall)
-            }
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Layout.gutter,
+            vertical = 8.dp).widthIn(max = 560.dp).align(Alignment.TopCenter),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            state.server?.let { Note(stringResource(R.string.settings_stash_connected, it)) }
             FormField(server, { server = it }, stringResource(R.string.settings_stash_url),
-                keyboardType = KeyboardType.Uri, tag = "stash-server")
+                keyboardType = KeyboardType.Uri, supportingText = stringResource(R.string.settings_stash_url_example),
+                tag = "stash-server")
             SecureFormField(key, { key = it }, stringResource(R.string.settings_stash_key), onSubmit = connect,
                 tag = "stash-key")
-            if (state.connecting) ProgressBar(null, Modifier.fillMaxSize())
-            state.connectError?.let {
-                Text(it.message, color = UiSetTheme.colorScheme.negative.content,
-                    style = UiSetTheme.typography.bodySmall)
+            state.connectError?.let { Problem(stashProblemText(it.code), Modifier.testTag("stash-error")) }
+            if (state.connecting) {
+                ProgressBar(null, Modifier.fillMaxWidth())
+                Note(stringResource(R.string.settings_stash_checking))
             }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                LabelButton(label = stringResource(R.string.settings_stash_connect), enabled = !state.connecting,
+            Actions {
+                LabelButton(label = stringResource(R.string.settings_stash_test_save), enabled = ready,
                     modifier = Modifier.testTag("stash-connect"), onClick = connect)
                 LabelButton(label = stringResource(R.string.signin_receive_settings), style = ButtonStyle.Secondary,
                     onClick = { app.navigation.push(Page.DeviceSetup) })
                 if (state.server != null) LabelButton(label = stringResource(R.string.settings_stash_remove),
-                    style = ButtonStyle.Destructive, onClick = {
-                        app.stash.remove()
-                        app.navigation.back()
-                    })
+                    style = ButtonStyle.Secondary, modifier = Modifier.testTag("stash-remove"),
+                    onClick = { removing = true })
             }
         }
     }
+    if (removing) ConfirmDialog(
+        title = stringResource(R.string.settings_stash_remove_title),
+        message = stringResource(R.string.settings_stash_remove_message),
+        confirmLabel = stringResource(R.string.settings_stash_remove),
+        destructive = true,
+        onConfirm = {
+            removing = false
+            app.stash.remove()
+            app.navigation.back()
+        },
+        onDismiss = { removing = false },
+    )
 }

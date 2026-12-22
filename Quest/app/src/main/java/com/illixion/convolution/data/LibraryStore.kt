@@ -63,9 +63,10 @@ interface LibraryApi {
     fun loadMoreCollection(collectionId: String)
     /**
      * Fills library.details[id] with the file's facts and refreshes the item.
-     * [audioIndex] and [burnSubtitleIndex] predict the stream for those choices.
+     * [audioIndex], [burnSubtitleIndex] and [audioFormat] predict the stream for those choices.
      */
-    fun openDetail(itemId: String, audioIndex: Int? = null, burnSubtitleIndex: Int? = null)
+    fun openDetail(itemId: String, audioIndex: Int? = null, burnSubtitleIndex: Int? = null,
+                   audioFormat: AudioFormat? = null)
 
     fun setFavorite(item: LibraryItem, favorite: Boolean)
     fun setPlayed(item: LibraryItem, played: Boolean)
@@ -74,10 +75,11 @@ interface LibraryApi {
      * Prepares a plan and publishes it in [playRequest]. A downloaded copy is
      * used when nothing about the stream was chosen. A series plays its next
      * episode. [quality] is remembered when given, unless [rememberQuality] is
-     * false (a choice for this play only).
+     * false (a choice for this play only). [audioFormat] is for this play.
      */
     fun play(item: LibraryItem, quality: StreamQuality? = null, audioIndex: Int? = null,
-             subtitleIndex: Int? = null, startOver: Boolean = false, rememberQuality: Boolean = true)
+             subtitleIndex: Int? = null, startOver: Boolean = false, rememberQuality: Boolean = true,
+             audioFormat: AudioFormat? = null)
     fun playRequestHandled()
     /** The plan as PlaybackSession opens it with this text subtitle track (-1 for none). */
     fun chooseSubtitle(plan: PlaybackPlan, index: Int): String
@@ -431,7 +433,7 @@ class LibraryStore(
         details[id]?.let { copy(details = details + (id to it.change())) } ?: this
     }
 
-    override fun openDetail(itemId: String, audioIndex: Int?, burnSubtitleIndex: Int?) {
+    override fun openDetail(itemId: String, audioIndex: Int?, burnSubtitleIndex: Int?, audioFormat: AudioFormat?) {
         if (access == null) return
         val known = libraryState.value.details[itemId]
         update {
@@ -446,7 +448,8 @@ class LibraryStore(
                 if (item.type == ItemType.Movie || item.type == ItemType.Episode || item.type == ItemType.Other) {
                     val preferences = settingsStore.current
                     val info = service.mediaInfo(access, itemId, preferences.quality, preferences.audioLanguage,
-                                                 audioIndex, burnSubtitleIndex, preferences.audioFormat)
+                                                 audioIndex, burnSubtitleIndex,
+                                                 audioFormat ?: preferences.audioFormat)
                     updateDetail(itemId) { copy(info = info, loading = false) }
                 } else {
                     updateDetail(itemId) { copy(loading = false) }
@@ -512,9 +515,11 @@ class LibraryStore(
     private fun visibleScope(): String? = access?.scope
 
     override fun play(item: LibraryItem, quality: StreamQuality?, audioIndex: Int?, subtitleIndex: Int?,
-                      startOver: Boolean, rememberQuality: Boolean) {
+                      startOver: Boolean, rememberQuality: Boolean, audioFormat: AudioFormat?) {
         val logicalId = UUID.randomUUID().toString()
-        if (quality == null && audioIndex == null && subtitleIndex == null) {
+        // A downloaded copy plays as it is, so a choice about the stream skips it.
+        val asIs = quality == null && audioIndex == null && subtitleIndex == null && audioFormat == null
+        if (asIs) {
             offline.plan(visibleScope(), item.id, startOver, logicalId)?.let {
                 playState.value = it
                 return
@@ -531,11 +536,9 @@ class LibraryStore(
             try {
                 val target = playable(access, item)
                     ?: throw CoreException("nothing_to_play", "There is nothing to play here.")
-                val downloaded = if (quality == null && audioIndex == null && subtitleIndex == null) {
-                    offline.plan(access.scope, target.id, startOver, logicalId)
-                } else null
+                val downloaded = if (asIs) offline.plan(access.scope, target.id, startOver, logicalId) else null
                 playState.value = downloaded ?: streamPlan(access, target, audioIndex, subtitleIndex, startOver, logicalId,
-                                                           quality ?: settingsStore.current.quality)
+                                                           quality ?: settingsStore.current.quality, audioFormat)
             } catch (e: CoreException) {
                 failed(e) { tell(Notice.Failed(Action.Playback, it)) }
             } finally {
@@ -554,10 +557,11 @@ class LibraryStore(
     }
 
     private suspend fun streamPlan(access: Access, item: LibraryItem, audioIndex: Int?, subtitleIndex: Int?,
-                                   startOver: Boolean, logicalId: String, quality: StreamQuality): PlaybackPlan {
+                                   startOver: Boolean, logicalId: String, quality: StreamQuality,
+                                   audioFormat: AudioFormat?): PlaybackPlan {
         val preferences = settingsStore.current
         val request = StreamRequest(quality, audioIndex, preferences.audioLanguage, subtitleIndex,
-                                    if (startOver) 0.0 else null, preferences.audioFormat)
+                                    if (startOver) 0.0 else null, audioFormat ?: preferences.audioFormat)
         val reply = service.playback(access, item.id, request)
         // Skip segments are a convenience: a server without them still plays.
         val segments = try { service.segments(access, item.id) } catch (e: CoreException) { JsonArray(emptyList()) }

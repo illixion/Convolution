@@ -1,5 +1,6 @@
 package com.illixion.convolution.ui.library.detail
 
+import com.illixion.convolution.data.AudioFormat
 import com.illixion.convolution.data.AudioStreamInfo
 import com.illixion.convolution.data.AudioTrack
 import com.illixion.convolution.data.DownloadEntry
@@ -84,6 +85,14 @@ class DetailLogicTest {
         assertFalse(playsFromDownload(ready, DetailChoices(audioIndex = 5), null))
         assertFalse(playsFromDownload(ready, DetailChoices(), 4))
         assertFalse(playsFromDownload(ready.copy(status = DownloadStatus.Running), DetailChoices(), null))
+    }
+
+    @Test fun aSoundFormatChosenOnThePageGoesToPlayAndSkipsTheCopy() {
+        val choices = DetailChoices(audioFormat = AudioFormat.Lossless)
+        assertEquals(AudioFormat.Lossless, detailPlayChoice(choices, info(), "eng").audioFormat)
+        assertNull(detailPlayChoice(DetailChoices(), info(), "eng").audioFormat)
+        val ready = DownloadEntry("s", LibraryItem("film", "Film", ItemType.Movie), DownloadStatus.Ready)
+        assertFalse(playsFromDownload(ready, choices, null))
     }
 
     @Test fun dolbyVisionSaysWhichPlainPictureItAlsoCarries() {

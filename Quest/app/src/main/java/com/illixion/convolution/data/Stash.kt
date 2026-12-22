@@ -136,6 +136,17 @@ class StashRepository(
         }
     }
 
+    /** Asks the saved server whether it answers; nothing changes either way. Null when it does. */
+    suspend fun check(): CoreError? {
+        val target = credential ?: return CoreError("invalid_address", "Enter a Stash server URL.")
+        return try {
+            request(target, "stashTest")
+            null
+        } catch (e: CoreException) {
+            e.toError()
+        }
+    }
+
     fun remove() {
         connectJob?.cancel()
         drop()

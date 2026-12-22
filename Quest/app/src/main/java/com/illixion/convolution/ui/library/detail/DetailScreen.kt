@@ -21,6 +21,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.illixion.convolution.R
+import com.illixion.convolution.data.AudioFormat
 import com.illixion.convolution.data.AuthState
 import com.illixion.convolution.data.DownloadEntry
 import com.illixion.convolution.data.DownloadStatus
@@ -37,6 +38,7 @@ import com.illixion.convolution.ui.components.channelsText
 import com.illixion.convolution.ui.components.clock
 import com.illixion.convolution.ui.components.methodText
 import com.illixion.convolution.ui.components.qualityText
+import com.illixion.convolution.ui.components.soundFormatName
 import com.illixion.convolution.ui.contracts.Ai3dReason
 import com.illixion.convolution.ui.contracts.Ai3dState
 import com.illixion.convolution.ui.contracts.Ai3dUi
@@ -64,14 +66,15 @@ fun DetailRoute(app: AppContext, itemId: String) {
     var audioIndex by rememberSaveable(itemId) { mutableStateOf<Int?>(null) }
     var subtitleIndex by rememberSaveable(itemId) { mutableStateOf<Int?>(null) }
     var quality by rememberSaveable(itemId) { mutableStateOf<StreamQuality?>(null) }
+    var audioFormat by rememberSaveable(itemId) { mutableStateOf<AudioFormat?>(null) }
     var usualAudio by rememberSaveable(itemId) { mutableStateOf<Int?>(null) }
     var panel by rememberSaveable(itemId) { mutableStateOf<Panel?>(null) }
 
     val detail = state.details[itemId]
     val info = detail?.info
     val burned = burnedSubtitle(info?.subtitles.orEmpty(), subtitleIndex)
-    LaunchedEffect(itemId, offline, audioIndex, burned) {
-        if (!offline) app.library.openDetail(itemId, audioIndex, burned)
+    LaunchedEffect(itemId, offline, audioIndex, burned, audioFormat) {
+        if (!offline) app.library.openDetail(itemId, audioIndex, burned, audioFormat)
     }
     LaunchedEffect(info?.audioIndex) { if (audioIndex == null) usualAudio = info?.audioIndex }
 
@@ -90,7 +93,8 @@ fun DetailRoute(app: AppContext, itemId: String) {
         return
     }
 
-    val choices = DetailChoices(audioIndex, subtitleIndex, quality)
+    val choices = DetailChoices(audioIndex, subtitleIndex, quality, audioFormat)
+    val shownFormat = audioFormat ?: settings.audioFormat
     val shownQuality = quality ?: settings.quality
     val fromDownload = playsFromDownload(download, choices, burned)
     val selected = info?.let { selectedSubtitle(it.subtitles, settings.subtitleLanguage, subtitleIndex) } ?: -1
@@ -140,10 +144,13 @@ fun DetailRoute(app: AppContext, itemId: String) {
                 if (info != null && !offline) {
                     if (info.audioTracks.isNotEmpty()) {
                         // "English 5.1"; a track with no language or title goes by its codec.
-                        val name = playingTrack(info, audioIndex)?.let {
+                        val track = playingTrack(info, audioIndex)?.let {
                             listOf(trackName(it.language, it.title, audioCodecLabel(it.codec, it.profile)),
                                 surroundLabel(it.layout, it.channels)).filter(String::isNotEmpty).joinToString(" ")
                         }.orEmpty()
+                        // A format that isn't the usual one is part of what Play will do.
+                        val name = if (shownFormat == AudioFormat.Automatic) track
+                            else "$track · ${soundFormatName(shownFormat)}"
                         ActionButton(stringResource(R.string.detail_audio_choice, name), null, "detail-audio",
                             { panel = Panel.Audio })
                     }
@@ -176,7 +183,8 @@ fun DetailRoute(app: AppContext, itemId: String) {
         }
         if (info == null && detail?.error != null && !offline) item("facts-failed") {
             ErrorRow(stringResource(R.string.detail_facts_failed), stringResource(R.string.common_try_again),
-                { app.library.openDetail(itemId, audioIndex, burned) }, Modifier.padding(horizontal = Layout.gutter))
+                { app.library.openDetail(itemId, audioIndex, burned, audioFormat) },
+                Modifier.padding(horizontal = Layout.gutter))
         }
         item("overview") { Overview(shown.overview) }
         item("similar") { MoreLikeThis(app, detail?.similar.orEmpty().filter { it.id != shown.id }) }
@@ -187,8 +195,11 @@ fun DetailRoute(app: AppContext, itemId: String) {
     if (open != null && info != null) {
         val close = { panel = null }
         when (open) {
-            Panel.Audio -> AudioPanel(info, audioIndex, { chosen ->
+            Panel.Audio -> AudioPanel(info, audioIndex, shownFormat, { chosen ->
                 audioIndex = chosen.takeIf { it != usualAudio }
+                close()
+            }, { chosen ->
+                audioFormat = chosen.takeIf { it != settings.audioFormat }
                 close()
             }, close)
             Panel.Subtitles -> SubtitlePanel(info, selected, { subtitleIndex = it; close() }, close)

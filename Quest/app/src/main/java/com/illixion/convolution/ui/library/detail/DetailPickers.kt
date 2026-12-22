@@ -9,11 +9,15 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.illixion.convolution.R
+import com.illixion.convolution.data.AudioFormat
 import com.illixion.convolution.data.MediaInfo
 import com.illixion.convolution.data.StreamInfo
 import com.illixion.convolution.data.StreamQuality
 import com.illixion.convolution.ui.components.OptionRow
+import com.illixion.convolution.ui.components.SectionHeader
 import com.illixion.convolution.ui.components.SidePanel
+import com.illixion.convolution.ui.components.SoundFormatPicker
+import com.illixion.convolution.ui.components.soundRows
 import com.illixion.convolution.ui.components.channelsText
 import com.illixion.convolution.ui.components.methodText
 import com.illixion.convolution.ui.components.noteText
@@ -23,9 +27,13 @@ import java.util.Locale
 import metavrx.uiset.compose.Text
 import metavrx.uiset.compose.theme.UiSetTheme
 
-/** The audio tracks: what each is, and what this headset does with it. */
+/**
+ * The audio tracks: what each is, and what this headset does with it. Below
+ * them, the kind of sound asked for, and why a kind isn't to be had.
+ */
 @Composable
-internal fun AudioPanel(info: MediaInfo, chosen: Int?, onSelect: (Int) -> Unit, onClose: () -> Unit) {
+internal fun AudioPanel(info: MediaInfo, chosen: Int?, format: AudioFormat, onSelect: (Int) -> Unit,
+                        onFormat: (AudioFormat) -> Unit, onClose: () -> Unit) {
     val playing = playingTrack(info, chosen)?.index
     SidePanel("detail-audio", stringResource(R.string.common_audio), onClose) {
         info.audioTracks.forEachIndexed { position, track ->
@@ -43,6 +51,8 @@ internal fun AudioPanel(info: MediaInfo, chosen: Int?, onSelect: (Int) -> Unit, 
                     stringResource(R.string.common_object_audio).takeIf { track.spatialFormat != null }),
                 onClick = { onSelect(track.index) }, modifier = Modifier.testTag("detail-audio-${track.index}"))
         }
+        SectionHeader(stringResource(R.string.common_sound_format))
+        SoundFormatPicker(soundRows(format, info.audioFormats, info.stream.audioFormatReason), onFormat, "detail-sound")
     }
 }
 

@@ -14,11 +14,14 @@ import com.illixion.convolution.data.AudioTrack
 import com.illixion.convolution.data.SubtitleSize
 import com.illixion.convolution.ui.components.OptionRow
 import com.illixion.convolution.ui.components.QualityPicker
+import com.illixion.convolution.ui.components.SectionHeader
 import com.illixion.convolution.ui.components.SegmentedRow
 import com.illixion.convolution.ui.components.SidePanel
+import com.illixion.convolution.ui.components.SoundFormatPicker
 import com.illixion.convolution.ui.components.SpeedPicker
 import com.illixion.convolution.ui.components.TrackPicker
 import com.illixion.convolution.ui.components.clock
+import com.illixion.convolution.ui.components.soundRows
 import com.illixion.convolution.ui.contracts.TrackUi
 import com.illixion.convolution.ui.contracts.audioTracksUi
 import com.illixion.convolution.ui.contracts.qualitiesUi
@@ -66,6 +69,12 @@ private fun ColumnScope.AudioPanel(state: PlayerViewState, callbacks: PlayerCall
     val tracks = audioTracksUi(now.audioTracks, now.audioIndex).map { it.copy(name = plainName(it.name)) }
     TrackPicker(tracks, callbacks.playback::selectAudio,
         extra = { ui -> now.audioTracks.firstOrNull { it.index == ui.index }?.let { audioDetails(it) } })
+    SectionHeader(stringResource(R.string.common_sound_format))
+    if (now.offline) Text(stringResource(R.string.common_sound_offline), style = UiSetTheme.typography.bodySmall)
+    else SoundFormatPicker(soundRows(now.audioFormat, now.audioFormats, now.stream.audioFormatReason), {
+        callbacks.playback.selectAudioFormat(it)
+        callbacks.closePanel()
+    }, "player-sound")
 }
 
 /** "48 kHz · 640 kbps · Default", and for objects, that they aren't rendered here. */

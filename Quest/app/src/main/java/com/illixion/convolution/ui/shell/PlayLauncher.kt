@@ -33,7 +33,7 @@ class PlayLauncher(private val context: Context, private val library: LibraryApi
     fun play(item: LibraryItem, choice: PlayChoice) {
         this.choice = choice
         library.play(item, choice.quality, choice.audioIndex, choice.burnSubtitleIndex,
-            choice.startOver || fixture?.startOver == true, choice.remember)
+            choice.startOver || fixture?.startOver == true, choice.remember, choice.audioFormat)
     }
 
     /** The library has a plan ready. */
@@ -60,7 +60,7 @@ class PlayLauncher(private val context: Context, private val library: LibraryApi
             // A picture track needs a stream with it drawn in.
             val item = library.library.value.find(plan.itemId) ?: LibraryItem(plan.itemId, plan.title, ItemType.Other)
             library.play(item, choice.quality, choice.audioIndex, subtitleIndex = index,
-                rememberQuality = choice.remember)
+                rememberQuality = choice.remember, audioFormat = choice.audioFormat)
         } else {
             open(plan, index)
         }

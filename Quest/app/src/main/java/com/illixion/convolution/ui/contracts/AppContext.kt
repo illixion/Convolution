@@ -1,5 +1,6 @@
 package com.illixion.convolution.ui.contracts
 
+import com.illixion.convolution.data.AudioFormat
 import com.illixion.convolution.data.LibraryApi
 import com.illixion.convolution.data.LibraryItem
 import com.illixion.convolution.data.StashRepository
@@ -24,6 +25,8 @@ interface AppContext {
 data class PlayChoice(
     val quality: StreamQuality? = null,
     val audioIndex: Int? = null,
+    /** The kind of sound asked for; null takes the setting. */
+    val audioFormat: AudioFormat? = null,
     /**
      * The text subtitle track to show, or -1 for none. Null asks, when the title
      * has any tracks to ask about, so a screen with its own picker sets this.

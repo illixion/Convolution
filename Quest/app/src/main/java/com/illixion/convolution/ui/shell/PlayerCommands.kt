@@ -1,6 +1,7 @@
 package com.illixion.convolution.ui.shell
 
 import com.illixion.convolution.PlaybackSession
+import com.illixion.convolution.data.AudioFormat
 import com.illixion.convolution.data.StreamQuality
 import com.illixion.convolution.ui.contracts.PlayerActions
 
@@ -14,6 +15,7 @@ class SessionPlayerActions(private val show: () -> Unit, private val showSpatial
     override fun seekBy(seconds: Int) { session?.seekVideo(seconds) }
     override fun setSpeed(speed: Float) { session?.setSpeed(speed) }
     override fun selectAudio(index: Int) { session?.selectAudio(index) }
+    override fun selectAudioFormat(format: AudioFormat) { session?.selectAudioFormat(format.wire) }
     override fun selectSubtitle(index: Int) { session?.selectSubtitle(index) }
     override fun selectQuality(quality: StreamQuality) { session?.selectQuality(quality.wire) }
     override fun acceptQualityProposal() { session?.acceptProposal() }

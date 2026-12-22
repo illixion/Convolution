@@ -41,6 +41,9 @@ object SignedImages {
 
     fun evictAll() = cache.evictAll()
 
+    /** What is held in memory, for Settings. */
+    val sizeBytes: Int get() = cache.size()
+
     /**
      * The image at [url], no larger than [maxSide]. Only the server's own
      * origin is asked, without following redirects, so the header never leaves it.
