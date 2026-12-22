@@ -17,6 +17,9 @@ for r in rows:
                   f"p50={f(r.get('p50_ms'))} p90={f(r.get('p90_ms'))} ms corr={f(r.get('corr'),5)} mae={f(r.get('mae_pct'),2)}% "
                   f"p99={f(r.get('p99_pct'),2)}% thermal={r.get('thermal_status')} headroom={f(r.get('headroom'),2)} "
                   f"awake={r.get('interactive')}")
+    elif r.get('kind') in ('build', 'negative'):
+        print(' '.join(f"{k}={f(r[k],6 if k == 'self_test' else 0)}" for k in
+              ('kind','skeleton','model','build_ms','bytes','load_ms','cached_load_ms','run_ms','self_test','thermal_status','battery_c','error') if k in r))
     elif r.get('kind', '').startswith('sustain'):
         keys = ['kind','model','t_s','maps','maps_per_s','p50_ms','p90_ms','max_ms','warp_frames','warp_p50_ms',
                 'warp_p95_ms','warp_late','thermal_status','headroom','battery_c','interactive','fps','load','warphz','priority']
