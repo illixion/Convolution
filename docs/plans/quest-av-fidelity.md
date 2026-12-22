@@ -1,14 +1,37 @@
 # Quest AV fidelity plan
 
-Status: research and plan only, written 2026-12-22 on branch `quest-av` (base `f965e3f2`). No app code
-changed. Nothing here was measured on a headset: every hardware claim is either cited or marked
-**unverified** with the probe that settles it (§9).
+Status: research and plan, written 2026-12-22 on branch `quest-av` (base `f965e3f2`). The audio, video and
+display probes were then run on one Quest 3 (2026-12-22; Horizon OS SDK 210, Android 14, SXR2230P, en-US).
+No app code changed. Quest 2 and 3S are not measured. What is still marked **unverified** needs the named
+probe (§9) or a person.
 
 Read with: `quest-parity-roadmap.md` (correctness and ownership work, still a prerequisite) and
 `quest-ai-3d.md` (AI 3D, the other foundational track; not covered here).
 
 Evidence labels: **Doc** = vendor or library documentation; **Source** = read in the code (ours or the
-library's); **Unverified** = needs the named probe.
+library's); **Measured** = on that Quest 3; **Unverified** = needs the named probe.
+
+## Measured on Quest 3: what changes the plan
+
+- **A converted title can run the headset out of memory.** `PlaybackSession` announces every conversion with a
+  `Toast`. On this headset the Horizon shell then mirrors the whole logical display for it (12384×8000,
+  because `settings get global display_size_forced` reads `240000,8000`; we didn't set that and don't know
+  what does), and GPU memory went from 0.8 to 4.4 GB within seconds. The OOM killer took the app both times;
+  once `audioserver` also crashed, once the Horizon shell restarted. With the toast replaced by a log line in a
+  test copy, GPU memory stayed at 0.9 GB and playback ran. Not tried with the installed app; a headset without
+  that display setting may not reproduce it. Fix first: show the message in the player's own UI (A1).
+- **TrueHD 7.1 stops after about 7 s.** The server converts it to 24-bit FLAC 7.1 and copies the video, but
+  `c2.android.flac.decoder` gets a 32,768-byte input buffer, some frames are about 34 KB, and ExoPlayer raises
+  `InsufficientCapacityException` (player error 1004). DTS-HD MA 5.1 → FLAC 5.1 plays. Fix: ask for a larger
+  `KEY_MAX_INPUT_SIZE` (A1).
+- "A TrueHD or DTS file plays silently" no longer holds: since `306ed6ab` the planner has the server convert it.
+- AC-3, E-AC-3 and E-AC-3 JOC have an OS decoder. JOC comes out as 12 channels (7.1.4). Whether Horizon places
+  the heights and follows the head needs ears.
+- Multichannel FLAC decodes bit exact (the plan assumed mono and stereo only).
+- The OS Dolby Vision decoder gave SDR in every configuration tried; the HEVC decoder gives a profile 8.1 base
+  layer as HDR10.
+- 96 and 100 Hz work from OpenXR although the runtime lists only 72/80/90/120. `Surface.setFrameRate` from a 2D
+  panel doesn't change the rate.
 
 ## 1. What "accurate reproduction" means on Quest
 
@@ -53,36 +76,49 @@ What cannot be promised on this hardware is in §8. Product copy should promise 
 
 ### 3.2 Video decoders
 
-| Codec | Quest 2 | Quest 3 / 3S | Evidence |
-|---|---|---|---|
-| H.264 8-bit, HEVC, VP9 | yes | yes | Doc: [media requirements][media-req] |
-| AV1 | no hardware decoder | yes | Doc: [media requirements][media-req], [browser video][browser] |
-| VP8 | unverified | not hardware decoded | Doc: [browser video][browser]; software decoder P1 |
-| HEVC Main10, VP9 profile 2 | unverified | unverified | P1 |
-| H.264 Hi10P | unverified, expect none | unverified, expect none | P1; server transcode |
-| MPEG-2, MPEG-4 ASP, VC-1 | unverified | unverified | P1; else server |
-| `video/dolby-vision` | unverified | unverified | Meta lists DV profiles 5 and 8 as optional for media apps and its own apps show DV, which does not show a third-party app can open the decoder. P1, P6 |
-| MV-HEVC (both eyes) | unverified | unverified | Meta prefers MV-HEVC for 3D; Media3 release notes mention no MV-HEVC support. P6 |
+| Codec | Quest 3 (**Measured**) | Quest 2 / 3S |
+|---|---|---|
+| H.264 Baseline, Main, High | `c2.qti.avc`, up to 8192, 16 instances | yes (Doc: [media requirements][media-req]) |
+| H.264 Hi10P | **no**: the decoder accepts the stream and outputs nothing (`findDecoderForFormat` is null, so check the profile) | unverified, expect none |
+| H.264 MVC | stalls after 2 of 48 frames; with NAL types 14, 15, 20 and 24 removed the base view decodes fully | unverified |
+| HEVC Main, Main10, HDR10, HDR10+ | `c2.qti.hevc`, up to 8192×8192; 8K Main10 decodes (speed not measured) | unverified |
+| VP9 profile 0 and 2 | hardware, up to 7680 | unverified |
+| AV1 8 and 10-bit | hardware, up to 8192 | Quest 2 no, 3S yes (Doc: [media requirements][media-req]) |
+| VP8, MPEG-4 ASP | software only (`c2.android.*`); 720p decodes | unverified |
+| MPEG-2 | no decoder | unverified |
+| VC-1 | no decoder listed | unverified |
+| `video/dolby-vision` | `c2.dolby.decoder.hevc`, profiles 5 and 8 (no 7, no AV1 DV). Output is BT.709 SDR for both; the vendor key `vendor.dolby.codec.transfer.value` set to `transfer.st2084` or `transfer.sdr.normal` changed nothing, `transfer.hlg` gave no frames on 8.1 | unverified |
+| DV 8.1 through `video/hevc` | BT.2020 PQ 10-bit (the HDR10 base layer) | unverified |
+| DV 5 through `video/hevc` | decodes, flagged BT.709; profile 5's IPT picture would show wrong colours, so don't route it here (not judged by eye) | — |
+| MV-HEVC (both eyes) | `c2.qti.mvhevc.decoder` (`video/x-mvhevc`, which is how the framework extractor labels an Apple spatial `.mov`) and `c2.qti.hevc` both return **one view** per access unit, also with `vendor.qti-ext-multi-view-hevc.value` 1 or 2. Media3 1.5.1 doesn't map the type | unverified |
+
+HEVC, VP9 and AV1 (and the Dolby decoder on 8.1) can output P010, and the surface dataspace carries PQ or HLG. A
+`KEY_COLOR_TRANSFER_REQUEST` for SDR is **refused** by the Qualcomm decoders, so tone mapping is ours.
 
 Meta adds that some codecs may be restricted by region, so the app must query `MediaCodecList` at run time
 and never assume a table.
 
 ### 3.3 Audio decoders
 
-- **Doc:** AC-3 (`audio/ac3`, 2D), E-AC-3 (`audio/eac3`) and E-AC-3 JOC (`audio/eac3-joc`) are listed as
-  supported; AC-4 is not ([Android audio on Horizon OS][meta-audio], [Horizon OS audio][meta-audio2]). A
-  developer reported finding no such decoder in `MediaCodec` on Quest 3 v78 with no answer
-  ([forum][forum]). **Unverified until P1.**
-- **Unverified:** whether JOC is rendered as head-tracked objects, or downmixed, by that decoder (P3). If it
-  renders, JOC films are object audio with no work at all. It never covers TrueHD or DTS:X.
-- DTS, DTS-HD, TrueHD: not listed by Meta or Android ([platform formats][android-formats]). Assume no
-  decoder (P1).
-- **Source:** Media3 extracts these tracks but has no decoder for them by itself. `DefaultTrackSelector`
-  skips a track no renderer supports, so a file whose only audio is TrueHD or DTS is expected to **play
-  silently with no error**. `PlaybackSession.java` checks nothing. This is the worst current fidelity bug. P2.
-- **Doc:** platform FLAC is only guaranteed mono/stereo, without dither for 24-bit
-  ([platform formats][android-formats]). Multichannel FLAC (and the object FLAC groups) needs our own
-  decoder or the Media3 `decoder_flac` (libFLAC) extension.
+**Measured** on Quest 3 (48 kHz output throughout):
+
+| Format | Decoder | What comes out |
+|---|---|---|
+| AC-3, E-AC-3 | `c2.dolby.eac3.decoder` (vendor) | 5.1 as 6 discrete channels |
+| E-AC-3 JOC | same | **12 channels, 7.1.4** (mask `0xB58FC`), also when declared as plain `audio/eac3`; `KEY_MAX_OUTPUT_CHANNEL_COUNT` 2, 6 or 8 downmixes |
+| AAC, Opus, Vorbis, PCM | `c2.android.*` | 8 channels advertised; AAC and Opus 5.1 and 7.1 decode discrete; Opus comes out in Vorbis order (Media3 remaps it) |
+| FLAC | `c2.android.flac.decoder` | 5.1 and 7.1, 16 and 24-bit, **bit exact** against ffmpeg (float output keeps 24-bit) |
+| TrueHD, DTS, DTS-HD MA, DTS:X | **none** | server, or FFmpeg |
+| ALAC | none | server, or an extension |
+
+- Meta's listing of AC-3/E-AC-3 ([Android audio on Horizon OS][meta-audio], [Horizon OS audio][meta-audio2])
+  holds on this unit; a developer's report of no decoder on v78 ([forum][forum]) did not reproduce.
+- **Unverified:** whether JOC's heights are rendered head tracked or folded down by the system (P3). It never
+  covers TrueHD or DTS:X.
+- The platform's `MediaExtractor` hands FLAC files to the app already decoded to 16-bit; Media3 uses its own
+  extractor.
+- **Measured:** the current app has the server convert a track the headset can't decode (video copied) and
+  says so. See the two failures above.
 - **Media3 FFmpeg extension** ([module README][ffmpeg-ext]): not on Maven, built by us; decoders include
   `vorbis opus flac alac pcm mp3 aac ac3 eac3 dca (DTS, DTS-HD) truehd mlp`. Wrapper is Apache-2.0, FFmpeg
   is LGPL 2.1+ when built as ours is (no `--enable-gpl`). Its **video** renderer is a stub (**Source:**
@@ -106,33 +142,41 @@ LGPL FriBidi), libplacebo (LGPL 2.1) as a tone-mapping reference, Oboe (Apache-2
 
 ### 3.5 Picture: refresh rate, HDR, colour
 
-- **Doc:** refresh rates ([mobile refresh rates][refresh]): Quest 2 72/80/90/120; Quest 3
-  72/80/90/96/100/120 (96/100 need extra manifest and OpenXR declarations); Quest 3S 72/80/90/120 (96/100
-  depend on the display). 72, 96 and 120 are multiples of 24.
+- **Measured (immersive, OpenXR):** the runtime lists 72, 80, 90 and 120 Hz. Requests for 96, 100 and 144 Hz
+  also succeed and VrApi reports frames at those rates; 60 Hz is refused. Meta's documentation says 96/100 need
+  extra declarations ([mobile refresh rates][refresh]; our probe had none) and gives Quest 2 72/80/90/120.
+  Whether the panel really scans 144 Hz is unknown. 72, 96 and 120 are multiples of 24.
 - **Doc:** the app's Spatial SDK 0.14.0 has `setPreferredDisplayRate`, `requestExactDisplayRate`,
   `getConfirmedFrameRate` and an experimental `setColorSpace` ([Scene API][scene]). The app calls none.
-- **Doc:** `Surface.setFrameRate` is a hint the system may ignore ([frame rate][framerate]). Media3's default strategy (source) calls it
-  only for seamless switches. Whether Horizon OS honours it for a 2D panel is **unverified** (P4).
-- **HDR output:** no Meta document found states that the panels show HDR. Plan for an SDR panel;
-  `Display.getHdrCapabilities` decides (P5). The app's existing AI HDR path already requires `isHdr` and a
-  BT.2020 PQ 10-bit surface.
-- **Tone mapping:** `KEY_COLOR_TRANSFER_REQUEST` (API 31+) asks a decoder to tone map to SDR, and a component
-  may refuse (value 0) ([MediaFormat][mediaformat]). Where we own the GL path (Smooth Motion, AI 3D) we
-  tone map ourselves (10-bit in, BT.2390-style curve, explicit BT.709/P3 out). HDR must not pass through an
-  8-bit `SurfaceTexture` copy (P6).
-- **DV:** profile 8 has an HDR10-compatible base layer. Profile 5 does not: without the OS decoder, only a
-  server conversion (the plugin already makes HDR10 tiers) or, sideload only, applying the RPU ourselves.
-- **Colour:** Meta documents Rec.709 as Quest 2's default colour space ([colour spaces][colorspace]); Quest
-  3 native primaries are not stated. Set it explicitly and verify, but claim no calibration.
+- **Measured (2D panel):** `Surface.setFrameRate` (23.976, 72, 90, 120; `FIXED_SOURCE`, `ALWAYS`) is recorded
+  by SurfaceFlinger and ignored ([frame rate][framerate] calls it a hint); the screen stays at 72 Hz.
+  `preferredDisplayModeId` was not tried.
+- **HDR output:** `Display.getHdrCapabilities` lists Dolby Vision, HDR10 and HLG at 500 nits, but
+  `Configuration.isScreenHdr` and wide colour gamut are both false. What the panel shows needs eyes; plan for
+  SDR. The app's AI HDR path already requires `isHdr` and a BT.2020 PQ 10-bit surface.
+- **Tone mapping:** `KEY_COLOR_TRANSFER_REQUEST` ([MediaFormat][mediaformat]) is refused by the decoders that
+  give 10-bit, so where we own the GL path (Smooth Motion, AI 3D) we tone map ourselves (10-bit in,
+  BT.2390-style curve, explicit BT.709/P3 out). HDR must not pass through an 8-bit `SurfaceTexture` copy.
+- **DV:** profile 8 plays as HDR10 through the HEVC decoder, or as SDR through the Dolby one. Profile 5 has no
+  HDR10 base: the Dolby decoder (SDR), a server conversion (the plugin's HDR10 tiers) or, sideload only, the RPU
+  applied by us.
+- **Colour:** OpenXR offers all `XR_FB_color_space` values and reports Rec.709 as the native space; Meta
+  documents Rec.709 as Quest 2's default ([colour spaces][colorspace]). Swapchains include RGB10_A2 and
+  RGBA16F. Set the space explicitly and claim no calibration.
 
 ### 3.6 Sound output
 
-- **Doc:** Horizon OS output is 48 kHz ([platform audio][platform-audio]). 44.1 kHz is resampled.
+- **Measured:** one output, the built-in speaker, on a 48 kHz stereo path (32-bit MMAP). No direct playback for
+  any encoding; creating a passthrough `AudioTrack` for AC-3, E-AC-3, JOC, DTS or TrueHD throws. PCM tracks in
+  5.1, 7.1, 5.1.4 and 7.1.4 (and 96 kHz) are accepted. Android's `Spatializer` is unavailable.
+- **Measured:** Horizon's own audio service turns spatial audio on for each app by default, and a crash log shows
+  it building a spatializer per source from the track's channel mask with a head tracker. So multichannel may
+  already be placed and head tracked by the system; **not verified by ear** (P3).
+- **Doc:** output is 48 kHz ([platform audio][platform-audio]); 44.1 kHz is resampled.
 - **Doc:** bit-perfect mixing is an optional Android 14 feature for **USB** DACs only
   ([AOSP][bitperfect]). Built-in speakers are never bit perfect. Whether a Quest USB DAC supports it is
   unverified (P3).
-- **Head tracking:** the app gets head pose only in the immersive (Spatial SDK / OpenXR) presentation. A 2D
-  window gets head-locked binaural, or whatever the system does to a panel's audio (P3).
+- **Head tracking:** the app itself gets head pose only in the immersive (Spatial SDK / OpenXR) presentation (P3).
 - Binaural output must ask not to be spatialized again:
   `setSpatializationBehavior(NEVER)` and `setIsContentSpatialized(true)`
   ([AudioAttributes][audioattr]; the AAudio equivalents are in the NDK header). Whether Horizon honours it is
@@ -162,13 +206,13 @@ are 16-bit dithered. Both limits are the same on Apple today.
 | Meta XR Audio SDK | Oculus SDK licence | No: frozen at v85, built for Unity/Unreal/middleware ([v85][xraudio]) |
 | Android `Spatializer` with a channel bed | platform | No for objects: optional per device and takes channels, not moving objects |
 | Resonance Audio | Apache-2.0, unmaintained | Not needed |
-| OS E-AC-3 JOC decoder | platform | Free for JOC titles if P3 passes |
+| OS E-AC-3 JOC decoder | platform | Outputs 7.1.4 (measured); free for JOC titles if the system renders it well (P3) |
 
 Data path: Swift core fetches and parses scene/events (never PCM over JSON, per
 `hypnos-quest-port.md`) → native code decodes (libopus, libFLAC) on worker threads → AAudio callback
 renders elements at their positions relative to the screen anchor and the head pose → stereo float 48 kHz.
-MediaCodec is avoided for the streams because dozens of parallel codec instances are unlikely to be
-available (**unverified**, P1 reports `maxSupportedInstances`).
+MediaCodec is avoided for the streams: each audio decoder advertises 32 instances (not stress-tested), fewer than the
+64 elements of §4.3 would need.
 
 Clock: a custom Media3 audio `Renderer` implementing `MediaClock`, reporting the AAudio stream's presented
 position (`AAudioStream_getTimestamp`), so ExoPlayer paces the video to the object audio and keeps its
@@ -208,26 +252,27 @@ several L's or research.
 |---|---|---|---|---|
 | TrueHD / E-AC-3 JOC object audio | plugin + RAVEFilm | none | plugin + native renderer | L |
 | DTS:X objects | sideload only | none | same renderer, sideload only | S after object audio |
-| E-AC-3 JOC through OS | OS | plays if decoder exists (unverified) | verify, route on purpose | S |
-| AC-3 / E-AC-3 channel audio | OS | unverified | OS decoder, else server | S |
-| TrueHD / DTS-HD MA channel audio | FFmpeg (sideload) | **silent** | FFmpeg extension (sideload); server otherwise | M |
-| DTS core | FFmpeg (sideload) | **silent** | same | S after above |
+| E-AC-3 JOC through OS | OS | OS decoder, 7.1.4 bed | verify by ear, route on purpose | S |
+| AC-3 / E-AC-3 channel audio | OS | OS decoder, 5.1 discrete | keep | — |
+| TrueHD / DTS-HD MA channel audio | FFmpeg (sideload) | server FLAC; **7.1 stops after ~7 s** | fix the input buffer; FFmpeg extension (sideload) later | S, then M |
+| DTS core | FFmpeg (sideload) | server converts (not run) | same | S after above |
 | AAC, Opus, MP3, Vorbis, PCM | OS / FFmpeg | platform | keep; verify multichannel | S |
-| Multichannel FLAC, ALAC | OS | unverified | decoder extension | S |
-| Unsupported-track honesty | route or message | none | detect, route, tell | S |
+| Multichannel FLAC | OS | OS decoder, bit exact | fix the input buffer | S |
+| ALAC | OS | no decoder | extension or server | S |
+| Conversion message | route or message | `Toast`, can OOM the headset | in-player text | S |
 | MP4, MKV, WebM, TS | remux / OS | native | native | — |
 | MKV with zlib tracks, M2TS | remux handles zlib; M2TS via plugin | fails | patch or server fallback | M |
 | AVI, WMV and other old containers | WebKit / Stash | AVI partly, others fail | server fallback with message | S |
 | H.264, HEVC, VP9 | yes | yes | yes, capability-checked | — |
 | AV1 | where chip has it | Quest 3/3S | route by capability (Quest 2 → server) | S |
-| VP8, Hi10P, MPEG-2, VC-1 | sideload VP8, WebKit, server | unverified | probe, else server | S |
-| HDR10 / HLG | EDR | decoder-defined | our tone map, or HDR output if P5 says so | L |
-| HDR10+ | OS | unverified | as HDR10 unless P6 shows metadata use | S |
-| DV profile 8 / 5 / 7 | OS; server P5; sideload 7 | unverified | 8 as HDR10 base; 5 via plugin tier; 7 sideload later | M |
-| Frame-rate matching | display criteria | none | set display rate per title | S |
+| VP8, Hi10P, MPEG-2, VC-1 | sideload VP8, WebKit, server | VP8 software; Hi10P, MPEG-2, VC-1 none | route by profile to the server | S |
+| HDR10 / HLG | EDR | decodes PQ/HLG; no decoder tone map | our tone map, or HDR output if P5 says so | L |
+| HDR10+ | OS | decoder lists the profile; not tried | as HDR10 unless shown to be used | S |
+| DV profile 8 / 5 / 7 | OS; server P5; sideload 7 | OS decoder gives SDR; no profile 7 | 8 as HDR10 base; 5 SDR or plugin tier; 7 sideload later | M |
+| Frame-rate matching | display criteria | none | set display rate per title (immersive only) | S |
 | Colour space | system | default | explicit, verified | S |
 | SBS / TB 3D | yes | yes | yes | — |
-| MV-HEVC | native | plugin SBS (Mac server only) | native if P6 passes; else SBS | M–L |
+| MV-HEVC | native | plugin SBS (Mac server only) | SBS; native only if a second view can be had | M–L |
 | Blu-ray MVC 3D | Vergence/edge264 | none | Vergence Android build (never run on a device) | L |
 | VR 180/360/fisheye | own sphere | none found | equirect layers or own mesh; reuse `VideoFormatAnalyzer` | L |
 | SRT / VTT | yes | text only | keep | — |
@@ -246,9 +291,10 @@ data-layer work.
 
 **Track A: AV fidelity (this plan)**
 
-- **A0 Probe** (S): one debug screen that dumps §9 to a file on each headset. Nothing below is final until it
-  has run on Quest 3 (and Quest 2 if supported).
-- **A1 Never silent, never wrong** (M): unsupported-track detection with routing (server converts only the
+- **A0 Probe** (S): done on Quest 3 with a throwaway app (§9); still wanted as an in-app debug screen, and on
+  Quest 2 if supported.
+- **A1 Never silent, never wrong** (M): first the two failures measured above (message in the player's UI, larger
+  audio input buffer); then unsupported-track detection with routing (server converts only the
   audio and copies the video; FFmpeg in sideload); capability-based planning (hand to the planning owner:
   HEVC/AV1 rather than H.264 for HDR, `hevc-rangetype`, copy audio when decodable, never quietly downmix);
   Matroska zlib/M2TS fallback; display-rate matching.
@@ -304,13 +350,15 @@ legal claim.
   accurate path. HRTFs are generic, not personalised as Apple's can be.
 - **Object fidelity:** position and gain only, decoded by third-party, reverse-engineered decoders on the
   server; object audio needs that server (local files get channel audio).
+- **System memory:** a `Toast` from a panel app can allocate about 3.6 GB on a headset with a very large forced
+  display size (measured once, see above). Keep player messages in our own UI.
 - **Variance:** decoder set can change with Horizon OS updates, region and model; probe per device and OS
   version and keep the results with the bug reports.
 - **Load:** 4K decode, object rendering and AI 3D together may not fit Quest 2. The fallback must be stated to
   the user, not silent.
 - **Effort risk:** the portable-core move touches `RAVEFilm`, which Apple apps ship; build all platforms after.
 
-## 9. Probes (need a headset; none has been run)
+## 9. Probes
 
 The A0 screen collects the in-app ones. The adb ones work today.
 
@@ -325,6 +373,23 @@ The A0 screen collects the in-app ones. The adb ones work today.
 | P7 | Containers | MKV with zlib subtitle tracks (`mkvmerge --compression 0:zlib`), ALAC in MKV, M2TS, AVI, Hi10P, VP8, AV1, VC-1: record play / fail / silent |
 | P8 | Object audio performance | The §4.3 spike; XRuns from `AAudioStream_getXRunCount` |
 | P9 | Region and OS | Record `Build.FINGERPRINT` and locale with every probe result |
+
+### Results (Quest 3, 2026-12-22)
+
+| ID | Result |
+|---|---|
+| P1 | Done: §3.2, §3.3 |
+| P2 | Done for DTS-only and TrueHD-only with the current code, on the dev Jellyfin, in a copy of the app under another application id with the toast replaced by a log line. DTS-HD MA 5.1: video copied, audio FLAC 5.1, plays, `AudioTrack` 5.1. TrueHD 7.1: FLAC 7.1 24-bit, `AudioTrack` 7.1, stops at 8.6 s. E-AC-3, JOC and FLAC-only files not run |
+| P3 | Formats and spatializer only (§3.6). Listening not done; USB DAC not tested |
+| P4 | Done: §3.5 |
+| P5 | Capabilities read (§3.5); the picture itself not judged |
+| P6 | Decode done (§3.2); how HDR and DV look not judged |
+| P7, P8 | Not run |
+| P9 | `oculus/eureka/eureka:14/UP1A.231005.007.A1/53145330026600520:user/…release-keys`, SDK 34, en-US |
+
+Still needs a person: listening (placement and heights for 5.1, 7.1 and JOC, head turns in a panel and
+immersive); HDR and DV appearance; A/V sync; whether the installed app shows the toast memory failure; where
+`display_size_forced` comes from; a Quest 2 or 3S.
 
 Test media: generate with ffmpeg/mkvmerge on the Mac (`testsrc2` video, `-c:a truehd`/`dca -strict -2`,
 `-pix_fmt yuv420p10le`, x265 HDR10 parameters) into the dev Jellyfin; DV and MV-HEVC need real samples.
