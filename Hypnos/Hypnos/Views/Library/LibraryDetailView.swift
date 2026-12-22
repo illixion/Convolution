@@ -191,6 +191,9 @@ private struct LibraryDetailContent: View {
     let onDismissSkipHint: () -> Void
 
     @Environment(\.libraryMetrics) private var metrics
+    @AppStorage(LibraryAudioPreference.defaultsKey, store: HypnosDefaults.store) private var soundPreference = LibraryAudioPreference.automatic.rawValue
+    /// Why the chosen Sound format won't be what plays for this title.
+    @State private var soundReason: LibraryAudioPreferenceReason?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 28) {
@@ -273,54 +276,91 @@ private struct LibraryDetailContent: View {
                     .lineLimit(metrics.isCompact ? 5 : 3)
                     .frame(maxWidth: 620, alignment: .leading)
             }
-            actions.padding(.top, 6)
+            actions
+                .padding(.top, 6)
+                .task(id: "\(playTarget?.id ?? "")|\(soundPreference)") { await readSoundReason() }
+            if let soundReason {
+                Label(soundReason.localizedText, systemImage: "waveform")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("library.sound.reason")
+            }
             if let error {
                 Text(error).font(.caption).foregroundStyle(.red)
             }
         }
     }
 
+    /// One row, or the Play buttons above the rest where they don't all fit
+    /// (a phone held upright).
     private var actions: some View {
-        HStack(spacing: 10) {
-            if let target = playTarget {
-                LibraryPlayButton(item: shown, playback: playback, title: playTitle, target: target)
-                if target.userData.resumeSeconds != nil {
-                    Button {
-                        Task { await playback.play(target, fromStart: true) }
-                    } label: {
-                        Label("Start Over", systemImage: "arrow.counterclockwise")
-                            .labelStyle(.iconOnly)
-                    }
-                    .buttonStyle(.bordered)
-                    .buttonBorderShape(.circle)
-                    .controlSize(.large)
-                    .help("Start Over")
-                }
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) {
+                playActions
+                itemActions
             }
-            Button(action: onTogglePlayed) {
-                Label(shown.userData.isPlayed ? "Mark as Unwatched" : "Mark as Watched",
-                      systemImage: shown.userData.isPlayed ? "checkmark.circle.fill" : "checkmark.circle")
-                    .labelStyle(.iconOnly)
-            }
-            .buttonStyle(.bordered)
-            .buttonBorderShape(.circle)
-            .controlSize(.large)
-            .help(shown.userData.isPlayed ? "Mark as Unwatched" : "Mark as Watched")
-
-            Button(action: onToggleFavorite) {
-                Label(shown.userData.isFavorite ? "Remove from Favorites" : "Add to Favorites",
-                      systemImage: shown.userData.isFavorite ? "heart.fill" : "heart")
-                    .labelStyle(.iconOnly)
-            }
-            .buttonStyle(.bordered)
-            .buttonBorderShape(.circle)
-            .controlSize(.large)
-            .help(shown.userData.isFavorite ? "Remove from Favorites" : "Add to Favorites")
-
-            if playTarget != nil {
-                LibraryQualityButton()
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 10) { playActions }
+                HStack(spacing: 10) { itemActions }
             }
         }
+    }
+
+    @ViewBuilder
+    private var playActions: some View {
+        if let target = playTarget {
+            LibraryPlayButton(item: shown, playback: playback, title: playTitle, target: target)
+            if target.userData.resumeSeconds != nil {
+                Button {
+                    Task { await playback.play(target, fromStart: true) }
+                } label: {
+                    Label("Start Over", systemImage: "arrow.counterclockwise")
+                        .labelStyle(.iconOnly)
+                }
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.circle)
+                .controlSize(.large)
+                .help("Start Over")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var itemActions: some View {
+        Button(action: onTogglePlayed) {
+            Label(shown.userData.isPlayed ? "Mark as Unwatched" : "Mark as Watched",
+                  systemImage: shown.userData.isPlayed ? "checkmark.circle.fill" : "checkmark.circle")
+                .labelStyle(.iconOnly)
+        }
+        .buttonStyle(.bordered)
+        .buttonBorderShape(.circle)
+        .controlSize(.large)
+        .help(shown.userData.isPlayed ? "Mark as Unwatched" : "Mark as Watched")
+
+        Button(action: onToggleFavorite) {
+            Label(shown.userData.isFavorite ? "Remove from Favorites" : "Add to Favorites",
+                  systemImage: shown.userData.isFavorite ? "heart.fill" : "heart")
+                .labelStyle(.iconOnly)
+        }
+        .buttonStyle(.bordered)
+        .buttonBorderShape(.circle)
+        .controlSize(.large)
+        .help(shown.userData.isFavorite ? "Remove from Favorites" : "Add to Favorites")
+
+        if playTarget != nil {
+            LibraryQualityButton()
+            LibrarySoundButton()
+        }
+    }
+
+    private func readSoundReason() async {
+        soundReason = nil
+        let preference = LibraryAudioPreference(rawValue: soundPreference) ?? .automatic
+        guard preference != .automatic, let itemId = playTarget?.id, let library = LibraryService.current(),
+              let picture = await library.sourcePicture(itemId: itemId) else { return }
+        let objects = await library.hasObjectAudio(itemId: itemId)
+        guard !Task.isCancelled else { return }
+        soundReason = LibrarySoundPlanner.reason(preference, streams: picture.audio, hasObjectAudio: objects)
     }
 
     // MARK: Seasons
@@ -503,9 +543,11 @@ private struct LibraryQualityButton: View {
 
     var body: some View {
         Menu {
-            ForEach(LibraryStreamQuality.allCases, id: \.self) { quality in
-                Button { stored = quality.rawValue } label: {
-                    StreamQualityRow(quality: quality, isSelected: quality == selected)
+            Section(String(localized: "Video bitrate", comment: "Heading over the streaming quality levels, which cap the picture's bitrate")) {
+                ForEach(LibraryStreamQuality.allCases, id: \.self) { quality in
+                    Button { stored = quality.rawValue } label: {
+                        StreamQualityRow(quality: quality, isSelected: quality == selected)
+                    }
                 }
             }
         } label: {
@@ -517,5 +559,33 @@ private struct LibraryQualityButton: View {
         .controlSize(.large)
         .help(Text("Streaming quality: \(selected.title)", comment: "Help text; the argument is a quality such as Auto"))
         .accessibilityIdentifier("library.quality")
+    }
+}
+
+/// The Sound format, before pressing Play: the same saved choice as Settings
+/// and the player's Audio menu.
+private struct LibrarySoundButton: View {
+    @AppStorage(LibraryAudioPreference.defaultsKey, store: HypnosDefaults.store) private var stored = LibraryAudioPreference.automatic.rawValue
+
+    private var selected: LibraryAudioPreference { LibraryAudioPreference(rawValue: stored) ?? .automatic }
+
+    var body: some View {
+        Menu {
+            Section(String(localized: "Sound", comment: "Heading over the sound format choices")) {
+                ForEach(LibraryAudioPreference.allCases, id: \.self) { preference in
+                    Button { stored = preference.rawValue } label: {
+                        LibrarySoundRow(preference: preference, isSelected: preference == selected)
+                    }
+                }
+            }
+        } label: {
+            Label("Sound: \(selected.localizedTitle)", systemImage: "waveform")
+                .labelStyle(.iconOnly)
+        }
+        .buttonStyle(.bordered)
+        .buttonBorderShape(.circle)
+        .controlSize(.large)
+        .help(Text("Sound: \(selected.localizedTitle)", comment: "Help text; the argument is a sound format such as Automatic"))
+        .accessibilityIdentifier("library.sound")
     }
 }

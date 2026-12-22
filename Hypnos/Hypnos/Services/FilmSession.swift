@@ -303,6 +303,10 @@ final class FilmSession {
         var client = FilmServerClient(baseURL: serverURL, token: token, itemID: item.id)
         ObjectAudioQuality.preferred.apply(to: &client)
         client.applyEdition()
+        if LibraryAudioPreference.preferred == .lossless,
+           let tracks = try? await client.audioTracks(languages: FilmServerClient.deviceLanguages) {
+            ObjectAudioQuality.selectLosslessTrack(&client, of: tracks)
+        }
         if let disc {
             // The remux's reader authenticates by query, as the video
             // window's on-device remux of a Library file does.
@@ -334,7 +338,10 @@ final class FilmSession {
             stereoFormat = disc.isStereo ? .overUnder : nil
             playbackInfo = PlaybackInfo(
                 route: .deviceDecode, severity: .normal, server: "Jellyfin",
-                reasons: ownSoundUsed ? [String(localized: "the server has no object audio for this film, so its own sound plays, decoded on this device", comment: "Playback info: a reason, listed under Why (its first letter is capitalized)")] : [],
+                reasons: !ownSoundUsed ? []
+                    : [LibraryAudioPreference.preferred == .compressed || LibraryAudioPreference.preferred == .surround
+                        ? String(localized: "the Sound setting asks for the film's own sound, decoded on this device", comment: "Playback info: a reason, listed under Why (its first letter is capitalized)")
+                        : String(localized: "the server has no object audio for this film, so its own sound plays, decoded on this device", comment: "Playback info: a reason, listed under Why (its first letter is capitalized)")],
                 picture: "\(disc.isStereo ? "3D" : "2D") · \(String(format: "%.3f", disc.frameRate)) fps",
                 range: nil, rangeFromFrames: false, transcode: nil,
                 source: "\(disc.summary) · \(ownSoundUsed ? String(localized: "the file's own sound", comment: "Playback info: where the film's sound comes from, after a technical summary of the source") : String(localized: "object audio from the plugin", comment: "Playback info: where the film's sound comes from, after a technical summary of the source"))")
@@ -526,7 +533,11 @@ final class FilmSession {
     /// otherwise play silent.
     static func load(_ player: FilmPlayer, client: FilmServerClient, decoded picture: MVCPictureSource,
                      pictureHeight: Int?, ownSound: () async -> (any FilmAudioSource)?) async {
-        if await (try? client.audioTracks(languages: FilmServerClient.deviceLanguages))?.isEmpty ?? true {
+        // A Sound format asking for a plain or compressed sound plays the file's own.
+        let plain = [LibraryAudioPreference.compressed, .surround].contains(.preferred)
+        var objects = false
+        if !plain { objects = await (try? client.audioTracks(languages: FilmServerClient.deviceLanguages))?.isEmpty == false }
+        if !objects {
             await player.load(picture: picture, audio: await ownSound())
             return
         }

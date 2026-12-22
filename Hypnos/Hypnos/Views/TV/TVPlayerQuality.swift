@@ -75,6 +75,7 @@ final class TVPlayerQuality {
     private(set) var isChanging = false
     @ObservationIgnored private var stallMonitor = StreamStallMonitor()
     @ObservationIgnored private var isBuffering = false
+    @ObservationIgnored private var isMeasuring = false
     @ObservationIgnored private var stallPoll: Task<Void, Never>?
     @ObservationIgnored private var startupWatch: Task<Void, Never>?
     @ObservationIgnored private var switchTask: Task<Void, Never>?
@@ -99,8 +100,36 @@ final class TVPlayerQuality {
 
     /// The levels the menu lists for this title.
     var offered: [LibraryStreamQuality] {
-        LibraryStreamQuality.offered(sourceWidth: source?.width, sourceHeight: source?.height,
-                                     sourceBitrate: source?.bitrate)
+        LibraryStreamQuality.offered(sourceBitrate: source?.videoBitrate ?? source?.bitrate)
+    }
+
+    // MARK: Sound
+
+    /// The Sound format in force (`LibraryAudioPreference`).
+    private(set) var sound: LibraryAudioPreference = .preferred
+
+    /// Why the chosen format isn't what plays, or nil.
+    var soundReason: LibraryAudioPreferenceReason? {
+        guard let itemId = libraryItemId, let source else { return nil }
+        let hasObjects = JellyfinLibrary.knownObjectAudio(itemID: itemId) == true
+        // Object audio plays in the film player, which this title didn't open in.
+        if sound == .objectAudio, hasObjects { return nil }
+        return LibrarySoundPlanner.reason(sound, streams: source.audio, hasObjectAudio: hasObjects)
+    }
+
+    /// The viewer picked a Sound format: remembered for every title, and this
+    /// stream follows it. A title with object audio takes the film player for
+    /// it, from the next Play.
+    func chooseSound(_ preference: LibraryAudioPreference) {
+        guard preference != sound, let itemId = libraryItemId else { return }
+        sound = preference
+        LibraryAudioPreference.preferred = preference
+        dismissNotice()
+        var notice: String?
+        if JellyfinLibrary.knownObjectAudio(itemID: itemId) == true, preference == .objectAudio || preference == .automatic {
+            notice = String(localized: "Object audio plays from the next time you press Play", comment: "Apple TV player notice")
+        }
+        switchStream(to: level, reason: "sound", notice: notice ?? soundReason?.localizedText)
     }
 
     /// The level the menu checks: the preference, or the original when this
@@ -111,6 +140,9 @@ final class TVPlayerQuality {
 
     /// What the menu says under a level: the original's own picture where known.
     func detail(of quality: LibraryStreamQuality) -> String? {
+        if let size = source?.shrunkLabel(at: quality) {
+            return String(localized: "The server may send a \(size) picture", comment: "Video window notice; the argument is a picture size such as 1080p")
+        }
         guard let label = source?.classLabel else { return quality.detail }
         switch quality {
         case .auto: return String(localized: "Original \(label), lowered if the stream can't keep up", comment: "Streaming quality. The value is the source resolution, such as 1080p.")
@@ -136,7 +168,10 @@ final class TVPlayerQuality {
         guard let library = LibraryService.current(),
               let picture = await library.sourcePicture(itemId: itemId) else { return }
         source = picture
-        sourceBitrate = picture.bitrate
+        sourceBitrate = picture.videoBitrate ?? picture.bitrate
+        if let text = streamURL.flatMap(LibrarySoundStep.init(stream:))?.notice ?? soundReason?.localizedText {
+            showNotice(text)
+        }
         AppLogger.videoWindow.info("[tvOS] Source picture \(picture.width ?? 0, privacy: .public)×\(picture.height ?? 0, privacy: .public), \((picture.bitrate ?? 0) / 1000, privacy: .public) kbps; offering \(self.offered.map(\.rawValue).joined(separator: ", "), privacy: .public)")
     }
 
@@ -147,7 +182,7 @@ final class TVPlayerQuality {
         preference = quality
         LibraryStreamQuality.preferred = quality
         dismissNotice()
-        let target: LibraryStreamQuality? = quality.maxBitrate == nil ? nil : quality
+        let target: LibraryStreamQuality? = quality.videoBitrate == nil ? nil : quality
         guard target != level else { return }
         switchStream(to: target, reason: "chosen")
     }
@@ -164,6 +199,10 @@ final class TVPlayerQuality {
                 guard !Task.isCancelled, let self else { return }
                 self.sourceBitrate = plan.sourceBitrate ?? self.sourceBitrate
                 var url = plan.streamURL
+                var notice = notice
+                if let step = LibrarySoundStep(stream: url), step != self.streamURL.flatMap(LibrarySoundStep.init(stream:)) {
+                    notice = [notice, step.notice].compactMap { $0 }.joined(separator: "\n")
+                }
                 // An original the player can't open (a WebM, or an MKV with
                 // Play MKV Files on This Device): remuxed on the device, else
                 // its full-quality transcode, as the player's first open does.
@@ -255,7 +294,25 @@ final class TVPlayerQuality {
     }
 
     private func stepDown(reason: String) {
-        guard let next = LibraryStreamQuality.stepDown(from: level, sourceBitrate: sourceBitrate) else {
+        // The stall goes on while the link is timed; one step answers it.
+        guard !isMeasuring else { return }
+        isMeasuring = true
+        Task { [weak self] in
+            // What the link carries decides whether the sound gives way too.
+            await LibraryService.current()?.measureLink()
+            guard let self else { return }
+            self.isMeasuring = false
+            self.stepDownMeasured(reason: reason)
+        }
+    }
+
+    private func stepDownMeasured(reason: String) {
+        let asked = streamURL.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false)?.queryItems }?
+            .first { $0.name == "AudioBitrate" }?.value.flatMap(Int.init)
+        let soundBitrate = asked ?? LibraryAudioPlanner.select(source?.audio ?? [], index: nil)?.sentBitrate
+        guard let next = LibraryStreamQuality.stepDown(from: level, sourceBitrate: sourceBitrate,
+                                                       linkBitrate: LinkThroughput.current,
+                                                       soundBitrate: soundBitrate) else {
             stallMonitor.noteStepped(at: .now)
             AppLogger.videoWindow.info("[tvOS] Stream \(reason, privacy: .public) at the lowest quality; nothing lower to try")
             showNotice("Still buffering at the lowest quality")
@@ -272,7 +329,16 @@ final class TVPlayerQuality {
             return
         }
         AppLogger.videoWindow.info("[tvOS] Auto quality: stream \(reason, privacy: .public) at \(self.level?.rawValue ?? "original", privacy: .public); stepping down to \(next.rawValue, privacy: .public)")
-        switchStream(to: next, reason: "auto", notice: String(localized: "Quality lowered to \(next.title) to keep playing", comment: "Streaming quality reduction; the value is the new quality level"))
+        // The same level again when only the sound is left to give way, which its own notice says.
+        var notice: String?
+        if next != level {
+            notice = String(localized: "Quality lowered to \(next.title) to keep playing", comment: "Streaming quality reduction; the value is the new quality level")
+            if let size = source?.shrunkLabel(at: next) {
+                notice = [notice, String(localized: "The server may send a \(size) picture", comment: "Video window notice; the argument is a picture size such as 1080p")]
+                    .compactMap { $0 }.joined(separator: "\n")
+            }
+        }
+        switchStream(to: next, reason: "auto", notice: notice)
     }
 
     // MARK: - Notice

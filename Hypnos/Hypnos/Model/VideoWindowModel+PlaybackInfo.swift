@@ -67,6 +67,9 @@ extension VideoWindowModel {
                     reasons.append(String(localized: "AI 3D plays at \(level.title) to keep up", comment: "Playback info: a reason, listed under Why (its first letter is capitalized); the argument is a quality level such as 1080p"))
                     if severity == .normal { severity = .chosen }
                 }
+            } else if libraryItemId != nil, LibrarySoundStep.isForSound(activeStreamURL) {
+                reasons.append(String(localized: "the Sound setting needs the server's stream; the picture is copied unchanged", comment: "Playback info: a reason, listed under Why (its first letter is capitalized)"))
+                severity = .chosen
             } else if libraryItemId != nil, !usingTranscodedStream, playbackRefusals.isEmpty {
                 // The plan itself was a server stream for the original.
                 if let container = librarySource?.container?.lowercased(),
@@ -82,6 +85,20 @@ extension VideoWindowModel {
             if !playbackRefusals.isEmpty { severity = .issue }
             if let transcode = serverTranscode, let why = transcode.reasonsText {
                 reasons.append(String(localized: "the server says: \(why)", comment: "Playback info: a reason, listed under Why (its first letter is capitalized); the argument is the server's own explanation"))
+            }
+        }
+
+        if libraryItemId != nil {
+            if route.isServerConversion, let size = librarySource?.shrunkLabel(at: streamLevel) {
+                reasons.append(String(localized: "the server may send a \(size) picture at this bitrate", comment: "Playback info: a reason, listed under Why (its first letter is capitalized); the argument is a picture size such as 1080p"))
+            }
+            if let step = LibrarySoundStep(stream: activeStreamURL), !objectAudioActive {
+                reasons.append(step.notice)
+                severity = .issue
+            }
+            if let why = soundReason {
+                reasons.append(why.localizedText)
+                if severity == .normal { severity = .chosen }
             }
         }
 

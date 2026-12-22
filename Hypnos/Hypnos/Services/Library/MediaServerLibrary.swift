@@ -73,8 +73,16 @@ struct LibraryAudioTrack: Sendable, Hashable, Identifiable {
         }
         let titled = title.flatMap { $0.isEmpty || $0 == language ? nil : $0 }
         let named = [language, titled].compactMap { $0 }.joined(separator: ", ")
+        // The codec, not the server's description, which names brands.
+        let codecName: String? = switch codec?.lowercased() {
+        case "truehd": "TrueHD"
+        case "eac3": "E-AC-3"
+        case "ac3": "AC-3"
+        case let other?: other.uppercased()
+        case nil: nil
+        }
         let name = !named.isEmpty ? named
-            : displayTitle?.split(separator: " - ").first.map(String.init) ?? String(localized: "Track \(index)", comment: "An audio track with no name or language; the argument is its number")
+            : codecName ?? String(localized: "Track \(index)", comment: "An audio track with no name or language; the argument is its number")
         let layout: String? = switch channels {
         case 1: String(localized: "Mono", comment: "Audio channel layout")
         case 2: String(localized: "Stereo", comment: "Audio channel layout")
@@ -102,6 +110,10 @@ struct LibrarySourcePicture: Sendable, Equatable {
     var bitDepth: Int? = nil
     /// "mkv", or ffprobe's list for the MP4 family.
     var container: String? = nil
+    /// The video's own bitrate, when the server says it apart from the file's.
+    var videoBitrate: Int? = nil
+    /// The file's audio streams.
+    var audio: [LibraryAudioStream] = []
 
     /// "1080p", "4K": the picture's class (a 1920×800 film is 1080p), nil
     /// when the server didn't say.

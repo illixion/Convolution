@@ -278,14 +278,18 @@ final class LibraryDownloads {
                                       detail: picture?.classLabel, bytes: plan.expectedBytes, isEstimate: plan.isRemux)]
         // Object-audio films and discs are fetched as they are: no encode to choose.
         guard plan.playback == .video else { return choices }
-        let offered = LibraryStreamQuality.offered(sourceWidth: picture?.width, sourceHeight: picture?.height,
-                                                   sourceBitrate: picture?.bitrate)
-        for level in offered where level.maxBitrate != nil {
-            guard let maxBitrate = level.maxBitrate else { continue }
+        // A level is the video's bitrate; the sound, in the chosen format, comes on top.
+        let sound = LibrarySoundPlanner.stream(picture?.audio ?? [], preference: .preferred, index: nil,
+                                               quality: .original, videoBitrate: 0, linkBitrate: nil,
+                                               besideObjects: false)
+        let offered = LibraryStreamQuality.offered(sourceBitrate: picture?.videoBitrate ?? picture?.bitrate)
+        for level in offered {
+            guard let videoBitrate = level.videoBitrate else { continue }
             choices.append(DownloadChoice(
                 id: level.rawValue, title: level.title,
                 detail: String(localized: "Encoded by the server as you download", comment: "Download choice"),
-                bytes: DownloadChoice.estimate(bitsPerSecond: maxBitrate, seconds: seconds), isEstimate: true))
+                bytes: DownloadChoice.estimate(bitsPerSecond: videoBitrate + (sound?.bitrate ?? 640_000), seconds: seconds),
+                isEstimate: true))
         }
         return choices
     }

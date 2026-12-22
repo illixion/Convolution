@@ -256,6 +256,9 @@ private struct JFPlaybackInfo: Decodable {
             let Profile: String?
             let BitDepth: Int?
             let BitRate: Int?
+            let SampleRate: Int?
+            /// "DolbyAtmos", "DTSX" or "None" (10.9+).
+            let AudioSpatialFormat: String?
         }
         let Id: String?
         /// "mkv", or ffprobe's list for the MP4 family ("mov,mp4,m4a,3gp,3g2,mj2").
@@ -267,6 +270,21 @@ private struct JFPlaybackInfo: Decodable {
         /// HalfSideBySide, FullSideBySide, HalfTopAndBottom, FullTopAndBottom
         /// or MVC, from the file name (`Movie.3D.HSBS.mkv`) or its metadata.
         let Video3DFormat: String?
+        /// The audio stream the server would play for this user.
+        let DefaultAudioStreamIndex: Int?
+
+        /// The file's audio, as the sound rules read it (`LibraryAudioPlanner`).
+        var audioStreams: [LibraryAudioStream] {
+            (MediaStreams ?? []).compactMap { stream in
+                guard stream.Type == "Audio", let index = stream.Index, let codec = stream.Codec else { return nil }
+                return LibraryAudioStream(
+                    index: index, codec: codec, profile: stream.Profile, channels: stream.Channels ?? 2,
+                    language: stream.Language ?? "", name: stream.Title ?? "",
+                    isDefault: DefaultAudioStreamIndex.map { $0 == index } ?? stream.IsDefault ?? false,
+                    isExternal: stream.IsExternal ?? false, spatialFormat: stream.AudioSpatialFormat,
+                    bitrate: stream.BitRate, sampleRate: stream.SampleRate, bitDepth: stream.BitDepth)
+            }
+        }
     }
     let MediaSources: [MediaSource]?
     let PlaySessionId: String?
@@ -806,6 +824,24 @@ actor JellyfinLibrary: MediaServerLibrary {
         }
     }
 
+    /// Times the server's own bitrate test, for `LinkThroughput`.
+    func measureLink() async {
+        var request = URLRequest(url: baseURL.appending(path: "Playback/BitrateTest")
+            .appending(queryItems: [.init(name: "Size", value: "4000000")]))
+        request.setValue(JellyfinClientIdentity.authorizationHeader(token: authHeaderToken), forHTTPHeaderField: "Authorization")
+        guard let bitrate = await LinkProbe.bitrate(of: request, seconds: 6) else { return }
+        AppLogger.library.info("Link to the server carries \(bitrate / 1000, privacy: .public) kbps")
+        LinkThroughput.note(bitrate)
+    }
+
+    /// Whether the server has object audio for a title, kept for this run.
+    func hasObjectAudio(itemId: String) async -> Bool {
+        if let known = Self.knownObjectAudio(itemID: itemId) { return known }
+        let has = await hasAtmosObjects(itemId: itemId)
+        Self.noteObjectAudio(itemID: itemId, has)
+        return has
+    }
+
     /// Whether the film player can play a file (not a disc): the plugin has
     /// its object audio and can serve its picture as segments too. The
     /// plugin cuts the picture at an MKV's Cues, so an MP4 with object audio
@@ -856,16 +892,34 @@ actor JellyfinLibrary: MediaServerLibrary {
             if mvc != nil { return .atmosFilmPlayer }
             Self.noteObjectAudio(itemID: item.id, hasObjects)
             return .genericPlayer(try await streamPlan(itemId: item.id, quality: quality,
-                                                       resumeSeconds: item.userData.resumeSeconds))
+                                                       resumeSeconds: item.userData.resumeSeconds,
+                                                       hasObjectAudio: hasObjects))
         }
         async let stereo = stereoPicture(itemId: item.id)
         async let served = filmPlayerServes(itemId: item.id)
         let (mvc, serves) = await (stereo, served)
-        if mvc != nil || serves {
+        if mvc != nil {
+            return .atmosFilmPlayer
+        }
+        // The film player plays the objects and nothing else, so a title whose
+        // sound is asked for another way plays in the ordinary player.
+        if serves, await playsObjectAudio(itemId: item.id, quality: quality) {
             return .atmosFilmPlayer
         }
         return .genericPlayer(try await streamPlan(itemId: item.id, quality: quality,
                                                    resumeSeconds: item.userData.resumeSeconds))
+    }
+
+    /// Whether a title with object audio plays it, under the chosen Sound
+    /// format and the link measured so far.
+    private func playsObjectAudio(itemId: String, quality: LibraryStreamQuality) async -> Bool {
+        let preference = LibraryAudioPreference.preferred
+        // Only a capped level leaves a measured link anything to take.
+        let link = quality.videoBitrate == nil ? nil : LinkThroughput.current
+        guard preference != .automatic || link != nil else { return true }
+        let picture = await sourcePicture(itemId: itemId)
+        return LibrarySoundPlanner.playsObjects(preference, streams: picture?.audio ?? [], quality: quality,
+                                                videoBitrate: quality.videoBitrate ?? 0, linkBitrate: link)
     }
 
     /// The picture the film player decodes itself for `item`, if any.
@@ -1020,9 +1074,10 @@ actor JellyfinLibrary: MediaServerLibrary {
         return media
     }
 
-    /// The file's own bitrate, for choosing the first step down from it.
+    /// The file's own video bitrate, for choosing the first step down from it.
     func sourceBitrate(itemId: String) async -> Int? {
-        await sourcePicture(itemId: itemId)?.bitrate
+        let picture = await sourcePicture(itemId: itemId)
+        return picture?.videoBitrate ?? picture?.bitrate
     }
 
     /// The file's own picture and bitrate: what a player's Quality menu
@@ -1042,7 +1097,8 @@ actor JellyfinLibrary: MediaServerLibrary {
                                                             dolbyVisionProfile: video?.DvProfile,
                                                             dolbyVisionCompatibility: video?.DvBlSignalCompatibilityId),
                                     videoCodec: video?.Codec, videoProfile: video?.Profile, bitDepth: video?.BitDepth,
-                                    container: source?.Container)
+                                    container: source?.Container, videoBitrate: video?.BitRate,
+                                    audio: source?.audioStreams ?? [])
     }
 
     // MARK: - What the server is doing
@@ -1069,13 +1125,20 @@ actor JellyfinLibrary: MediaServerLibrary {
 
     /// The generic player's stream for `itemId` at `quality`: the original
     /// (direct play when AVFoundation opens the file, else a full-quality
-    /// remux), or a bitrate-capped transcode. A cap at or above the file's
-    /// own bitrate plays the original. Also how a playing window changes
-    /// quality: the same item, a new plan.
+    /// remux), or a transcode whose video is capped at the level's bitrate. A
+    /// cap at or above the file's own video bitrate plays the original. Also how
+    /// a playing window changes quality or sound: the same item, a new plan.
+    ///
+    /// A level says nothing of the sound, which follows the viewer's Sound
+    /// choice (`LibrarySoundPlanner`); a choice the file itself doesn't meet
+    /// takes the server's stream, with the picture copied. `hasObjectAudio`:
+    /// the server has the title's object audio and the player plays it beside
+    /// the picture, so the stream's own sound is silent and sent small.
     func streamPlan(itemId: String, quality: LibraryStreamQuality,
                     resumeSeconds: Double? = nil,
                     forAI3D: Bool = false,
-                    audioStreamIndex: Int? = nil) async throws -> GenericPlaybackPlan {
+                    audioStreamIndex: Int? = nil,
+                    hasObjectAudio: Bool = false) async throws -> GenericPlaybackPlan {
         // Header-authenticated, so a token the server no longer accepts
         // fails here, under the Play button, rather than as a player window
         // that never shows a frame (every stream URL below authenticates by
@@ -1107,24 +1170,53 @@ actor JellyfinLibrary: MediaServerLibrary {
         }
         let sourceVideo = source?.MediaStreams?.first { $0.Type == "Video" }
         let sourceVideoCodec = sourceVideo?.Codec?.lowercased()
-        let sourceBitrate = source?.Bitrate
+        // What a level is measured against: the video's own bitrate.
+        let sourceBitrate = sourceVideo?.BitRate ?? source?.Bitrate
         let sourceContainer = source?.Container?.lowercased()
         let sourceIsHDR = sourceVideo?.VideoRangeType.map { !$0.isEmpty && $0 != "SDR" && $0 != "Unknown" } ?? false
+        let isWebM = sourceContainer?.split(separator: ",").contains("webm") == true
+            || ["vp8", "vp9", "av1"].contains(sourceVideoCodec ?? "")
 
-        // A low-bitrate UHD file still needs scaling for AI 3D. The normal
-        // quality planner would direct-play it because it considers bitrate
-        // alone; force the 1080p HLS tier when its dimensions exceed the cap.
-        let needsAI3DScale = forAI3D && quality == .mbps20
-            && ((sourceVideo?.Height.map { $0 > 1080 } ?? true)
-                || sourceContainer?.split(separator: ",").contains("webm") == true
-                || ["vp8", "vp9", "av1"].contains(sourceVideoCodec ?? ""))
-        if quality.caps(sourceBitrate: sourceBitrate) || needsAI3DScale {
-            let capped = Self.hlsStreamURL(
+        let streams = source?.audioStreams ?? []
+        let preference = LibraryAudioPreference.preferred
+        let link = LinkThroughput.current
+        // A slow link takes the objects only from a capped stream, which has
+        // another sound to send: a file played as it is has only its own.
+        let playsObjects = hasObjectAudio && LibrarySoundPlanner.playsObjects(
+            preference, streams: streams, quality: quality,
+            videoBitrate: quality.videoBitrate ?? sourceBitrate ?? 0,
+            linkBitrate: quality.caps(sourceBitrate: sourceBitrate) ? link : nil)
+        // A server stream at `level`, its sound chosen for that level.
+        func serverStream(_ level: LibraryStreamQuality = .original, pictureHeight: Int? = nil) -> URL {
+            let sound = LibrarySoundPlanner.stream(
+                streams, preference: preference, index: audioStreamIndex, quality: level,
+                videoBitrate: level.videoBitrate ?? sourceBitrate ?? 0, linkBitrate: link,
+                besideObjects: playsObjects)
+            return Self.hlsStreamURL(
                 baseURL: baseURL, itemId: itemId, mediaSourceId: mediaSourceId,
                 sourceVideoCodec: sourceVideoCodec, sourceIsHDR: sourceIsHDR, playSessionId: playSessionId,
-                token: authHeaderToken, quality: quality, audioStreamIndex: audioStreamIndex)
-            return GenericPlaybackPlan(method: .transcode, streamURL: capped, resumeSeconds: resumeSeconds,
-                                       quality: quality, sourceBitrate: sourceBitrate)
+                token: authHeaderToken, quality: level, pictureHeight: pictureHeight, sound: sound,
+                audioStreamIndex: audioStreamIndex)
+        }
+
+        // AI 3D can't convert a picture above 1080p in time: the one case a
+        // picture size is asked for below the source's.
+        let needsAI3DScale = forAI3D && ((sourceVideo?.Height.map { $0 > 1080 } ?? true) || isWebM)
+        if quality.caps(sourceBitrate: sourceBitrate) || needsAI3DScale {
+            return GenericPlaybackPlan(method: .transcode,
+                                       streamURL: serverStream(quality, pictureHeight: needsAI3DScale ? 1080 : nil),
+                                       resumeSeconds: resumeSeconds, quality: quality, sourceBitrate: sourceBitrate)
+        }
+
+        // The file itself plays its default track as it is; a Sound choice it
+        // doesn't meet takes the server's stream. A WebM keeps its own route:
+        // its sound is compressed already and its picture could only be copied
+        // by converting it.
+        if !playsObjects, !isWebM,
+           !LibrarySoundPlanner.fileSuffices(streams, preference: preference, index: audioStreamIndex) {
+            let stream = serverStream().appending(queryItems: [.init(name: LibrarySoundStep.forSoundQueryName, value: "1")])
+            return GenericPlaybackPlan(method: .transcode, streamURL: stream,
+                                       resumeSeconds: resumeSeconds, sourceBitrate: sourceBitrate)
         }
 
         // Confirmed directly against the dev instance: `/Items/{id}/stream`
@@ -1153,37 +1245,23 @@ actor JellyfinLibrary: MediaServerLibrary {
         // track and the original sound and spares the server. The server's
         // remux stays in reserve for a file the device can't remux.
         if Self.remuxesOnDevice, sourceContainer?.split(separator: ",").contains(where: { $0 == "mkv" || $0 == "matroska" }) == true {
-            let reserve = Self.hlsStreamURL(
-                baseURL: baseURL, itemId: itemId, mediaSourceId: mediaSourceId,
-                sourceVideoCodec: sourceVideoCodec, sourceIsHDR: sourceIsHDR, playSessionId: playSessionId,
-                token: authHeaderToken, audioStreamIndex: audioStreamIndex)
             return GenericPlaybackPlan(method: .direct, streamURL: directURL, resumeSeconds: resumeSeconds,
-                                       sourceBitrate: sourceBitrate, transcodeURL: reserve)
+                                       sourceBitrate: sourceBitrate, transcodeURL: serverStream())
         }
 
         // WebKit can play Jellyfin's WebM files on Apple platforms even when
         // AVFoundation cannot. Keep the original file URL so they follow the
         // same direct/WebKit route as Stash instead of asking Jellyfin to
         // create an HLS transcode just to make the container playable.
-        let isWebM = sourceContainer?.split(separator: ",").contains("webm") == true
-            || ["vp8", "vp9", "av1"].contains(sourceVideoCodec ?? "")
         if isWebM {
             // The full-quality HLS transcode stays in reserve, as Stash's
             // does: AI 3D needs frames from AVFoundation, which can't read
             // WebM, and the video window swaps onto it when 3D is picked.
-            let reserve = Self.hlsStreamURL(
-                baseURL: baseURL, itemId: itemId, mediaSourceId: mediaSourceId,
-                sourceVideoCodec: sourceVideoCodec, sourceIsHDR: sourceIsHDR, playSessionId: playSessionId,
-                token: authHeaderToken, audioStreamIndex: audioStreamIndex)
             return GenericPlaybackPlan(method: .direct, streamURL: directURL, resumeSeconds: resumeSeconds,
-                                       sourceBitrate: sourceBitrate, transcodeURL: reserve)
+                                       sourceBitrate: sourceBitrate, transcodeURL: serverStream())
         }
 
-        let transcodeURL = Self.hlsStreamURL(
-            baseURL: baseURL, itemId: itemId, mediaSourceId: mediaSourceId,
-            sourceVideoCodec: sourceVideoCodec, sourceIsHDR: sourceIsHDR, playSessionId: playSessionId,
-            token: authHeaderToken, audioStreamIndex: audioStreamIndex)
-        return GenericPlaybackPlan(method: .transcode, streamURL: transcodeURL, resumeSeconds: resumeSeconds,
+        return GenericPlaybackPlan(method: .transcode, streamURL: serverStream(), resumeSeconds: resumeSeconds,
                                    sourceBitrate: sourceBitrate)
     }
 
@@ -1608,9 +1686,15 @@ actor JellyfinLibrary: MediaServerLibrary {
     /// base. The system renderer applies the RPU; the app never does.
     static let hevcRangeTypes = "SDR,HDR10,HDR10Plus,HLG,DOVI,DOVIWithHDR10,DOVIWithHDR10Plus,DOVIWithHLG,DOVIWithSDR"
 
+    /// `quality` caps the video's bitrate (the sound is `sound`, on top), and
+    /// no picture size is asked for: the source's comes, shrunk only as far as
+    /// the server's own bitrate table says (`LibraryServerPicture`).
+    /// `pictureHeight` asks for less, for AI 3D, which can't convert a larger
+    /// picture in time.
     static func hlsStreamURL(baseURL: URL, itemId: String, mediaSourceId: String,
                              sourceVideoCodec: String?, sourceIsHDR: Bool = false, playSessionId: String,
                              token: String, quality: LibraryStreamQuality = .original,
+                             pictureHeight: Int? = nil, sound: LibraryStreamSound? = nil,
                              audioStreamIndex: Int? = nil) -> URL {
         let sourceCodec = switch sourceVideoCodec {
         case "hevc", "h265": "hevc"
@@ -1622,37 +1706,43 @@ actor JellyfinLibrary: MediaServerLibrary {
         // the Dolby Vision 8.1 demo at the 10 Mbps level), it tone-maps to
         // SDR with HEVC encoding off (the default) or with libx265, and with
         // VideoToolbox keeps PQ/BT.2020 but encodes 8-bit Main (`scale_vt
-        // format=nv12`), Main 10 asked for or not.
-        let videoCodec = if sourceIsHDR {
-            quality.maxBitrate == nil && sourceCodec == "hevc" ? "hevc" : "hevc,h264"
+        // format=nv12`), Main 10 asked for or not. A capped level asks for HEVC
+        // first too: the server keeps more of the picture's size in it.
+        let videoCodec = if quality.videoBitrate != nil {
+            "hevc,h264"
+        } else if sourceIsHDR {
+            sourceCodec == "hevc" ? "hevc" : "hevc,h264"
         } else {
-            quality.maxBitrate == nil || sourceCodec == "h264" ? sourceCodec : "h264,hevc"
+            sourceCodec
         }
-        let maxBitrate = quality.maxBitrate ?? 120_000_000
-        let audioBitrate = quality.audioBitrate
         var query: [URLQueryItem] = [
             .init(name: "ApiKey", value: token),
             .init(name: "MediaSourceId", value: mediaSourceId),
             .init(name: "DeviceId", value: JellyfinClientIdentity.deviceId),
             .init(name: "PlaySessionId", value: playSessionId),
             .init(name: "VideoCodec", value: videoCodec),
-            .init(name: "AudioCodec", value: "aac"),
-            .init(name: "TranscodingMaxAudioChannels", value: String(quality.audioChannels)),
-            .init(name: "MaxAudioChannels", value: String(quality.audioChannels)),
             .init(name: "SegmentContainer", value: "mp4"),
-            .init(name: "MaxStreamingBitrate", value: String(maxBitrate)),
-            .init(name: "VideoBitrate", value: String(maxBitrate - audioBitrate)),
-            .init(name: "AudioBitrate", value: String(audioBitrate)),
+            .init(name: "VideoBitrate", value: String(quality.videoBitrate ?? 120_000_000)),
         ]
-        if let width = quality.maxWidth, let height = quality.maxHeight {
-            query.append(.init(name: "MaxWidth", value: String(width)))
-            query.append(.init(name: "MaxHeight", value: String(height)))
+        if quality.videoBitrate != nil { query.append(.init(name: "AllowVideoStreamCopy", value: "false")) }
+        if let pictureHeight {
+            query.append(.init(name: "MaxWidth", value: String(pictureHeight * 16 / 9)))
+            query.append(.init(name: "MaxHeight", value: String(pictureHeight)))
         }
         if videoCodec.split(separator: ",").contains("hevc") {
             query.append(.init(name: "hevc-rangetype", value: hevcRangeTypes))
         }
-        if let audioStreamIndex {
-            query.append(.init(name: "AudioStreamIndex", value: String(audioStreamIndex)))
+        if let sound {
+            query += sound.query
+        } else {
+            // A title the server describes no audio streams for.
+            query += [
+                .init(name: "AudioCodec", value: "aac"),
+                .init(name: "TranscodingMaxAudioChannels", value: "6"),
+                .init(name: "MaxAudioChannels", value: "6"),
+                .init(name: "AudioBitrate", value: "640000"),
+            ]
+            if let audioStreamIndex { query.append(.init(name: "AudioStreamIndex", value: String(audioStreamIndex))) }
         }
         return baseURL.appending(path: "Videos/\(itemId)/main.m3u8").appending(queryItems: query)
     }
@@ -1876,7 +1966,8 @@ actor JellyfinLibrary: MediaServerLibrary {
         let source = info.MediaSources?.first
         let mediaSourceId = source?.Id ?? item.id
         let streams = source?.MediaStreams ?? []
-        let videoCodec = streams.first { $0.Type == "Video" }?.Codec?.lowercased()
+        let video = streams.first { $0.Type == "Video" }
+        let videoCodec = video?.Codec?.lowercased()
         let audioCodecs = streams.filter { $0.Type == "Audio" }.compactMap { $0.Codec?.lowercased() }
         let containers = Set((source?.Container ?? "").lowercased().split(separator: ",").map(String.init))
         let textTracks = Self.subtitleTracks(in: source, itemId: item.id).filter(\.isText)
@@ -1896,20 +1987,26 @@ actor JellyfinLibrary: MediaServerLibrary {
         let appleContainer = !containers.isDisjoint(with: ["mp4", "mov", "m4v"])
         let appleVideo = ["h264", "hevc", "h265"].contains(videoCodec ?? "")
         let appleAudio = audioCodecs.allSatisfy { ["aac", "ac3", "eac3", "mp3", "alac"].contains($0) }
-        if quality.maxBitrate == nil, appleContainer, appleVideo, appleAudio {
+        if quality.videoBitrate == nil, appleContainer, appleVideo, appleAudio {
             // Embedded MP4 text tracks are read from the file itself.
             return LibraryDownloadPlan(playback: .video, mediaRequest: original, isRemux: false,
                                        expectedBytes: source?.Size, fileExtension: "mp4",
                                        subtitleTracks: textTracks.filter { external.contains($0.id) }, objectAudio: false)
         }
+        // The sound follows the chosen format, converted only where the file's
+        // own track wouldn't play.
+        let sound = LibrarySoundPlanner.stream(source?.audioStreams ?? [], preference: .preferred, index: nil,
+                                               quality: .original, videoBitrate: 0, linkBitrate: nil,
+                                               besideObjects: false)
         let remux = Self.remuxURL(baseURL: baseURL, itemId: item.id, mediaSourceId: mediaSourceId,
-                                  sourceVideoCodec: videoCodec, token: authHeaderToken, quality: quality)
+                                  sourceVideoCodec: videoCodec, token: authHeaderToken, quality: quality, sound: sound)
         var request = URLRequest(url: remux)
         request.setValue(JellyfinClientIdentity.authorizationHeader(token: authHeaderToken), forHTTPHeaderField: "Authorization")
-        // A capped level is encoded on demand: its size is the cap over the
-        // runtime (a guide, the encode usually comes in under), never the source's.
-        let expected: Int64? = if let cap = quality.maxBitrate {
-            DownloadChoice.estimate(bitsPerSecond: cap, seconds: item.runtimeSeconds)
+        // A capped level is encoded on demand: its size is the video's cap and
+        // the sound over the runtime (a guide, the encode usually comes in
+        // under), never the source's.
+        let expected: Int64? = if let cap = quality.videoBitrate {
+            DownloadChoice.estimate(bitsPerSecond: cap + (sound?.bitrate ?? 640_000), seconds: item.runtimeSeconds)
         } else {
             source?.Size
         }
@@ -1929,34 +2026,34 @@ actor JellyfinLibrary: MediaServerLibrary {
     /// A progressive MP4 remux, the same parameters as `hlsStreamURL` but a
     /// single fragmented file (measured on the dev instance: an MKV with
     /// H.264 + E-AC-3 came back as H.264 copied + AAC, with an `mfra` index,
-    /// so it seeks). No Content-Length: it is written as it is remuxed.
+    /// so it seeks; FLAC and ALAC in MP4 play in AVFoundation too). No
+    /// Content-Length: it is written as it is remuxed.
     static func remuxURL(baseURL: URL, itemId: String, mediaSourceId: String,
                          sourceVideoCodec: String?, token: String,
-                         quality: LibraryStreamQuality = .original) -> URL {
+                         quality: LibraryStreamQuality = .original, sound: LibraryStreamSound? = nil) -> URL {
         // A capped level is always an H.264 encode (HEVC would keep HDR only
         // on some servers, see the Jellyfin notes); the original is copied.
-        let copiesHEVC = quality.maxBitrate == nil && (sourceVideoCodec == "hevc" || sourceVideoCodec == "h265")
+        let copiesHEVC = quality.videoBitrate == nil && (sourceVideoCodec == "hevc" || sourceVideoCodec == "h265")
         let videoCodec = copiesHEVC ? "hevc" : "h264"
-        let maxBitrate = quality.maxBitrate ?? 120_000_000
-        let audioBitrate = quality.maxBitrate == nil ? 640_000 : quality.audioBitrate
         var items: [URLQueryItem] = [
             .init(name: "static", value: "false"),
             .init(name: "MediaSourceId", value: mediaSourceId),
             .init(name: "DeviceId", value: JellyfinClientIdentity.deviceId),
             .init(name: "PlaySessionId", value: UUID().uuidString),
             .init(name: "VideoCodec", value: videoCodec),
-            .init(name: "AudioCodec", value: "aac"),
-            .init(name: "TranscodingMaxAudioChannels", value: String(quality.maxBitrate == nil ? 6 : quality.audioChannels)),
-            .init(name: "MaxAudioChannels", value: String(quality.maxBitrate == nil ? 6 : quality.audioChannels)),
-            .init(name: "AllowVideoStreamCopy", value: quality.maxBitrate == nil ? "true" : "false"),
-            .init(name: "MaxStreamingBitrate", value: String(maxBitrate)),
-            .init(name: "VideoBitrate", value: String(maxBitrate - audioBitrate)),
-            .init(name: "AudioBitrate", value: String(audioBitrate)),
+            .init(name: "AllowVideoStreamCopy", value: quality.videoBitrate == nil ? "true" : "false"),
+            .init(name: "VideoBitrate", value: String(quality.videoBitrate ?? 120_000_000)),
             .init(name: "hevc-rangetype", value: hevcRangeTypes),
         ]
-        if let width = quality.maxWidth, let height = quality.maxHeight {
-            items.append(.init(name: "MaxWidth", value: String(width)))
-            items.append(.init(name: "MaxHeight", value: String(height)))
+        if let sound {
+            items += sound.query
+        } else {
+            items += [
+                .init(name: "AudioCodec", value: "aac"),
+                .init(name: "TranscodingMaxAudioChannels", value: "6"),
+                .init(name: "MaxAudioChannels", value: "6"),
+                .init(name: "AudioBitrate", value: "640000"),
+            ]
         }
         return baseURL.appending(path: "Videos/\(itemId)/stream.mp4").appending(queryItems: items)
     }

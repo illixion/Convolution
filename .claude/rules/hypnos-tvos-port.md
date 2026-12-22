@@ -180,8 +180,10 @@ almost none of their views, whose gestures and chrome are touch/gaze-shaped:
   **Quality** (`TVPlayerQuality`, a transport-bar menu with a `sparkles.tv`
   icon, since AVKit's speed menu beside it is already a gauge): for a Library
   title the video window's levels and rules (`LibraryStreamQuality.offered`
-  for the title's own picture and bitrate, the saved preference, Auto's
-  step-down), and for a YouTube video (sideload builds) Auto plus the
+  for the title's own video bitrate, the saved preference, Auto's
+  step-down; a **Sound** menu beside it offers the Sound format, see the
+  Library rules: an object-audio title takes a new choice of objects from the
+  next Play), and for a YouTube video (sideload builds) Auto plus the
   renditions its master offers, a chosen one playing a loopback copy of the
   master holding only it, as in the video window (surround is spliced into
   the master first, and a size's HDR copy the player refuses drops to SDR).
