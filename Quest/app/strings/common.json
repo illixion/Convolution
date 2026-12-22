@@ -1,0 +1,1787 @@
+{
+  "app_name": {
+    "en": "Convolution",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Convolution"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "Convolution"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Convolution"
+      }
+    }
+  },
+  "common_2d": {
+    "en": "2D",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "2D"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "2D"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "2D"
+      }
+    }
+  },
+  "common_3d": {
+    "en": "3D",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "3D"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "3D"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "3D"
+      }
+    }
+  },
+  "common_ai3d_already_stereo": {
+    "en": "Already 3D",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Bereits 3D"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "すでに3Dです"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Уже в 3D"
+      }
+    }
+  },
+  "common_ai3d_converted": {
+    "en": "Not for a converted stream",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Nicht für konvertierte Streams"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "変換ストリームは非対応"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Не для преобразованного потока"
+      }
+    }
+  },
+  "common_ai3d_failed": {
+    "en": "AI 3D failed",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "KI-3D fehlgeschlagen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "AI 3Dに失敗しました"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Сбой ИИ 3D"
+      }
+    }
+  },
+  "common_ai3d_headset_software": {
+    "en": "Needs newer headset software",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Benötigt neuere Headset-Software"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "ヘッドセットの更新が必要です"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Нужно обновить ПО гарнитуры"
+      }
+    }
+  },
+  "common_ai3d_immersive": {
+    "en": "Not for 180° or 360° video",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Nicht für 180°- oder 360°-Videos"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "180°・360°の動画は非対応"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Не для видео 180° и 360°"
+      }
+    }
+  },
+  "common_ai3d_no_computer": {
+    "en": "No analysis computer",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Kein Analyserechner"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "解析コンピュータがありません"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Нет компьютера анализа"
+      }
+    }
+  },
+  "common_ai3d_not_video": {
+    "en": "Not yet for video",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Noch nicht für Videos"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "動画は未対応です"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Пока не для видео"
+      }
+    }
+  },
+  "common_ai3d_step_computer": {
+    "en": "Waiting for the analysis computer…",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Warten auf den Analyserechner…"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "解析コンピュータを待っています…"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Ожидание компьютера анализа…"
+      }
+    }
+  },
+  "common_ai3d_step_depth": {
+    "en": "Estimating depth…",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Tiefe wird berechnet…"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "深度を推定中…"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Оценка глубины…"
+      }
+    }
+  },
+  "common_ai3d_step_download": {
+    "en": "Downloading the model…",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Modell wird geladen…"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "モデルをダウンロード中…"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Загрузка модели…"
+      }
+    }
+  },
+  "common_ai3d_step_model": {
+    "en": "Loading the model…",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Modell wird vorbereitet…"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "モデルを読み込み中…"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Открытие модели…"
+      }
+    }
+  },
+  "common_ai3d_too_slow": {
+    "en": "Too slow on this headset",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Auf diesem Headset zu langsam"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "このヘッドセットでは処理が遅すぎます"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Слишком медленно на этой гарнитуре"
+      }
+    }
+  },
+  "common_ai_3d": {
+    "en": "AI 3D",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "KI-3D"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "AI 3D"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "ИИ 3D"
+      }
+    }
+  },
+  "common_audio": {
+    "en": "Audio",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Audio"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "音声"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Аудио"
+      }
+    }
+  },
+  "common_back": {
+    "en": "Back",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Zurück"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "戻る"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Назад"
+      }
+    }
+  },
+  "common_burned_in": {
+    "en": "{name} (the server converts the video)",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "{name} (der Server konvertiert das Video)"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "{name}(サーバーが映像を変換)"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "{name} (сервер преобразует видео)"
+      }
+    }
+  },
+  "common_cancel": {
+    "en": "Cancel",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Abbrechen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "キャンセル"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Отмена"
+      }
+    }
+  },
+  "common_cancel_download": {
+    "en": "Cancel download",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Download abbrechen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "ダウンロードをキャンセル"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Отменить загрузку"
+      }
+    }
+  },
+  "common_channels": {
+    "en": "{count} channels",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "{count} Kanäle"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "{count}チャンネル"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "{count} канал(ов)"
+      }
+    }
+  },
+  "common_close": {
+    "en": "Close",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Schließen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "閉じる"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Закрыть"
+      }
+    }
+  },
+  "common_dismiss": {
+    "en": "Dismiss",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Ausblenden"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "閉じる"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Скрыть"
+      }
+    }
+  },
+  "common_download": {
+    "en": "Download",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Laden"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "ダウンロード"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Загрузить"
+      }
+    }
+  },
+  "common_download_failed": {
+    "en": "Download failed",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Download fehlgeschlagen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "ダウンロードに失敗しました"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Ошибка загрузки"
+      }
+    }
+  },
+  "common_download_first": {
+    "en": "Download needed",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Download nötig"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "ダウンロードが必要"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Нужна загрузка"
+      }
+    }
+  },
+  "common_download_model_message": {
+    "en": "About {size} MB. Depth is estimated on this headset; pictures stay on it.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Etwa {size} MB. Die Tiefe wird auf diesem Headset berechnet; Bilder bleiben darauf."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "約{size} MBです。深度はこのヘッドセットで推定し、写真は外に送りません。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Около {size} МБ. Глубина оценивается на гарнитуре; снимки никуда не отправляются."
+      }
+    }
+  },
+  "common_download_model_title": {
+    "en": "Download the AI 3D model?",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "KI-3D-Modell laden?"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "AI 3Dモデルをダウンロードしますか?"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Загрузить модель ИИ 3D?"
+      }
+    }
+  },
+  "common_download_ready": {
+    "en": "Ready to play offline",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Offline abspielbar"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "オフラインで再生できます"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Доступно без сети"
+      }
+    }
+  },
+  "common_download_waiting": {
+    "en": "Waiting to download",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Download steht an"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "ダウンロード待ち"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Ожидает загрузки"
+      }
+    }
+  },
+  "common_downloaded": {
+    "en": "Downloaded",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Geladen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "ダウンロード済み"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Загружено"
+      }
+    }
+  },
+  "common_downloading": {
+    "en": "Downloading {percent}%",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Wird geladen: {percent}%"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "ダウンロード中 {percent}%"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Загрузка: {percent}%"
+      }
+    }
+  },
+  "common_hide_password": {
+    "en": "Hide password",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Passwort verbergen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "パスワードを隠す"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Скрыть пароль"
+      }
+    }
+  },
+  "common_info_audio": {
+    "en": "Sound",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Ton"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "音声"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Звук"
+      }
+    }
+  },
+  "common_info_converted_to": {
+    "en": "Converted: {change}",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Konvertiert: {change}"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "変換: {change}"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Преобразование: {change}"
+      }
+    }
+  },
+  "common_info_notes": {
+    "en": "What differs from the file",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Abweichungen von der Datei"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "ファイルとの違い"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Отличия от файла"
+      }
+    }
+  },
+  "common_info_picture": {
+    "en": "Picture",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Bild"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "映像"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Изображение"
+      }
+    }
+  },
+  "common_info_plays_as": {
+    "en": "Plays as: {route}",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Wiedergabe als: {route}"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "再生方法: {route}"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Воспроизведение: {route}"
+      }
+    }
+  },
+  "common_info_title": {
+    "en": "Playback info",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Wiedergabeinfo"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "再生情報"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Сведения о воспроизведении"
+      }
+    }
+  },
+  "common_info_why": {
+    "en": "Why",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Grund"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "理由"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Причины"
+      }
+    }
+  },
+  "common_keep_current": {
+    "en": "Keep current",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Beibehalten"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "このまま"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Оставить"
+      }
+    }
+  },
+  "common_load_more": {
+    "en": "Load more",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Mehr laden"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "さらに読み込む"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Загрузить ещё"
+      }
+    }
+  },
+  "common_may_not_play": {
+    "en": "This file may not play as it is on this headset.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Diese Datei lässt sich auf diesem Headset möglicherweise nicht unverändert abspielen."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "このファイルはこのヘッドセットではそのまま再生できない場合があります。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Этот файл может не воспроизвестись на этой гарнитуре без преобразования."
+      }
+    }
+  },
+  "common_minutes": {
+    "en": "{count} min",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "{count} Min."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "{count}分"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "{count} мин"
+      }
+    }
+  },
+  "common_mono": {
+    "en": "Mono",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Mono"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "モノラル"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Моно"
+      }
+    }
+  },
+  "common_note_downmix": {
+    "en": "Sound is mixed down to fewer channels",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Ton wird auf weniger Kanäle heruntergemischt"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "音声は少ないチャンネルにダウンミックス"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Звук сводится в меньшее число каналов"
+      }
+    }
+  },
+  "common_note_downscale": {
+    "en": "Picture is made smaller",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Bild wird verkleinert"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "映像は縮小されます"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Изображение уменьшается"
+      }
+    }
+  },
+  "common_note_dv_base": {
+    "en": "Plays the base picture without its dynamic metadata",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Nur die Basisschicht ohne dynamische Metadaten"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "動的メタデータを使わず基本映像を再生"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Воспроизводится базовый слой без динамических метаданных"
+      }
+    }
+  },
+  "common_note_hdr_converted": {
+    "en": "HDR converted to SDR",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "HDR in SDR konvertiert"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "HDRをSDRに変換"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "HDR преобразован в SDR"
+      }
+    }
+  },
+  "common_note_hdr_sdr": {
+    "en": "HDR shown on an SDR display",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "HDR auf einem SDR-Display"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "HDRをSDRディスプレイで表示"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "HDR на SDR-экране"
+      }
+    }
+  },
+  "common_note_lossy": {
+    "en": "Sound is converted with loss",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Ton wird verlustbehaftet konvertiert"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "音声は非可逆変換されます"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Звук преобразуется с потерями"
+      }
+    }
+  },
+  "common_note_objects": {
+    "en": "Object audio isn’t rendered on this headset yet",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Objektaudio wird noch nicht wiedergegeben"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "このヘッドセットはオブジェクトオーディオに未対応です"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Объектный звук пока не воспроизводится на этой гарнитуре"
+      }
+    }
+  },
+  "common_nothing_playing": {
+    "en": "Nothing is playing.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Nichts wird wiedergegeben."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "再生中の項目はありません。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Ничего не воспроизводится."
+      }
+    }
+  },
+  "common_object_audio": {
+    "en": "Object audio",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Objektaudio"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "オブジェクトオーディオ"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Объектный звук"
+      }
+    }
+  },
+  "common_pause": {
+    "en": "Pause",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Pause"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "一時停止"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Пауза"
+      }
+    }
+  },
+  "common_play": {
+    "en": "Play",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Wiedergabe"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "再生"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Воспроизвести"
+      }
+    }
+  },
+  "common_player": {
+    "en": "Player",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Player"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "プレーヤー"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Плеер"
+      }
+    }
+  },
+  "common_position": {
+    "en": "Playback position",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Wiedergabeposition"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "再生位置"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Позиция воспроизведения"
+      }
+    }
+  },
+  "common_preferred": {
+    "en": "{name} · Preferred",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "{name} · Bevorzugt"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "{name} · 優先"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "{name} · предпочитаемая"
+      }
+    }
+  },
+  "common_quality": {
+    "en": "Quality",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Qualität"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "画質"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Качество"
+      }
+    }
+  },
+  "common_quality_auto": {
+    "en": "Auto",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Auto"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "自動"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Авто"
+      }
+    }
+  },
+  "common_quality_banner": {
+    "en": "Couldn’t keep up. Now {quality}, converted by the server.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Kam nicht hinterher. Jetzt {quality}, vom Server konvertiert."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "再生が追いつきません。現在は{quality}(サーバー変換)。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Не успевало. Теперь {quality}, преобразовано сервером."
+      }
+    }
+  },
+  "common_quality_converts": {
+    "en": "The server converts to {height}p",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Server konvertiert auf {height}p"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "サーバーが{height}pに変換"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Сервер преобразует в {height}p"
+      }
+    }
+  },
+  "common_quality_lower": {
+    "en": "Lower quality",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Qualität senken"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "画質を下げる"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Снизить качество"
+      }
+    }
+  },
+  "common_quality_original": {
+    "en": "Always Direct Play",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Immer Direktwiedergabe"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "常にダイレクトプレイ"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Всегда напрямую"
+      }
+    }
+  },
+  "common_quality_proposal": {
+    "en": "Can’t keep up. Switch to {quality}?",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Kommt nicht hinterher. Zu {quality} wechseln?"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "再生が追いつきません。{quality}に切り替えますか?"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Не успевает. Переключиться на {quality}?"
+      }
+    }
+  },
+  "common_quality_restore": {
+    "en": "Back to original",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Zurück zum Original"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "元の画質に戻す"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Вернуть оригинал"
+      }
+    }
+  },
+  "common_quality_restore_to": {
+    "en": "Back to {quality}",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Zurück zu {quality}"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "{quality}に戻す"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Вернуть {quality}"
+      }
+    }
+  },
+  "common_reason_audio_channels": {
+    "en": "Too many audio channels",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Zu viele Audiokanäle"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "音声チャンネルが多すぎます"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Слишком много аудиоканалов"
+      }
+    }
+  },
+  "common_reason_audio_codec": {
+    "en": "This headset can’t decode the sound codec",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Audiocodec wird nicht unterstützt"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "この音声コーデックに対応していません"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Гарнитура не декодирует этот аудиокодек"
+      }
+    }
+  },
+  "common_reason_audio_external": {
+    "en": "The sound is in a separate file",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Ton liegt in separater Datei"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "音声が別ファイルです"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Звук в отдельном файле"
+      }
+    }
+  },
+  "common_reason_audio_remux": {
+    "en": "The sound can’t be repackaged",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Ton kann nicht neu verpackt werden"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "音声を再パッケージできません"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Звук нельзя перепаковать"
+      }
+    }
+  },
+  "common_reason_bit_depth": {
+    "en": "This headset can’t decode this bit depth",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Farbtiefe wird nicht unterstützt"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "このビット深度に対応していません"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Эта глубина цвета не поддерживается"
+      }
+    }
+  },
+  "common_reason_bitrate": {
+    "en": "The quality limit is below the file’s bitrate",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Qualitätsgrenze liegt unter der Bitrate der Datei"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "画質の上限がファイルのビットレートより低い"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Ограничение качества ниже битрейта файла"
+      }
+    }
+  },
+  "common_reason_burn_in": {
+    "en": "Picture subtitles are drawn into the video",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Bild-Untertitel werden ins Video eingebrannt"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "画像字幕を映像に焼き込みます"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Графические субтитры вшиваются в видео"
+      }
+    }
+  },
+  "common_reason_chroma": {
+    "en": "This headset can’t decode this chroma format",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Farbformat wird nicht unterstützt"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "この色差形式に対応していません"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Этот формат цветности не поддерживается"
+      }
+    }
+  },
+  "common_reason_container": {
+    "en": "The file’s container isn’t supported",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Containerformat wird nicht unterstützt"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "ファイル形式に対応していません"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Формат контейнера не поддерживается"
+      }
+    }
+  },
+  "common_reason_failed": {
+    "en": "Playing the file as it is failed",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Direkte Wiedergabe ist fehlgeschlagen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "そのままの再生に失敗しました"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Воспроизведение файла как есть не удалось"
+      }
+    }
+  },
+  "common_reason_other": {
+    "en": "The server converts this file",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Der Server konvertiert diese Datei"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "サーバーがファイルを変換します"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Сервер преобразует этот файл"
+      }
+    }
+  },
+  "common_reason_spatial": {
+    "en": "Spatial video is converted to side by side",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Spatial Video wird zu Side-by-Side konvertiert"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "空間ビデオをサイドバイサイドに変換"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Пространственное видео преобразуется в side-by-side"
+      }
+    }
+  },
+  "common_reason_video_codec": {
+    "en": "This headset can’t decode the video codec",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Videocodec wird nicht unterstützt"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "この映像コーデックに対応していません"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Гарнитура не декодирует этот видеокодек"
+      }
+    }
+  },
+  "common_reason_video_range": {
+    "en": "This HDR format isn’t supported",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Dieses HDR-Format wird nicht unterstützt"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "このHDR形式に対応していません"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Этот формат HDR не поддерживается"
+      }
+    }
+  },
+  "common_reason_video_remux": {
+    "en": "The video can’t be repackaged",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Video kann nicht neu verpackt werden"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "映像を再パッケージできません"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Видео нельзя перепаковать"
+      }
+    }
+  },
+  "common_reason_video_size": {
+    "en": "The picture is larger than this headset decodes",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Bild ist größer als das Headset dekodiert"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "解像度が大きすぎます"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Разрешение выше возможностей гарнитуры"
+      }
+    }
+  },
+  "common_remove_download": {
+    "en": "Remove offline download",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Offline-Download entfernen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "ダウンロードを削除"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Удалить загруженную копию"
+      }
+    }
+  },
+  "common_retry_download": {
+    "en": "Retry download",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Download wiederholen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "ダウンロードを再試行"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Повторить загрузку"
+      }
+    }
+  },
+  "common_route_audio": {
+    "en": "Server converts the sound",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Server konvertiert den Ton"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "サーバーが音声を変換"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Сервер преобразует звук"
+      }
+    }
+  },
+  "common_route_direct": {
+    "en": "Direct Play",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Direktwiedergabe"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "ダイレクトプレイ"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Прямое воспроизведение"
+      }
+    }
+  },
+  "common_route_downloaded": {
+    "en": "Downloaded file",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Heruntergeladene Datei"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "ダウンロード済みファイル"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Загруженный файл"
+      }
+    }
+  },
+  "common_route_remux": {
+    "en": "Server remux (video copied)",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Server-Remux (Video kopiert)"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "サーバーでリマックス(映像はコピー)"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Сервер перепаковывает (видео копируется)"
+      }
+    }
+  },
+  "common_route_video": {
+    "en": "Server converts the video",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Server konvertiert das Video"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "サーバーが映像を変換"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Сервер преобразует видео"
+      }
+    }
+  },
+  "common_search": {
+    "en": "Search",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Suchen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "検索"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Поиск"
+      }
+    }
+  },
+  "common_seek_back": {
+    "en": "Back 10 s",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "10 s zurück"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "10秒戻る"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Назад на 10 с"
+      }
+    }
+  },
+  "common_seek_forward": {
+    "en": "Forward 10 s",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "10 s vor"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "10秒進む"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Вперёд на 10 с"
+      }
+    }
+  },
+  "common_server_converts": {
+    "en": "The server converts this track",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Der Server konvertiert diese Spur"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "サーバーがこのトラックを変換"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Сервер преобразует эту дорожку"
+      }
+    }
+  },
+  "common_server_unreachable": {
+    "en": "Cannot reach {server}. Your downloads still play.",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "{server} ist nicht erreichbar. Downloads laufen weiterhin."
+      },
+      "ja": {
+        "state": "translated",
+        "value": "{server}に接続できません。ダウンロードは再生できます。"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Сервер {server} недоступен. Загрузки воспроизводятся."
+      }
+    }
+  },
+  "common_show_password": {
+    "en": "Show password",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Passwort anzeigen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "パスワードを表示"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Показать пароль"
+      }
+    }
+  },
+  "common_speed": {
+    "en": "Speed",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Tempo"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "再生速度"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Скорость"
+      }
+    }
+  },
+  "common_speed_normal": {
+    "en": "Normal (1×)",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Normal (1×)"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "標準 (1×)"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Обычная (1×)"
+      }
+    }
+  },
+  "common_stereo": {
+    "en": "Stereo",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Stereo"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "ステレオ"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Стерео"
+      }
+    }
+  },
+  "common_subtitles": {
+    "en": "Subtitles",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Untertitel"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "字幕"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Субтитры"
+      }
+    }
+  },
+  "common_subtitles_off": {
+    "en": "Off",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Aus"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "オフ"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Выкл."
+      }
+    }
+  },
+  "common_try_again": {
+    "en": "Try again",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Erneut versuchen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "再試行"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Повторить"
+      }
+    }
+  },
+  "common_watched": {
+    "en": "Watched",
+    "translations": {
+      "de": {
+        "state": "translated",
+        "value": "Gesehen"
+      },
+      "ja": {
+        "state": "translated",
+        "value": "視聴済み"
+      },
+      "ru": {
+        "state": "translated",
+        "value": "Просмотрено"
+      }
+    }
+  }
+}

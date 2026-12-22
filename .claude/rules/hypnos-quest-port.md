@@ -18,6 +18,14 @@ redesign on that layer, then one shared Jellyfin client and planner in RAVESDK
 (`RAVEQuestCore` still has its own). AI 3D and accurate AV reproduction are the
 two core features; object audio comes after.
 
+## The UI (`com.illixion.convolution.ui`)
+
+Side rail, one back stack per destination, dark UI Set theme. `ui/theme`,
+`components`, `contracts` and `shell` belong to the shell; each screen folder has
+one owner and one `app/strings/<area>.json` (`docs/plans/quest-ui-redesign.md`
+§10 has the map, the entry points, the components and the UI Set gotchas). Screen
+code never owns another owner's folder.
+
 ## The data layer (`com.illixion.convolution.data`)
 
 - UI reads `StateFlow` snapshots and sends requests: `LibraryViewModel` /
@@ -78,6 +86,14 @@ Caption/control compositor layers at higher density improved softness but did
 not establish a resolution or performance benchmark. Controller versus hand
 input is not separately confirmed; Quest 2 and older-OS fallbacks need checks.
 
+Never use an Android Toast: on Quest 3 the Horizon shell draws it on a huge
+forced display of its own, which took GPU memory from 0.8 to 4.4 GB and got the
+app killed (2026-12-22, once taking the shell with it). Say things in the app's
+own UI: `data/PlayerMessages` for the player; `PlayerMessagesTest` fails on a Toast.
+
+`ConvolutionRenderersFactory` gives the FLAC decoder 512 KB of input: its 32 KB
+default stops 24-bit 7.1 (TrueHD converted by the server) after a few seconds.
+
 Direct video panels bind ISDK interaction in `panelSetup` after SceneObject
 creation. Captions use `NoCollision` so they cannot intercept picture input.
 Initial placement waits for a valid head pose and seeds previous picture pose
@@ -87,8 +103,8 @@ eye crops inset one pixel to avoid an adjacent-eye filtering seam. These were
 device-found fixes; preserve them when refactoring presentation bindings.
 
 Home stereo is gated by OS SDK 207; older releases route stereo into Spatial
-mode. Secondary windows have the SDK's inline fallback. The settings, series/season
-and collection state exist in the data layer but have no screens yet. Object
+mode. Secondary windows have the SDK's inline fallback. Series/season and
+collection state exist in the data layer but have no dedicated screens yet. Object
 audio is not rendered; film/disc package downloads and fake-3D video remain.
 
 ## Build and validation

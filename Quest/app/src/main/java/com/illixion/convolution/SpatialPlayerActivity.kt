@@ -6,11 +6,11 @@ import android.os.Bundle
 import android.util.Log
 import android.view.Surface
 import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.illixion.convolution.ui.player.Captions
+import com.illixion.convolution.ui.player.PlayerControls
+import com.illixion.convolution.ui.theme.ConvolutionTheme
 import com.meta.spatial.compose.ComposeFeature
 import com.meta.spatial.compose.composePanel
 import com.meta.spatial.core.*
@@ -24,7 +24,6 @@ import com.meta.spatial.runtime.LayerConfig
 import com.meta.spatial.runtime.StereoMode
 import com.meta.spatial.toolkit.*
 import com.meta.spatial.vr.VRFeature
-import kotlinx.coroutines.delay
 
 /** Passthrough viewing mode. This owns panel placement, never playback. */
 class SpatialPlayerActivity : AppSystemActivity(), PlaybackSession.Host {
@@ -73,7 +72,7 @@ class SpatialPlayerActivity : AppSystemActivity(), PlaybackSession.Host {
                     layerConfig = LayerConfig(zIndex = 2)
                     includeGlass = false; themeResourceId = R.style.QuestPanelTransparent
                 }
-                composePanel { setContent { MaterialTheme {
+                composePanel { setContent { ConvolutionTheme {
                     PlayerControls(session,true,{ returnHome(false) },{ returnHome(true) })
                 } } }
             },
@@ -85,12 +84,7 @@ class SpatialPlayerActivity : AppSystemActivity(), PlaybackSession.Host {
                     enableTransparent = true; includeGlass = false; themeResourceId = R.style.QuestPanelTransparent
                 }
                 composePanel { setContent {
-                    var bottom by remember { mutableStateOf("") }; var top by remember { mutableStateOf("") }
-                    LaunchedEffect(session) { while(true) { bottom=session.bottomCaption(); top=session.topCaption(); delay(50) } }
-                    MaterialTheme { Box(Modifier.fillMaxSize().padding(32.dp)) {
-                        if(bottom.isNotEmpty()) Caption(bottom,Modifier.align(Alignment.BottomCenter))
-                        if(top.isNotEmpty()) Caption(top,Modifier.align(Alignment.TopCenter))
-                    } }
+                    ConvolutionTheme { Box(Modifier.fillMaxSize().padding(8.dp)) { Captions(session) } }
                 } }
             })
     }
@@ -163,10 +157,3 @@ class SpatialPlayerActivity : AppSystemActivity(), PlaybackSession.Host {
     }
 }
 
-@Composable
-private fun Caption(text: String, modifier: Modifier) {
-    Surface(modifier, color = androidx.compose.ui.graphics.Color.Black.copy(alpha = .8f), shape = MaterialTheme.shapes.small) {
-        Text(text,Modifier.padding(horizontal=16.dp,vertical=8.dp),color=androidx.compose.ui.graphics.Color.White,
-            style=MaterialTheme.typography.headlineMedium,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
-    }
-}

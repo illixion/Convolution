@@ -34,7 +34,35 @@
       ]
     },
     {
-      "path": "Quest/app/strings.json",
+      "path": "Quest/app/strings/common.json",
+      "kind": "json"
+    },
+    {
+      "path": "Quest/app/strings/shell.json",
+      "kind": "json"
+    },
+    {
+      "path": "Quest/app/strings/library.json",
+      "kind": "json"
+    },
+    {
+      "path": "Quest/app/strings/detail.json",
+      "kind": "json"
+    },
+    {
+      "path": "Quest/app/strings/pictures.json",
+      "kind": "json"
+    },
+    {
+      "path": "Quest/app/strings/viewer.json",
+      "kind": "json"
+    },
+    {
+      "path": "Quest/app/strings/player.json",
+      "kind": "json"
+    },
+    {
+      "path": "Quest/app/strings/settings.json",
       "kind": "json"
     }
   ],

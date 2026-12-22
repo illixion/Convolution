@@ -10,18 +10,18 @@
     <uses-permission android:name="com.oculus.permission.HAND_TRACKING" />
     <uses-feature android:name="com.oculus.feature.RENDER_MODEL" android:required="false" />
     <uses-permission android:name="com.oculus.permission.RENDER_MODEL" />
-    <application android:label="@string/app_name" android:allowBackup="false" android:usesCleartextTraffic="true" android:theme="@android:style/Theme.Material.NoActionBar">
+    <application android:label="@string/app_name" android:allowBackup="false" android:usesCleartextTraffic="true" android:theme="@style/ConvolutionWindow">
         <uses-native-library android:name="libossdk.oculus.so" android:required="true" />
         <uses-native-library android:name="libOpenCL.so" android:required="false" />
         <meta-data android:name="com.oculus.handtracking.version" android:value="V2.0" />
         <meta-data android:name="com.oculus.vr.focusaware" android:value="true" />
         <meta-data android:name="com.oculus.supportedDevices" android:value="quest2|quest3|quest3s" />
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:resizeableActivity="true">
-            <layout android:defaultWidth="1000dp" android:defaultHeight="720dp" />
+            <layout android:defaultWidth="1024dp" android:defaultHeight="640dp" android:minWidth="640dp" android:minHeight="500dp" />
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /><category android:name="com.oculus.intent.category.2D" /></intent-filter>
         </activity>
         <activity android:name=".HomePlayerActivity" android:exported="false" android:resizeableActivity="true">
-            <layout android:defaultWidth="1280dp" android:defaultHeight="900dp" />
+            <layout android:defaultWidth="1024dp" android:defaultHeight="576dp" android:minWidth="640dp" android:minHeight="400dp" />
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="com.oculus.intent.category.2D" /></intent-filter>
         </activity>
         <activity android:name=".SpatialPlayerActivity" android:exported="false" android:launchMode="singleTask" android:configChanges="density|keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|uiMode" android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen">

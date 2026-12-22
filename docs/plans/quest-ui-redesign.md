@@ -4,8 +4,7 @@ Spec for bringing the Quest port to feature and UI parity with the visionOS app,
 Layout SDK and Spatial SDK. Several agents implement it in parallel: §10 says who owns which files and §11 the order.
 
 Audited 2026-12-22 at `f965e3f2` (branch `quest-ui`) in Meta Spatial Simulator against the disposable Stash and
-Jellyfin fixtures. Screenshot numbers below are files in `build/quest-audit/` of the quest-ui worktree
-(`/Users/ixion/Worktrees/Hypnos-quest-ui/Hypnos/build/quest-audit/`). That folder is git-ignored: copy anything you
+Jellyfin fixtures. Screenshot numbers below are files in `/Users/ixion/Projects/Hypnos/build/quest-audit/`. That folder is git-ignored: copy anything you
 need to keep before the worktree is removed.
 
 ## 1. What the product is, and what that means for the UI
@@ -408,7 +407,7 @@ Until a piece exists, the screen's `Route` adapts the current code or a fake and
 ```
 com/illixion/convolution/
   MainActivity.kt              theme + AppShell only                              Shell
-  HomePlayerActivity.kt        moved out of PlayerPanels.kt                       E
+  HomePlayerActivity.kt        the window player's activity                       E
   SpatialPlayerActivity.kt                                                        E
   data/                        data workstream; UI agents read only
   ui/theme/  ui/components/  ui/contracts/  ui/shell/                             Shell
@@ -425,11 +424,48 @@ app/src/test/java/com/illixion/convolution/ui/<area>/                           
 - Playback, renderer and analysis files (`PlaybackSession`, `SmoothMotionRenderer`, `Analysis*`, `DepthWarpPass`,
   `PhotoDepth`, `StereoPhoto`, core bridge) stay where they are and belong to the playback, format and AI 3D
   workstreams. UI agents call them through `ui/contracts`.
-- `ui/contracts` holds the UI-side types (`PlayerUiState`, `PlayerActions`, `PlaybackInfoUi`, `TrackUi`,
-  `QualityUi`, `Ai3dUi`) and every screen's state and actions. Frozen after Phase 0; changes go through the Shell owner.
+- `ui/contracts` holds only what more than one owner needs (navigation, `AppContext`, player and AI 3D types);
+  a screen's own state and actions live in its owner's folder. Changes to contracts go through the Shell owner.
 - After Phase 0, an agent edits only its own folders and string file. A needed shared-component change is a request
   to the Shell owner, not a local copy.
 - Each agent works in its own `apple-worktree`.
+
+### 10.1 What Phase 0 gives a screen owner
+
+Each owner starts from an adapter that already hosts that screen's behaviour and replaces it in place. The entry
+points are fixed (`ui/shell/Pages.kt` calls them; renaming one is a Shell change):
+
+| Owner | Files today | Entry points |
+|---|---|---|
+| A | `library/home/LibraryHomeScreen`, `library/browse/BrowseScreen`, `ondevice/OnDeviceScreen`, `nowplaying/NowPlayingScreen` | `LibraryHomeRoute(app)`, `BrowseRoute(app, section)`, `OnDeviceRoute(app)`, `NowPlayingRoute(app)`, `MiniPlayer(app)` |
+| B | `library/detail/{DetailScreen,SeriesScreen}` | `DetailRoute(app, itemId)`, `SeriesRoute`, `CollectionRoute` |
+| C | `pictures/{PicturesScreen,PictureGrid,AlbumsScreen}` | `PicturesRoute`, `AlbumsRoute`, `AlbumPicturesRoute(app, albumId, title)` |
+| D | `viewer/{ViewerScreen,ViewerImage}` | `ViewerRoute(app, page)` (`Page.Viewer` covers the window) |
+| E | `player/{WindowPlayer,PlayerControls,Captions,PlaybackErrorCard}`, `HomePlayerActivity`, `SpatialPlayerActivity` | `WindowPlayer`, `PlayerControls`, `Captions(session)` |
+| F | `settings/{SettingsScreen,StashSetupScreen,AnalysisSettingsSection}`, `signin/{SignInScreen,DeviceSetupScreen}` | `SettingsRoute`, `SettingsSectionRoute`, `StashSetupRoute`, `SignInRoute`, `DeviceSetupRoute` |
+
+- **Contracts.** `AppContext` (`library`, `stash`, `navigation`, `playback: PlayerActions`, `play(item, PlayChoice)`);
+  `Navigation` (`push(Page)`, `back()`, `select`, `popToRoot`; one back stack per destination, saved across restarts of
+  the activity); `pageFor(item)`; `PlayerUiState`, `PlaybackInfoUi`, `TrackUi`, `QualityUi`; `Ai3dUi`.
+- **Components.** `ScreenScaffold(title, onBack, tag, actions)`, `Shelf`, `MediaGrid(minCell, onNearEnd)`,
+  `SectionHeader`; `PosterCard`, `LandscapeCard`, `AlbumCard`, `FormatBadge`, `BadgeRow`; `SegmentedRow`,
+  `OptionRow`, `ConfirmDialog`, `ChoiceDialog`, `SettingSwitchRow`, `SettingChoiceRow`; `SearchField`, `FormField`,
+  `SecureFormField`; `SidePanel(key, title, onClose)`; `Scrubber`, `Ai3dControl`, `PlaybackInfoChip`/`Panel`,
+  `TrackPicker`, `QualityPicker`, `SpeedPicker`, `QualityBanner`, `MiniPlayerBar`; `EmptyState`, `ErrorState`,
+  `ErrorRow`, `Banner`, `LoadingSkeleton`, `LoadMore`, `ProgressBar`, `Spinner`; `IconAction`, `Artwork`,
+  `SignedImage`; wording helpers in `Words.kt`/`Media.kt`. See them all on Settings › **Component gallery** (debug builds).
+- **Theme.** `ConvolutionTheme` wraps every activity and spatial window; `Layout` has gutter, card gap and target
+  sizes; `CaptionColors`.
+- **UI Set 1.0.0 gotchas.** `ColorScheme.surfaceColors()` and `BrushSpec.representativeColor` are internal (use
+  `panelColors()` and `BrushSpec.flat`); surfaces are translucent, so anything over video or in its own window also
+  needs `Modifier.opaqueBase(shape)`; `TextTileButton` is a tall square tile, not a list row (use `OptionRow`);
+  icons are `metavrx.uiset.compose.theme.icons.Icons.Regular.*` with no sub-package import.
+- **Strings.** `app/strings/<area>.json`; the generator requires the file's key prefix (`common_` or `app_name`,
+  `shell_`, `library_`, `detail_`, `pictures_`, `viewer_`, `player_`, `settings_`/`signin_`) and rejects duplicate
+  keys. Its tests: `python3 Quest/app/test_generate_string_resources.py`.
+- **Known limits.** The Stash repository holds one picture query, so moving between Pictures and an album reloads.
+  A title's home shelves come from the core, where Up Next includes resume items, so it can repeat Continue
+  Watching. The simulator's `ui dump` omits spatial-window content, and it can't show a panel wider than its view.
 
 ## 11. Phases and acceptance
 
@@ -442,12 +478,15 @@ simulator: check panels by screenshot.
 ### Phase 0: shell and foundations (one agent, blocks the rest)
 Strings generator reads `app/strings/*.json` and fails on duplicate keys; theme; components; contracts; rail,
 destinations and back stacks; move today's screens into their new folders unchanged in behaviour; manifest sizes;
-dark theme in both players.
-- [ ] One navigation bar (the rail) with icons; collapsed at 800 dp wide (screenshots at 800×500, 1024×640, 1600×960).
-- [ ] Back from any pushed page returns to its parent; Back at a root leaves the app.
-- [ ] No purple anywhere; player menu and captions are dark.
-- [ ] Every current function still works; a component gallery screen (debug only) shows each shared component.
-- [ ] Generator test for duplicate keys; unit tests for the navigator.
+dark theme in both players. Done 2026-12-22 (simulator; screenshots in the shell worktree's
+`build/quest-shell-shots/`, git-ignored).
+- [x] One navigation bar (the rail) with icons; collapsed at 800 dp wide (checked at 800×500 and 1024×640; at
+  1600×960 the rail stays expanded, but the simulator crops a panel that large, so it was not seen whole).
+- [x] Back from any pushed page returns to its parent; Back at a root leaves the app.
+- [x] No purple anywhere; player menu and captions are dark.
+- [x] Every current function still works in the simulator; a component gallery screen (debug only) shows each
+  shared component. The spatial player was not run (needs a headset).
+- [x] Generator test for duplicate keys; unit tests for the navigator.
 
 ### Phase 1: screens (parallel, A–F)
 | Owner | Scope | Simulator acceptance |
@@ -460,8 +499,8 @@ dark theme in both players.
 | F | Settings, sign-in, Stash, Device Setup | every row changes behaviour and survives relaunch; password and API key masked; three distinct sign-in errors; Stash is saved only after a successful test; Device Setup opaque in all four languages |
 
 ### Phase 2: wiring and clean-up
-Connect `Route`s to the data layer; connect format/object-audio and AI 3D work as they land; delete `LibraryUI.kt`,
-`StashPictures.kt`, `PlayerPanels.kt` leftovers and unused strings; update `Quest/README.md`.
+Connect `Route`s to the data layer; connect format/object-audio and AI 3D work as they land; delete unused strings;
+update `Quest/README.md`.
 - [ ] A full pass of §2: every row fixed or written down as open.
 
 ### Only a headset can check

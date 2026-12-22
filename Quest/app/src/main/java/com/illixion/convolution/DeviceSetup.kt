@@ -1,20 +1,10 @@
 package com.illixion.convolution
 
-import androidx.compose.ui.res.stringResource
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.Text
-import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.repeatOnLifecycle
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
 import kotlinx.coroutines.CancellationException
@@ -24,8 +14,6 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
-import metavrx.uiset.compose.button.ButtonStyle
-import metavrx.uiset.compose.button.LabelButton
 import org.bouncycastle.crypto.hpke.HPKE
 import org.json.JSONObject
 import java.io.DataInputStream
@@ -135,53 +123,8 @@ internal object DeviceSetupWire {
     }
 }
 
-@Composable
-internal fun DeviceSetupPanel(lifecycle: Lifecycle, onImport: (JSONObject) -> String, onClose: () -> Unit) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val importPayload by rememberUpdatedState(onImport)
-    var retry by remember { mutableIntStateOf(0) }
-    var code by remember { mutableStateOf<Bitmap?>(null) }
-    var status by remember { mutableStateOf(context.getString(R.string.starting_device_setup)) }
-    var finished by remember { mutableStateOf(false) }
-
-    LaunchedEffect(retry, lifecycle) {
-        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            if (finished) return@repeatOnLifecycle
-            code = null
-            status = context.getString(R.string.starting_device_setup)
-            try {
-                receiveSetup(context, onCode = { code = it; status = "" }, onImport = { importPayload(it) })
-                status = context.getString(R.string.settings_received)
-                finished = true
-            } catch (cancelled: kotlinx.coroutines.TimeoutCancellationException) {
-                status = context.getString(R.string.setup_code_expired)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                status = context.getString(R.string.could_not_receive_settings_check_that_both_devices_are_on_)
-            } finally {
-                code = null
-            }
-        }
-    }
-
-    Column(Modifier.fillMaxWidth().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(stringResource(R.string.device_setup))
-        code?.let {
-            Image(it.asImageBitmap(), contentDescription = stringResource(R.string.convolution_setup_qr_code), modifier = Modifier.size(300.dp))
-            Text(stringResource(R.string.scan_the_code_from_convolution_on_your_other_device_to_sen))
-        }
-        if (status.isNotBlank()) Text(status)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            LabelButton(label = if (finished) stringResource(R.string.done) else stringResource(R.string.close), onClick = onClose, style = ButtonStyle.Secondary)
-            if (code == null && !finished && !status.startsWith("Starting")) {
-                LabelButton(label = stringResource(R.string.new_code), onClick = { retry++ })
-            }
-        }
-    }
-}
-
-private suspend fun receiveSetup(
+/** Advertises this headset and waits for one setup payload, as the QR code asks. */
+internal suspend fun receiveSetup(
     context: Context,
     onCode: (Bitmap) -> Unit,
     onImport: (JSONObject) -> String,

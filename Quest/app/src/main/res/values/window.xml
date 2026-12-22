@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- What the window shows before Compose draws: dark, like the theme. -->
+    <color name="convolution_window">#FF121214</color>
+    <style name="ConvolutionWindow" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/convolution_window</item>
+    </style>
+</resources>
