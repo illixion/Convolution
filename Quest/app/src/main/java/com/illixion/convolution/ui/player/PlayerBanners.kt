@@ -2,17 +2,10 @@ package com.illixion.convolution.ui.player
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import com.illixion.convolution.PlaybackSession
 import com.illixion.convolution.R
-import com.illixion.convolution.data.NowPlaying
-import com.illixion.convolution.data.PlayerMessages
 import com.illixion.convolution.data.StreamQuality
 import com.illixion.convolution.ui.components.Banner
 import com.illixion.convolution.ui.components.QualityBanner
@@ -27,26 +20,30 @@ private const val MESSAGE_MILLIS = 6000L
  * the space when there is nothing to say.
  */
 @Composable
-fun PlayerBanners(session: PlaybackSession, modifier: Modifier = Modifier, otherwise: @Composable () -> Unit = {}) {
-    val playing by NowPlaying.state.collectAsState()
-    val message by PlayerMessages.state.collectAsState()
-    val dismissedStep = rememberSaveable { mutableStateOf(0L) }
-    val notice = message
-    val now = playing
+fun PlayerBanners(
+    state: PlayerViewState,
+    callbacks: PlayerCallbacks,
+    modifier: Modifier = Modifier,
+    otherwise: @Composable () -> Unit = {},
+) {
+    val notice = state.message
+    val now = state.now
+    val events = state.events
     when {
         notice != null -> {
             LaunchedEffect(notice.id) {
                 delay(MESSAGE_MILLIS)
-                PlayerMessages.dismiss(notice.id)
+                callbacks.dismissMessage(notice.id)
             }
             Banner(stringResource(notice.text), modifier.testTag("player-message"),
-                dismissLabel = stringResource(R.string.common_dismiss), onDismiss = { PlayerMessages.dismiss(notice.id) })
+                dismissLabel = stringResource(R.string.common_dismiss),
+                onDismiss = { callbacks.dismissMessage(notice.id) })
         }
-        now != null && (now.proposal != null || stepDownToSay(now.events, dismissedStep.value) != null) ->
-            QualityBanner(now.events, now.proposal, onAccept = session::acceptProposal,
-                onReject = session::dismissProposal,
-                onRestore = { quality: StreamQuality -> session.selectQuality(quality.wire) },
-                modifier = modifier, dismissedAt = dismissedStep)
+        now != null && (now.proposal != null || stepDownToSay(events, state.dismissedStep.value) != null) ->
+            QualityBanner(events, now.proposal, onAccept = callbacks.playback::acceptQualityProposal,
+                onReject = callbacks.playback::dismissQualityProposal,
+                onRestore = { quality: StreamQuality -> callbacks.playback.selectQuality(quality) },
+                modifier = modifier, dismissedAt = state.dismissedStep)
         else -> otherwise()
     }
 }
