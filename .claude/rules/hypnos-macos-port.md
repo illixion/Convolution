@@ -5,6 +5,8 @@ paths:
   - "**/HypnosCommands.swift"
   - "**/PlatformImage.swift"
   - "**/PlatformPasteboard.swift"
+  - "**/Hypnos/Hypnos.entitlements"
+  - "**/AppIcon.appiconset/**"
 ---
 
 # Hypnos: macOS port
@@ -157,3 +159,26 @@ VP8 WebM through WebKit, a picture from the grid ("3 / 12", previous/next), a
 picture slideshow, `hypnos://play` and Open With, window titles in the Window
 menu, WebM thumbnails. Not yet tried: Share, the Info sheet's editing, the
 Film Player window since this change, HDR on an EDR display.
+
+## Sandbox, app icon and shared UI
+
+Sandboxed (`Hypnos/Hypnos.entitlements`, wired only for macOS via
+`"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]"` — iOS/tvOS/visionOS still ship with no
+entitlements file at all): `app-sandbox`, `network.client` (Stash/Nextcloud),
+`files.user-selected.read-write` (Settings → Backup's `fileExporter`/
+`fileImporter`, which — unlike tvOS — already works unmodified on macOS under
+sandbox with this entitlement). The app icon's `AppIcon.appiconset` gained a
+`mac` idiom (16→512pt, 1x/2x) alongside the existing iOS `universal` entry,
+generated from the same flattened 1024×1024 source as the other platforms —
+square, no rounded-square mask baked in (a cosmetic gap, same spirit as
+tvOS's "no per-layer parallax art was made").
+
+The Mac runs the same UI as visionOS and iOS (since 2026-10-25): `ContentView`'s
+tabs as a sidebar, and a real window per picture, video, slideshow and shared
+file with the shared `PhotoWindowView`/`VideoWindowView`/`RemoteViewerWindowView`.
+How (the scene list, `Support/MacViewerWindow.swift`, the Metal and WebKit
+views as `NSViewRepresentable`s, the menu bar, the UIKit-gap seam files), what
+a Mac can't have (3D, immersive spaces), and how to drive the Mac build
+without clicking are in `.claude/rules/hypnos-macos-port.md` (auto-loads (Claude Code only) when
+touching `Views/Mac/`, `Mac*.swift`, `HypnosCommands.swift`,
+`PlatformImage.swift` or `PlatformPasteboard.swift`).

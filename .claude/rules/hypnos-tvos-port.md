@@ -782,3 +782,12 @@ filmPlayer.jellyfinServer=http://127.0.0.1:8097`. On iOS also pass
 app. For a macOS run, build with a throwaway
 `PRODUCT_BUNDLE_IDENTIFIER` so `-UITestDefault` writes land in a disposable
 container rather than the real app's settings.
+
+## Where the tvOS notes are
+
+The tvOS-specific root UI (`Views/TV/`), the all-platform auth bug tvOS
+testing surfaced, the capability-flag/`#if !os(tvOS)` fencing, known gaps,
+the tvOS icon format, and the disposable Jellyfin dev instance + Library
+feature seed data are all documented in
+`.claude/rules/hypnos-tvos-port.md` (auto-loads (Claude Code only) when touching `Views/TV/`,
+`TVTab.swift`, `TVLab/`, `JellyfinPlugin/`, or `scripts/dev-jellyfin.sh`).

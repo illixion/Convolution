@@ -240,3 +240,14 @@ AI 3D on iOS/iPadOS shows the picture as **depth plates** (`aiPlatesLayer` in `P
 - **Fill:** learned (big-lama fp16 6-bit, 512 px windows, Settings > AI Features > Photo Background Fill, 40 MB from `Dadm-n/lama-dilated-coreml`) or the classical push-pull when the model is missing, the device is on battery, or memory is short (`RAVEInpaintModel.chooseCompute`). GPU measured 2026-12-05: Vision Pro load 1.5 s, crop 0.15 s, peak 391 MB; Mac 0.1 s. The Neural Engine is slower and bigger for this model (0.65 s, 1 GB, first compile 305 s), so it is only the on-battery choice after a one-off warm-up (`warmNeuralEngineIfNeeded`, memory-gated); the compiled model lives in Application Support.
 - **Working size** shrinks until the made-up pixels fit 4 windows (`maxWindows`); classical fill at 1024 px takes ~0.4 s in a Release build.
 - **Not done:** visionOS still uses the baked-eye stereo renderer (plates there need a device check of the alpha cutout and the head-tracked volume); plates are not rebuilt when the depth model is switched; no Mac view.
+
+## PhotoWindowModel files
+
+- **PhotoWindowModel.swift** - Per-window `@Observable` model for individual photo viewers. Contains all stored properties, init/start lifecycle, core image loading pipeline, interaction tracking, shared utilities, and resource cleanup. Split into extension files by concern:
+  - **PhotoWindowModel+VisualAdjustments.swift** - Auto-enhance (3-tier cache), brightness/contrast/saturation adjustments, 3D adjustment preview with debounced reload
+  - **PhotoWindowModel+Spatial3D.swift** - 3D mode activation/deactivation, `ImagePresentationComponent` creation, spatial 3D generation, viewing mode switching, resolution override
+  - **PhotoWindowModel+BackgroundRemoval.swift** - Background removal pipeline: toggle, full-resolution processing, cache loading, resolution reloading, state management
+  - **PhotoWindowModel+MemoryManagement.swift** - Idle downscale (release/thumbnail/restore), scene phase tracking, lightweight display transition
+  - **PhotoWindowModel+GalleryNavigation.swift** - Gallery image switching, prev/next navigation, lazy loading pagination, rating/activity counter updates
+  - **PhotoWindowModel+UIControls.swift** - Share sheet, UI auto-hide timers, image flip
+  - **PhotoWindowModel+AIDepth.swift** - AI 3D: the depth-mesh viewing mode (RAVEMedia's `RAVEAIDepthPhotoView`), its source picture and depth map, and how it yields to the other modes
