@@ -61,9 +61,6 @@ final class FFmpegDiscAudioDecoder: AudioFrameDecoder {
     /// Stream position of the next sample to return; nil before the first frame.
     private var returned: Int?
     private var measuredLatency: Int?
-    /// For each of the decoder's channels, its plane in `speakers`; fixed by
-    /// the first output and kept across seeks (one track, one layout).
-    private var routing: [Int?] = []
     private(set) var speakers: [DiscSpeaker] = []
     private var decimator: Decimator?
 
@@ -134,7 +131,11 @@ final class FFmpegDiscAudioDecoder: AudioFrameDecoder {
         let rate = decoder.sampleRate
         guard rate != 0 else { return true }
         guard rate % Self.outputRate == 0, [1, 2, 4].contains(rate / Self.outputRate) else { return false }
-        if speakers.isEmpty { learnLayout(decoder.channels) }
+        let channels = decoder.channels
+        if speakers.isEmpty { learnLayout(channels) }
+        // By speaker, on every call: a new decoder gives the 5.1 core until
+        // it finds the lossless data, so its channel positions change.
+        let routing = channels.map { speakers.firstIndex(of: $0.flatMap(Self.speaker) ?? .center) }
         let factor = rate / Self.outputRate
         if factor > 1, decimator?.factor != factor { decimator = Decimator(factor: factor) }
         let stride = decoder.channelCount
@@ -169,11 +170,9 @@ final class FFmpegDiscAudioDecoder: AudioFrameDecoder {
     /// rather than being lost.
     private func learnLayout(_ channels: [FFmpegChannel?]) {
         var layout: [DiscSpeaker] = []
-        routing = channels.map { channel in
+        for channel in channels {
             let speaker = channel.flatMap(Self.speaker) ?? .center
-            if let existing = layout.firstIndex(of: speaker) { return existing }
-            layout.append(speaker)
-            return layout.count - 1
+            if !layout.contains(speaker) { layout.append(speaker) }
         }
         speakers = layout
         pending = layout.map { _ in [] }

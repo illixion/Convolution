@@ -29,6 +29,6 @@ let package = Package(
         // in it is compiled here, and its functions are looked up with dlsym.
         .target(name: "CFFmpegShim", path: "Shim", exclude: ["shim.c"], publicHeadersPath: "."),
         .target(name: "FFmpegDecoders", dependencies: ["CFFmpegShim"]),
-        .testTarget(name: "FFmpegDecodersTests", dependencies: ["FFmpegDecoders"]),
+        .testTarget(name: "FFmpegDecodersTests", dependencies: ["FFmpegDecoders"], exclude: ["Fixtures"]),
     ]
 )
