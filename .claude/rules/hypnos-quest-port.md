@@ -86,6 +86,11 @@ Caption/control compositor layers at higher density improved softness but did
 not establish a resolution or performance benchmark. Controller versus hand
 input is not separately confirmed; Quest 2 and older-OS fallbacks need checks.
 
+Never use an Android Toast: on Quest 3 the Horizon shell draws it on a huge
+forced display of its own, which took GPU memory from 0.8 to 4.4 GB and got the
+app killed (2026-12-22, once taking the shell with it). Say things in the app's
+own UI: `data/PlayerMessages` for the player; `PlayerMessagesTest` fails on a Toast.
+
 Direct video panels bind ISDK interaction in `panelSetup` after SceneObject
 creation. Captions use `NoCollision` so they cannot intercept picture input.
 Initial placement waits for a valid head pose and seeds previous picture pose

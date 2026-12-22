@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -238,6 +239,10 @@ fun ColumnScope.SpeedPicker(speed: Float, onSelect: (Float) -> Unit) {
     }
 }
 
+/** The latest change in quality, if stalls forced it and the person has not yet dismissed it. */
+fun stepDownToSay(events: List<QualityEvent>, dismissedAtMillis: Long): QualityEvent? =
+    events.lastOrNull()?.takeIf { it.applied && it.reason == QualityReason.Stalled && it.atMillis != dismissedAtMillis }
+
 /**
  * A step down in quality is never silent: it is proposed, or told with a way
  * back, and stays until answered or dismissed.
@@ -250,16 +255,16 @@ fun QualityBanner(
     onReject: () -> Unit,
     onRestore: (StreamQuality) -> Unit,
     modifier: Modifier = Modifier,
+    dismissedAt: MutableState<Long> = rememberSaveable { mutableStateOf(0L) },
 ) {
-    var dismissed by rememberSaveable { mutableStateOf(0L) }
+    var dismissed by dismissedAt
     if (proposal != null) {
         Banner(stringResource(R.string.common_quality_proposal, qualityText(proposal.to)), modifier.testTag("quality-proposal"),
             actionLabel = stringResource(R.string.common_quality_lower), onAction = onAccept,
             dismissLabel = stringResource(R.string.common_keep_current), onDismiss = onReject)
         return
     }
-    val applied = events.lastOrNull { it.applied && it.reason == QualityReason.Stalled } ?: return
-    if (applied.atMillis == dismissed || events.last() != applied) return
+    val applied = stepDownToSay(events, dismissed) ?: return
     val restore = if (applied.from == StreamQuality.Auto || applied.from == StreamQuality.Original)
         stringResource(R.string.common_quality_restore)
     else stringResource(R.string.common_quality_restore_to, qualityText(applied.from))

@@ -135,23 +135,6 @@
       }
     }
   },
-  "player_quality_lowered": {
-    "en": "Stream quality lowered to keep playback moving",
-    "translations": {
-      "de": {
-        "state": "translated",
-        "value": "Streamqualität verringert, damit die Wiedergabe weiterläuft"
-      },
-      "ja": {
-        "state": "translated",
-        "value": "再生を続けるため画質を下げました"
-      },
-      "ru": {
-        "state": "translated",
-        "value": "Качество снижено, чтобы воспроизведение не прерывалось"
-      }
-    }
-  },
   "player_skip_segment": {
     "en": "Skip segment",
     "translations": {

@@ -62,7 +62,9 @@ fun PlayerControls(session: PlaybackSession, spatial: Boolean, switchMode: () ->
     Surface(Modifier.testTag("player-controls"), colors = panelColors(),
         shape = RoundedCornerShape(20.dp)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(session.title(), style = UiSetTheme.typography.title, maxLines = 1)
+            val title = @Composable { Text(session.title(), style = UiSetTheme.typography.title, maxLines = 1) }
+            // In a window the banners lie over the picture; in the spatial player only this panel can be pressed.
+            if (spatial) PlayerBanners(session, otherwise = title) else title()
             if (duration > 0) Scrubber(position, duration, session::seekTo, chapters = playing?.chapters.orEmpty())
             FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -21,8 +21,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.illixion.convolution.PlaybackSession
 import com.illixion.convolution.data.NowPlaying
-import com.illixion.convolution.data.StreamQuality
-import com.illixion.convolution.ui.components.QualityBanner
 import com.illixion.convolution.ui.components.WindowStereo
 import metavrx.uiset.compose.theme.UiSetTheme
 import com.illixion.convolution.ui.theme.flat
@@ -61,16 +59,11 @@ fun WindowPlayer(
                 Captions(session)
             }
             val playing by NowPlaying.state.collectAsState()
-            playing?.let { now ->
-                QualityBanner(now.events, now.proposal, onAccept = session::acceptProposal,
-                    onReject = session::dismissProposal,
-                    onRestore = { quality: StreamQuality -> session.selectQuality(quality.wire) },
-                    modifier = Modifier.align(Alignment.TopCenter).widthIn(max = 720.dp).padding(12.dp))
-                now.error?.let { error ->
-                    PlaybackErrorCard(error, Modifier.align(Alignment.Center), session::retry,
-                        session::convertOnServer, close)
-                }
+            playing?.error?.let { error ->
+                PlaybackErrorCard(error, Modifier.align(Alignment.Center), session::retry,
+                    session::convertOnServer, close)
             }
+            PlayerBanners(session, Modifier.align(Alignment.TopCenter).widthIn(max = 720.dp).padding(12.dp))
         }
         PlayerControls(session, false, switchToSpatial, leave)
     }

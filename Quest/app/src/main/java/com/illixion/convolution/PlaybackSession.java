@@ -9,7 +9,6 @@ import android.text.TextPaint;
 import android.view.Surface;
 
 import android.util.Log;
-import android.widget.Toast;
 import androidx.media3.common.*;
 import androidx.media3.exoplayer.*;
 import androidx.media3.exoplayer.analytics.AnalyticsListener;
@@ -327,17 +326,16 @@ public final class PlaybackSession {
         if (stopped || changingStream) return;
         QualityEvent event = event(next, QualityReason.Stalled, policy != StallPolicy.Ask);
         if (policy == StallPolicy.Ask) { proposal = event; publish(); return; }
-        applyQuality(event, R.string.player_quality_lowered);
+        applyQuality(event);
     }
     private QualityEvent event(String next, QualityReason reason, boolean applied) {
         return new QualityEvent(StreamQuality.Companion.of(plan.optString("quality")), StreamQuality.Companion.of(next),
             reason, applied, SystemClock.elapsedRealtime());
     }
-    private void applyQuality(QualityEvent event, int message) {
+    private void applyQuality(QualityEvent event) {
         try {
             changeStream(new JSONObject().put("quality", event.getTo().getWire()), () -> {
                 events.add(event); proposal = null;
-                if (message != 0) announce(message);
                 Log.i(TAG,"quality_step="+event.getTo().getWire());
             });
         } catch (JSONException ignored) { }
@@ -348,14 +346,14 @@ public final class PlaybackSession {
         proposal = null;
         try { plan.put("autoQuality", "auto".equals(quality)); } catch (JSONException ignored) { }
         AppGraph.rememberQuality(context, quality);
-        applyQuality(event(quality, QualityReason.Chosen, true), 0);
+        applyQuality(event(quality, QualityReason.Chosen, true));
     }); }
     /** Lowers the quality as proposed (StallPolicy.Ask). */
     public void acceptProposal() { main.post(() -> {
         QualityEvent waiting = proposal;
         if (waiting == null) return;
         proposal = null;
-        applyQuality(event(waiting.getTo().getWire(), waiting.getReason(), true), R.string.player_quality_lowered);
+        applyQuality(event(waiting.getTo().getWire(), waiting.getReason(), true));
     }); }
     public void dismissProposal() { main.post(() -> { proposal = null; publish(); }); }
 
@@ -544,8 +542,9 @@ public final class PlaybackSession {
         } catch (JSONException ignored) { }
         publish();
     }); }
+    /** Shown as a banner in the player (never a Toast, see PlayerMessages). */
     private void announce(int message) {
-        Toast.makeText(context, context.getString(message), Toast.LENGTH_LONG).show();
+        if (!stopped) PlayerMessages.post(message);
     }
     private void publish() {
         if (stopped || current != this) return;
@@ -635,7 +634,7 @@ public final class PlaybackSession {
     }); }
     public void close() {
         onMainSync(this::releaseVideo); worker.shutdown();
-        if (current == this) { current = null; NowPlaying.clear(); }
+        if (current == this) { current = null; NowPlaying.clear(); PlayerMessages.clear(); }
     }
     private void onMainSync(Runnable action) {
         if (Looper.myLooper() == Looper.getMainLooper()) { action.run(); return; }
