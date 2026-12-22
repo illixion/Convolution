@@ -22,6 +22,7 @@ data class StreamRequest(
     /** A picture subtitle track to burn in. */
     val subtitleIndex: Int? = null,
     val position: Double? = null,
+    val audioFormat: AudioFormat = AudioFormat.Automatic,
 )
 
 const val PAGE_SIZE = 40
@@ -99,6 +100,7 @@ class JellyfinService(private val core: CoreClient, private val capabilities: ()
             if (request.audioLanguage.isNotEmpty()) put("audioLanguage", request.audioLanguage)
             request.subtitleIndex?.let { put("subtitleIndex", it) }
             request.position?.let { put("position", it) }
+            if (request.audioFormat != AudioFormat.Automatic) put("audioPreference", request.audioFormat.wire)
             capabilities()?.let { put("capabilities", it) }
         }
 
@@ -108,12 +110,14 @@ class JellyfinService(private val core: CoreClient, private val capabilities: ()
      * the prediction for those choices.
      */
     suspend fun mediaInfo(access: Access, itemId: String, quality: StreamQuality, audioLanguage: String,
-                          audioIndex: Int? = null, subtitleIndex: Int? = null): MediaInfo =
+                          audioIndex: Int? = null, subtitleIndex: Int? = null,
+                          audioFormat: AudioFormat = AudioFormat.Automatic): MediaInfo =
         MediaInfo.from(call(access, "mediaInfo") {
             put("itemID", itemId); put("quality", quality.wire)
             if (audioLanguage.isNotEmpty()) put("audioLanguage", audioLanguage)
             audioIndex?.let { put("audioIndex", it) }
             subtitleIndex?.let { put("subtitleIndex", it) }
+            if (audioFormat != AudioFormat.Automatic) put("audioPreference", audioFormat.wire)
             capabilities()?.let { put("capabilities", it) }
         })
 

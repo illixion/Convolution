@@ -88,7 +88,7 @@ data class OfflineRecord(
 
 /** Plan fields that belong to a server stream, not to the file. */
 private val SERVER_KEYS = setOf("authorization", "url", "server", "userID", "playSessionID", "position",
-    "protocolVersion", "requestID", "logicalID", "subtitles")
+    "protocolVersion", "requestID", "logicalID", "subtitles", "levels", "audioChosen", "audioFormats", "audioFormat")
 
 /**
  * The catalogue of downloads, readable with no account and no network.

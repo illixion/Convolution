@@ -456,6 +456,75 @@ class DataLayerTest {
         assertFalse(report.getValue("containers").toString().contains("m2ts"))
     }
 
+    @Test fun aDolbyDigitalDecoderTakesFivePointOne() {
+        val report = deviceCapabilities(listOf(
+            DecoderInfo("audio/ac3", hardware = false),
+            DecoderInfo("audio/eac3-joc", hardware = false, maxChannels = 2),
+        ), hdrDisplay = false)
+        val audio = report.getValue("audio").jsonArray.associate { it.jsonObject.text("codec") to it.jsonObject.text("maxChannels") }
+        assertEquals(mapOf("ac3" to "6", "eac3" to "6", "pcm" to "8"), audio)
+    }
+
+    @Test fun aPlanSaysWhatEachLevelCosts() {
+        val plan = playbackReply {
+            put("itemID", "film")
+            putJsonObject("streaming") { put("method", "directPlay"); put("substitutedAudio", 1) }
+            putJsonArray("levels") {
+                addJsonObject {
+                    put("quality", "mbps4"); put("method", "videoTranscode")
+                    putJsonArray("notes") { add("audio_lossy") }
+                }
+            }
+        }
+        val text = plan.toString()
+        assertEquals(listOf(PlaybackNote.AudioLossy), predictedStream(text, "mbps4")?.notes)
+        assertNull(predictedStream(text, "mbps10"))
+        assertEquals(1, currentStream(text)?.substitutedAudio)
+        NowPlaying.publish(text, 0.0, 1.0, false, false, 1f, -1, null, emptyList(), null, null)
+        assertEquals(listOf(StreamQuality.of("mbps4")), NowPlaying.state.value!!.levels.map { it.quality })
+        NowPlaying.clear()
+    }
+
+    @Test fun aPlanSaysWhichSoundCanBeAskedFor() {
+        val plan = playbackReply {
+            put("itemID", "film")
+            put("audioFormat", "object")
+            putJsonArray("audioFormats") {
+                addJsonObject {
+                    put("format", "automatic")
+                    putJsonObject("audio") { put("index", 1); put("codec", "truehd"); put("channels", 8); put("bitrate", 4_600_000) }
+                }
+                addJsonObject { put("format", "object"); put("reason", "no_object_renderer") }
+            }
+            putJsonObject("streaming") {
+                put("method", "videoTranscode"); put("audioFormatReason", "no_object_renderer")
+                putJsonObject("video") {
+                    put("codec", "hevc"); put("converted", true); put("targetWidth", 3840); put("targetHeight", 2160)
+                    put("targetBitrate", 10_000_000); put("fallbackWidth", 1920); put("fallbackHeight", 1080)
+                }
+                putJsonArray("notes") { add("audio_format_unavailable"); add("video_may_downscale"); add("audio_network") }
+            }
+        }
+        val text = plan.toString()
+        val stream = currentStream(text)!!
+        assertEquals(AudioFormatReason.NoObjectRenderer, stream.audioFormatReason)
+        assertEquals(1080, stream.video?.fallbackHeight)
+        assertEquals(listOf(PlaybackNote.AudioFormatUnavailable, PlaybackNote.VideoMayDownscale, PlaybackNote.AudioNetwork), stream.notes)
+        NowPlaying.publish(text, 0.0, 1.0, false, false, 1f, -1, null, emptyList(), null, null)
+        val shown = NowPlaying.state.value!!
+        assertEquals(AudioFormat.ObjectAudio, shown.audioFormat)
+        assertEquals(listOf(true, false), shown.audioFormats.map { it.available })
+        assertEquals(4_600_000, shown.audioFormats.first().stream?.bitrate)
+        NowPlaying.clear()
+
+        prefs.put("audioFormat", "compressed")
+        val settings = SettingsRepository(prefs)
+        assertEquals(AudioFormat.Compressed, settings.current.audioFormat)
+        settings.update { copy(audioFormat = AudioFormat.Surround) }
+        assertEquals("surround", prefs.get("audioFormat"))
+        assertEquals(AudioFormat.Automatic, AudioFormat.of("something newer"))
+    }
+
     @Test fun errorsRecoverOnlyWithoutLoss() {
         assertEquals(PlaybackErrorKind.Container, playbackErrorKind(3001, false))
         assertEquals(PlaybackErrorKind.AudioDecoder, playbackErrorKind(4003, true))

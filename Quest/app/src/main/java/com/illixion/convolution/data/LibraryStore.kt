@@ -446,7 +446,7 @@ class LibraryStore(
                 if (item.type == ItemType.Movie || item.type == ItemType.Episode || item.type == ItemType.Other) {
                     val preferences = settingsStore.current
                     val info = service.mediaInfo(access, itemId, preferences.quality, preferences.audioLanguage,
-                                                 audioIndex, burnSubtitleIndex)
+                                                 audioIndex, burnSubtitleIndex, preferences.audioFormat)
                     updateDetail(itemId) { copy(info = info, loading = false) }
                 } else {
                     updateDetail(itemId) { copy(loading = false) }
@@ -557,7 +557,7 @@ class LibraryStore(
                                    startOver: Boolean, logicalId: String, quality: StreamQuality): PlaybackPlan {
         val preferences = settingsStore.current
         val request = StreamRequest(quality, audioIndex, preferences.audioLanguage, subtitleIndex,
-                                    if (startOver) 0.0 else null)
+                                    if (startOver) 0.0 else null, preferences.audioFormat)
         val reply = service.playback(access, item.id, request)
         // Skip segments are a convenience: a server without them still plays.
         val segments = try { service.segments(access, item.id) } catch (e: CoreException) { JsonArray(emptyList()) }
@@ -574,6 +574,8 @@ class LibraryStore(
             put("audioLanguage", preferences.audioLanguage)
             put("subtitleLanguage", preferences.subtitleLanguage)
             burned?.let { put("burnSubtitleIndex", it) }
+            // A track the person picked stays; a preselected one the planner may better.
+            put("audioChosen", audioIndex != null)
         })
         return PlaybackPlan.from(json, title(item, reply.string("name")))
     }

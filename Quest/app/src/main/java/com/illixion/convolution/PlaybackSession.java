@@ -56,8 +56,8 @@ public final class PlaybackSession {
     private static final String TAG = "ConvolutionMedia";
     /** What a new server stream replaces in the plan. */
     private static final String[] STREAM_KEYS = {"url", "playSessionID", "sourceID", "quality", "playMethod",
-        "transcoding", "streaming", "audioIndex", "audioOrdinal", "width", "height", "codec", "bitrate", "stereo",
-        "spatialVideo"};
+        "transcoding", "streaming", "levels", "audioIndex", "audioOrdinal", "width", "height", "codec", "bitrate",
+        "videoBitrate", "audioFormats", "audioFormat", "stereo", "spatialVideo"};
     private static final String[] FORCE_FLAGS = {"forceRemux", "forceAudioConversion", "forceVideoConversion"};
     /** Ends server transcodes; outlives the session that started them. */
     private static final ExecutorService cleanup = Executors.newSingleThreadExecutor();
@@ -91,6 +91,11 @@ public final class PlaybackSession {
     private String captionText = "";
     private String topCaptionText = "";
     private boolean active = false, intendedPlay = true, stopped = false, firstFrame = false;
+    /** The player has been ready to play this stream; until then it is starting, not stalling. */
+    private boolean started = false;
+    /** The link's measured throughput, bits a second; 0 until enough has been loaded to judge it. */
+    private long linkBitrate = 0, linkBytes = 0;
+    private static final long LINK_SAMPLE_BYTES = 1_000_000;
     private int layout;
     private long lastReport = 0, lastStallCheck = 0;
     /** Playback speed; kept by the session so a rebuilt decoder plays at it too. */
@@ -141,6 +146,7 @@ public final class PlaybackSession {
     private void createDecoder() {
             if (player != null || videoSurface == null || stopped) return;
             drawCaptions("", "");
+            started = false;
             DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory()
                 .setDefaultRequestProperties(Collections.singletonMap("Authorization",plan.optString("authorization")))
                 .setConnectTimeoutMs(20000).setReadTimeoutMs(20000);
@@ -171,11 +177,17 @@ public final class PlaybackSession {
                 @Override public void onTracksChanged(Tracks tracks) { checkTracks(tracks); }
                 @Override public void onPlaybackStateChanged(int state) {
                     Log.i(TAG,"playback_state=" + state);
+                    if (state == Player.STATE_READY) started = true;
                     if (state == Player.STATE_ENDED) { intendedPlay = false; report("stopped"); }
                     publish();
                 }
             });
             player.addAnalyticsListener(new AnalyticsListener() {
+                // Only transfers that ended count, so the first guess Media3 makes is never used.
+                @Override public void onBandwidthEstimate(EventTime time, int millis, long bytes, long estimate) {
+                    linkBytes += bytes;
+                    if (linkBytes >= LINK_SAMPLE_BYTES) linkBitrate = estimate;
+                }
                 @Override public void onVideoDecoderInitialized(EventTime time, String name, long timestamp, long duration) {
                     // Codec name is a system-defined capability; never log a URL/title/token.
                     Log.i("ConvolutionMedia","decoder=" + name + " init_ms=" + duration);
@@ -195,9 +207,31 @@ public final class PlaybackSession {
         // that squeeze as SAR (the fixture is 2:1); applying both doubles it.
         float pixelRatio = (layout == 1 || layout == 3) ? 1 : size.pixelWidthHeightRatio;
         aspect = size.height > 0 ? size.width * pixelRatio / size.height : (float)videoWidth()/videoHeight();
+        notePictureSize(size.width, size.height);
         if (layout == 2) aspect /= 2; if (layout == 4) aspect *= 2;
         Log.i("ConvolutionMedia","picture_aspect="+aspect+" packing="+layout+" pixel_ratio="+size.pixelWidthHeightRatio);
         if (host != null) host.picture(aspect,layout,firstFrame,size.width,size.height);
+    }
+    /**
+     * Puts the size that really arrived where the plan predicted it: a server
+     * shrinks a picture it encodes below a bitrate of its own choosing.
+     */
+    private void notePictureSize(int width, int height) {
+        JSONObject streaming = plan.optJSONObject("streaming");
+        JSONObject video = streaming == null ? null : streaming.optJSONObject("video");
+        if (video == null || !video.optBoolean("converted") || plan.optBoolean("spatialVideo") || width <= 0 || height <= 0) return;
+        try {
+            video.put("targetWidth", width).put("targetHeight", height);
+            video.remove("fallbackWidth"); video.remove("fallbackHeight");
+            JSONArray notes = streaming.optJSONArray("notes"), kept = new JSONArray();
+            for (int i = 0; notes != null && i < notes.length(); i++) {
+                String note = notes.getString(i);
+                if (!note.equals("video_downscaled") && !note.equals("video_may_downscale")) kept.put(note);
+            }
+            // Both sides smaller by more than rounding: a scaled picture, not a cropped one.
+            if (width < video.optInt("width") * 0.98 && height < video.optInt("height") * 0.98) kept.put("video_downscaled");
+            streaming.put("notes", kept);
+        } catch (JSONException ignored) { }
     }
     private JSONObject track(String list, int index) {
         JSONArray tracks = plan.optJSONArray(list);
@@ -311,9 +345,15 @@ public final class PlaybackSession {
         final StallPolicy policy = AppGraph.settings(context).getCurrent().getStallPolicy();
         if (policy == StallPolicy.Never) return;
         try {
+            JSONObject streaming = plan.optJSONObject("streaming");
+            JSONObject sound = streaming == null ? null : streaming.optJSONObject("audio");
+            // A level is a video bitrate, so it falls from the video's; the link has to carry the sound too.
             JSONObject request = command("stall").put("waiting",player.getPlaybackState()==Player.STATE_BUFFERING)
-                .put("hasFrame",firstFrame).put("paused",!intendedPlay).put("quality",plan.optString("quality","auto"))
-                .put("sourceBitrate",plan.optInt("bitrate")).put("transcoding",plan.optBoolean("transcoding"));
+                .put("hasFrame",firstFrame).put("started",started).put("paused",!intendedPlay)
+                .put("quality",plan.optString("quality","auto"))
+                .put("sourceBitrate",plan.optInt("videoBitrate",plan.optInt("bitrate"))).put("transcoding",plan.optBoolean("transcoding"));
+            if (sound != null && sound.has("bitrate")) request.put("audioBitrate",sound.optInt("bitrate"));
+            if (linkBitrate > 0) request.put("linkBitrate",(int)Math.min(linkBitrate,Integer.MAX_VALUE));
             worker.execute(() -> {
                 try {
                     String next = CoreBridge.call(request).optString("next");
@@ -330,12 +370,15 @@ public final class PlaybackSession {
     }
     private QualityEvent event(String next, QualityReason reason, boolean applied) {
         return new QualityEvent(StreamQuality.Companion.of(plan.optString("quality")), StreamQuality.Companion.of(next),
-            reason, applied, SystemClock.elapsedRealtime());
+            reason, applied, SystemClock.elapsedRealtime(), PlaybackKt.predictedStream(plan.toString(), next));
     }
     private void applyQuality(QualityEvent event) {
         try {
             changeStream(new JSONObject().put("quality", event.getTo().getWire()), () -> {
-                events.add(event); proposal = null;
+                // With what the server gave, which may not be what was predicted.
+                events.add(new QualityEvent(event.getFrom(), event.getTo(), event.getReason(), event.getApplied(),
+                    event.getAtMillis(), PlaybackKt.currentStream(plan.toString())));
+                proposal = null;
                 Log.i(TAG,"quality_step="+event.getTo().getWire());
             });
         } catch (JSONException ignored) { }
@@ -357,6 +400,14 @@ public final class PlaybackSession {
     }); }
     public void dismissProposal() { main.post(() -> { proposal = null; publish(); }); }
 
+    /** The person's choice of sound format (AudioFormat.wire); it is remembered. */
+    public void selectAudioFormat(String format) { main.post(() -> {
+        if (stopped) return;
+        AppGraph.rememberAudioFormat(context, format);
+        if (isOffline()) { announce(R.string.player_stream_change_failed); return; }
+        try { changeStream(new JSONObject().put("audioFormat", format), null); } catch (JSONException ignored) { }
+    }); }
+
     /**
      * Asks the server for another stream of this title and moves the player onto
      * it at the position it has then reached. Pause intent and the chosen tracks
@@ -370,8 +421,14 @@ public final class PlaybackSession {
             request = command("playback").put("position", position())
                 .put("quality", changes.optString("quality", plan.optString("quality","auto")))
                 .put("audioLanguage", plan.optString("audioLanguage"))
+                .put("audioPreference", changes.optString("audioFormat", plan.optString("audioFormat", "automatic")))
                 .put("capabilities", new JSONObject(AppGraph.capabilitiesJson(context)));
-            int audio = changes.optInt("audioIndex", plan.optInt("audioIndex", -1));
+            // Where the link has been measured, the planner fits the sound to it.
+            if (linkBitrate > 0) request.put("linkBitrate", (int) Math.min(linkBitrate, Integer.MAX_VALUE));
+            // A picked track is kept. A preselected one is left to the planner, which
+            // prefers an object-audio track over converting it lossy at a lower quality.
+            int audio = changes.has("audioIndex") ? changes.optInt("audioIndex", -1)
+                : plan.optBoolean("audioChosen") ? plan.optInt("audioIndex", -1) : -1;
             if (audio >= 0) request.put("audioIndex", audio);
             int burn = changes.optInt("burnSubtitleIndex", plan.optInt("burnSubtitleIndex", -1));
             if (burn >= 0) request.put("subtitleIndex", burn);
@@ -403,6 +460,7 @@ public final class PlaybackSession {
                 if (next.has(key)) plan.put(key, next.get(key)); else plan.remove(key);
             }
             for (String flag : FORCE_FLAGS) if (changes.optBoolean(flag)) plan.put(flag, true);
+            if (changes.has("audioIndex")) plan.put("audioChosen", true);
             if (changes.has("burnSubtitleIndex")) {
                 if (changes.getInt("burnSubtitleIndex") < 0) plan.remove("burnSubtitleIndex");
                 else plan.put("burnSubtitleIndex", changes.getInt("burnSubtitleIndex"));
@@ -411,7 +469,7 @@ public final class PlaybackSession {
             if (player != null) {
                 long at = player.getCurrentPosition();
                 plan.put("position", at/1000.0);
-                firstFrame = false;
+                firstFrame = false; started = false;
                 player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
                     .clearOverridesOfType(C.TRACK_TYPE_AUDIO).build());
                 player.setMediaItem(MediaItem.fromUri(plan.getString("url")), at);
@@ -472,8 +530,11 @@ public final class PlaybackSession {
         JSONObject track = track("audioTracks", index);
         if (stopped || track == null) return;
         try {
-            if ("DirectPlay".equals(plan.optString("playMethod")) && track.optBoolean("supported", true) && track.has("ordinal")) {
+            // A chosen sound format may want this track converted, which only a new plan can say.
+            if ("DirectPlay".equals(plan.optString("playMethod")) && "automatic".equals(plan.optString("audioFormat", "automatic"))
+                    && track.optBoolean("supported", true) && track.has("ordinal")) {
                 plan.put("audioIndex", index); plan.put("audioOrdinal", track.getInt("ordinal"));
+                plan.put("audioChosen", true);
                 applyAudioOrdinal(); report("progress"); publish();
             } else if (isOffline()) announce(R.string.player_stream_change_failed);
             else changeStream(new JSONObject().put("audioIndex", index), null);
@@ -529,7 +590,9 @@ public final class PlaybackSession {
     public void retry() { main.post(() -> {
         if (error == null || player == null) return;
         error = null; recoveries.clear();
+        started = false;
         player.prepare(); player.setPlayWhenReady(active && intendedPlay);
+        report("seekGrace");
         publish();
     }); }
     /** Has the server convert picture and sound. Only ever on request. */
@@ -629,8 +692,12 @@ public final class PlaybackSession {
         publish();
     }); }
     public void resumeVideo() { main.post(() -> {
-        active = true; createDecoder();
+        active = true;
+        boolean returning = player != null;
+        createDecoder();
         if (player != null) { applyVideoSurface(); player.setPlayWhenReady(intendedPlay); drawCaptions(captionText,topCaptionText); }
+        // The time away is neither a stall nor a slow start.
+        if (returning) report("seekGrace");
         main.removeCallbacks(tick); main.post(tick);
     }); }
     public void close() {

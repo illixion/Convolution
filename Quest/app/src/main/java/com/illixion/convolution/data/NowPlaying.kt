@@ -34,6 +34,11 @@ data class NowPlayingState(
     /** Playback stopped; the player stays open. */
     val error: PlaybackError?,
     val ai3d: AI3DState,
+    /** What each quality level would send of this title; empty offline or for spatial video. */
+    val levels: List<LevelPlan> = emptyList(),
+    /** The sound format asked for, and what each would do with this title (PlaybackSession.selectAudioFormat). */
+    val audioFormat: AudioFormat = AudioFormat.Automatic,
+    val audioFormats: List<AudioFormatChoice> = emptyList(),
 ) {
     val severity: Severity
         get() = severity(stream, userCapped = !autoQuality && quality != StreamQuality.Original &&
@@ -58,6 +63,9 @@ data class NowPlayingState(
                 // Video conversion to 3D has its slot here; nothing fills it yet.
                 ai3d = AI3DState.Unavailable(
                     if (parsed.stereo != "Mono") AI3DUnavailable.AlreadyStereo else AI3DUnavailable.NotBuiltYet),
+                levels = levelPlans(plan),
+                audioFormat = AudioFormat.of(plan.string("audioFormat")),
+                audioFormats = audioFormatChoices(plan),
             )
         }
     }
