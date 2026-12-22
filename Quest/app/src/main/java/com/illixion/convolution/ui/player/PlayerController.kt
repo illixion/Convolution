@@ -118,7 +118,7 @@ class PlayerController(
 ) : PlayerCallbacks {
     private val app = context.applicationContext
     private val library = AppGraph.library(app)
-    override val playback: PlayerActions = SessionPlayerActions { }
+    override val playback: PlayerActions = SessionPlayerActions(show = { })
 
     var panel by mutableStateOf<PlayerPanel?>(null)
         private set
