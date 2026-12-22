@@ -60,7 +60,7 @@ fun SidePanel(
     if (LocalSpatialSupported.current) {
         SpatialWindow(key = key, modifier = WindowModifier.size(360.dp, 520.dp).anchor(WindowAnchor.End),
             fallbackStrategy = WindowFallback.Inline) {
-            ConvolutionTheme { PanelBody(title, onClose, Modifier.fillMaxSize(), content) }
+            ConvolutionTheme { SidePanelBody(title, onClose, Modifier.fillMaxSize(), content) }
         }
     } else {
         Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false,
@@ -68,7 +68,7 @@ fun SidePanel(
             Box(Modifier.fillMaxSize()
                 .background(UiSetTheme.colorScheme.background.container.flat.copy(alpha = 0.6f))
                 .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onClose)) {
-                PanelBody(title, onClose, Modifier.align(Alignment.CenterEnd).width(360.dp).fillMaxHeight()
+                SidePanelBody(title, onClose, Modifier.align(Alignment.CenterEnd).width(360.dp).fillMaxHeight()
                     // Presses on the sheet itself mustn't reach the scrim.
                     .clickable(remember { MutableInteractionSource() }, indication = null) { }, content)
             }
@@ -76,8 +76,9 @@ fun SidePanel(
     }
 }
 
+/** The panel itself, for a host that places it: the spatial player gives it a panel of its own. */
 @Composable
-private fun PanelBody(title: String, onClose: () -> Unit, modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
+fun SidePanelBody(title: String, onClose: () -> Unit, modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
     Surface(modifier.opaqueBase().testTag("side-panel"),
         colors = panelColors(), shape = RectangleShape) {
         Column(Modifier.fillMaxSize()) {

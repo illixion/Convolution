@@ -2,6 +2,8 @@
     <item type="id" name="quest_video" />
     <item type="id" name="quest_controls" />
     <item type="id" name="quest_captions" />
+    <item type="id" name="quest_side" />
+    <item type="id" name="quest_chip" />
     <style name="QuestPanelTransparent" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>

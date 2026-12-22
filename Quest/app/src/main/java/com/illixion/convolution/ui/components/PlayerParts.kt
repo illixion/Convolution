@@ -59,6 +59,7 @@ fun Scrubber(
     onSeek: (Double) -> Unit,
     modifier: Modifier = Modifier,
     chapters: List<Chapter> = emptyList(),
+    enabled: Boolean = true,
 ) {
     var dragging by remember { mutableStateOf<Float?>(null) }
     val duration = durationSeconds.toFloat().coerceAtLeast(1f)
@@ -66,7 +67,7 @@ fun Scrubber(
     Column(modifier.fillMaxWidth().testTag("player-scrubber")) {
         Slider(value = shown, onValueChange = { dragging = it }, modifier = Modifier.fillMaxWidth(),
             contentDescription = stringResource(R.string.common_position), size = SliderSize.Small,
-            enabled = durationSeconds > 0,
+            enabled = enabled && durationSeconds > 0,
             onValueChangeFinished = {
                 dragging?.let { onSeek(it.toDouble()) }
                 dragging = null
@@ -98,6 +99,8 @@ fun Ai3dControl(
     ai3d: Ai3dUi,
     onSelect: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    /** A short reason beside the buttons, such as why AI 3D is off. */
+    note: String? = null,
     stereoSource: Boolean = false,
     /** False where the source can only be shown in 3D, so 2D is not offered. */
     flatEnabled: Boolean = true,
@@ -115,6 +118,10 @@ fun Ai3dControl(
             LabelButton(label = label, enabled = !unavailable, modifier = Modifier.testTag("ai3d-on"),
                 style = if (on) ButtonStyle.Primary else ButtonStyle.Secondary,
                 onClick = { if (!stereoSource && state is Ai3dState.NeedsModel) asking = true else onSelect(true) })
+        }
+        note?.let {
+            Text(it, style = UiSetTheme.typography.bodySmall,
+                color = UiSetTheme.colorScheme.background.content.secondary, modifier = Modifier.testTag("ai3d-reason"))
         }
         if (!stereoSource) when (state) {
             is Ai3dState.NeedsModel -> Icon(Icons.Regular.Download,
@@ -145,7 +152,7 @@ fun Ai3dControl(
 
 /** At the top of a player: how this title is reaching the headset. */
 @Composable
-fun PlaybackInfoChip(info: PlaybackInfoUi, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun PlaybackInfoChip(info: PlaybackInfoUi, onClick: () -> Unit, modifier: Modifier = Modifier, lines: List<String>? = null) {
     val issue = info.severity == Severity.Issue
     Surface(modifier.testTag("player-info-chip"), colors = panelColors(),
         shape = RoundedCornerShape(16.dp), onClick = onClick) {
@@ -155,7 +162,7 @@ fun PlaybackInfoChip(info: PlaybackInfoUi, onClick: () -> Unit, modifier: Modifi
                 modifier = Modifier.size(20.dp),
                 tint = if (issue) UiSetTheme.colorScheme.warning.content else UiSetTheme.colorScheme.background.content.icon)
             Column {
-                infoLines(info).forEachIndexed { index, line ->
+                (lines ?: infoLines(info)).forEachIndexed { index, line ->
                     Text(line, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         style = if (index == 0) UiSetTheme.typography.bodySmallStrong else UiSetTheme.typography.caption)
                 }
@@ -165,7 +172,7 @@ fun PlaybackInfoChip(info: PlaybackInfoUi, onClick: () -> Unit, modifier: Modifi
 }
 
 @Composable
-private fun InfoSection(title: String, lines: List<String>) {
+fun InfoSection(title: String, lines: List<String>) {
     if (lines.isEmpty()) return
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(title, style = UiSetTheme.typography.bodySmallStrong)
@@ -194,7 +201,15 @@ fun ColumnScope.PlaybackInfoPanel(info: PlaybackInfoUi) {
 
 /** Audio or subtitle tracks, for a [SidePanel]. Subtitles get an "Off" row (-1). */
 @Composable
-fun ColumnScope.TrackPicker(tracks: List<TrackUi>, onSelect: (Int) -> Unit, subtitles: Boolean = false) {
+fun ColumnScope.TrackPicker(
+    tracks: List<TrackUi>,
+    onSelect: (Int) -> Unit,
+    subtitles: Boolean = false,
+    /** Added to a row's second line. */
+    extra: @Composable (TrackUi) -> String? = { null },
+    /** A disabled row stays listed; [extra] says why. */
+    enabled: (TrackUi) -> Boolean = { true },
+) {
     if (subtitles) {
         OptionRow(stringResource(R.string.common_subtitles_off), selected = tracks.none { it.selected },
             onClick = { onSelect(-1) }, modifier = Modifier.testTag("track-off"))
@@ -209,25 +224,31 @@ fun ColumnScope.TrackPicker(tracks: List<TrackUi>, onSelect: (Int) -> Unit, subt
             } else {
                 add(codecText(track.codec))
             }
-        }.filter(String::isNotEmpty).joinToString(" · ")
+        }
+        val line = (details + listOfNotNull(extra(track))).filter(String::isNotEmpty).joinToString(" · ")
         OptionRow(
             title = if (track.burnIn) stringResource(R.string.common_burned_in, track.name) else track.name,
-            subtitle = details.ifEmpty { null }, selected = track.selected, onClick = { onSelect(track.index) },
-            modifier = Modifier.testTag("track-${track.index}"))
+            subtitle = line.ifEmpty { null }, selected = track.selected, onClick = { onSelect(track.index) },
+            modifier = Modifier.testTag("track-${track.index}"), enabled = enabled(track))
     }
 }
 
 /** Quality levels, each saying when the server would convert, for a [SidePanel]. */
 @Composable
-fun ColumnScope.QualityPicker(qualities: List<QualityUi>, onSelect: (StreamQuality) -> Unit) {
+fun ColumnScope.QualityPicker(
+    qualities: List<QualityUi>,
+    onSelect: (StreamQuality) -> Unit,
+    /** What the level costs this title; null keeps the short form. */
+    cost: @Composable (QualityUi) -> String? = { null },
+) {
     qualities.forEach { level ->
-        val cost = when {
+        val line = cost(level) ?: when {
             level.method == null -> null
             level.method == com.illixion.convolution.data.StreamMethod.VideoTranscode && level.height != null ->
                 stringResource(R.string.common_quality_converts, level.height.toString())
             else -> methodText(level.method)
         }
-        OptionRow(qualityText(level.quality), selected = level.selected, subtitle = cost,
+        OptionRow(qualityText(level.quality), selected = level.selected, subtitle = line,
             onClick = { onSelect(level.quality) }, modifier = Modifier.testTag("quality-${level.quality.wire}"))
     }
 }

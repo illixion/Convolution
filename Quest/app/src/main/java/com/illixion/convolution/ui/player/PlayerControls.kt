@@ -1,102 +1,128 @@
 package com.illixion.convolution.ui.player
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableDoubleStateOf
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.illixion.convolution.PlaybackSession
 import com.illixion.convolution.R
-import com.illixion.convolution.data.NowPlaying
+import com.illixion.convolution.ui.components.Ai3dControl
+import com.illixion.convolution.ui.components.IconAction
 import com.illixion.convolution.ui.components.Scrubber
 import com.illixion.convolution.ui.components.WindowStereo
 import com.illixion.convolution.ui.components.speedLabel
-import com.illixion.convolution.ui.contracts.PLAYBACK_SPEEDS
-import kotlinx.coroutines.delay
-import metavrx.uiset.compose.Surface
-import com.illixion.convolution.ui.theme.panelColors
-import metavrx.uiset.compose.Text
+import com.illixion.convolution.ui.contracts.Ai3dReason
+import com.illixion.convolution.ui.contracts.Ai3dState
+import com.illixion.convolution.ui.contracts.Ai3dUi
+import com.illixion.convolution.ui.contracts.ai3dUi
+import com.illixion.convolution.ui.theme.Layout
 import metavrx.uiset.compose.button.ButtonStyle
 import metavrx.uiset.compose.button.LabelButton
-import metavrx.uiset.compose.theme.UiSetTheme
-import org.json.JSONObject
+import metavrx.uiset.compose.theme.icons.Icons
 
-/** The transport, in the window player and on the spatial player's panel. */
+/** What the presentation itself does: swap itself, leave, close; recentre in the spatial player. */
+class PresentationActions(
+    val switchMode: () -> Unit,
+    /** Back to the app window; the title keeps its place. */
+    val leave: () -> Unit,
+    /** Ends playback. */
+    val close: () -> Unit,
+    /** Only the spatial player has panels to put back in front. */
+    val recenter: (() -> Unit)? = null,
+)
+
+/**
+ * Scrubber and buttons: over the picture in a window, on the panel below it in
+ * the spatial player. After an error nothing offers to pause what has stopped:
+ * the middle button tries again, the rest waits.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun PlayerControls(session: PlaybackSession, spatial: Boolean, switchMode: () -> Unit, leave: () -> Unit) {
-    var position by remember { mutableDoubleStateOf(session.position()) }
-    var duration by remember { mutableDoubleStateOf(session.duration()) }
-    var paused by remember { mutableStateOf(session.paused()) }
-    var skip by remember { mutableStateOf<JSONObject?>(session.skipSuggestion()) }
-    var speed by remember { mutableFloatStateOf(session.speed()) }
-    var choosingSpeed by remember { mutableStateOf(false) }
-    val playing by NowPlaying.state.collectAsState()
-    LaunchedEffect(session) {
-        while (true) {
-            position = session.position()
-            duration = session.duration()
-            paused = session.paused()
-            skip = session.skipSuggestion()
-            speed = session.speed()
-            delay(200)
+fun PlayerTransport(
+    state: PlayerViewState,
+    callbacks: PlayerCallbacks,
+    presentation: PresentationActions,
+    modifier: Modifier = Modifier,
+) {
+    val now = state.now
+    val failed = state.error != null
+    val spatial = presentation.recenter != null
+    Column(modifier.fillMaxWidth().testTag("player-controls"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (state.durationSeconds > 0) {
+            Scrubber(state.positionSeconds, state.durationSeconds, callbacks.playback::seekTo,
+                chapters = now?.chapters.orEmpty(), enabled = !failed)
         }
-    }
-    Surface(Modifier.testTag("player-controls"), colors = panelColors(),
-        shape = RoundedCornerShape(20.dp)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            val title = @Composable { Text(session.title(), style = UiSetTheme.typography.title, maxLines = 1) }
-            // In a window the banners lie over the picture; in the spatial player only this panel can be pressed.
-            if (spatial) PlayerBanners(session, otherwise = title) else title()
-            if (duration > 0) Scrubber(position, duration, session::seekTo, chapters = playing?.chapters.orEmpty())
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp),
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                val big = Modifier.size(Layout.primaryTarget)
+                IconAction(Icons.Regular.PlayPrev, stringResource(R.string.player_previous), callbacks::previous,
+                    big.testTag("player-previous"), ButtonStyle.Secondary, enabled = !failed)
+                IconAction(Icons.Regular.TenSecondsBackward, stringResource(R.string.common_seek_back),
+                    { callbacks.playback.seekBy(-10) }, big.testTag("player-back10"), ButtonStyle.Secondary,
+                    enabled = !failed)
+                when {
+                    failed -> IconAction(Icons.Regular.Refresh, stringResource(R.string.common_try_again),
+                        callbacks.playback::retry, big.testTag("player-toggle"), ButtonStyle.Primary)
+                    else -> IconAction(if (state.paused) Icons.Regular.Play else Icons.Regular.Pause,
+                        stringResource(if (state.paused) R.string.common_play else R.string.common_pause),
+                        callbacks.playback::togglePlayPause, big.testTag("player-toggle"), ButtonStyle.Primary)
+                }
+                IconAction(Icons.Regular.TenSecondsForward, stringResource(R.string.common_seek_forward),
+                    { callbacks.playback.seekBy(10) }, big.testTag("player-forward10"), ButtonStyle.Secondary,
+                    enabled = !failed)
+                IconAction(Icons.Regular.PlayNext, stringResource(R.string.player_next), callbacks::next,
+                    big.testTag("player-next"), ButtonStyle.Secondary, enabled = !failed && state.hasNext)
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                LabelButton(label = stringResource(R.string.common_seek_back), style = ButtonStyle.Secondary,
-                    onClick = { session.seekVideo(-10) })
-                LabelButton(label = stringResource(if (paused) R.string.common_play else R.string.common_pause),
-                    modifier = Modifier.testTag("player-toggle"), onClick = { session.toggleVideo() })
-                LabelButton(label = stringResource(R.string.common_seek_forward), style = ButtonStyle.Secondary,
-                    onClick = { session.seekVideo(10) })
-                skip?.let { suggestion ->
-                    LabelButton(label = suggestion.optString("title", stringResource(R.string.player_skip_segment)),
-                        onClick = { session.skipSegment() })
+                val small = Modifier.size(Layout.minTarget).align(Alignment.CenterVertically)
+                IconAction(Icons.Regular.VolumeOn, stringResource(R.string.common_audio),
+                    { callbacks.open(PlayerPanel.Audio) }, small.testTag("player-audio"), ButtonStyle.Secondary,
+                    enabled = !failed && now?.audioTracks?.isNotEmpty() == true)
+                IconAction(Icons.Regular.ClosedCaptioning, stringResource(R.string.common_subtitles),
+                    { callbacks.open(PlayerPanel.Subtitles) }, small.testTag("player-subtitles"),
+                    ButtonStyle.Secondary, enabled = !failed && now != null)
+                LabelButton(label = qualityButtonText(now), style = ButtonStyle.Secondary,
+                    modifier = Modifier.align(Alignment.CenterVertically).testTag("player-quality"),
+                    enabled = !failed && now != null && !now.offline, onClick = { callbacks.open(PlayerPanel.Quality) })
+                ViewModeControl(state, Modifier.align(Alignment.CenterVertically))
+                LabelButton(label = speedLabel(state.speed), style = ButtonStyle.Secondary,
+                    modifier = Modifier.align(Alignment.CenterVertically).testTag("player-speed"),
+                    enabled = !failed, onClick = { callbacks.open(PlayerPanel.Speed) })
+                if (!spatial) {
+                    IconAction(Icons.Regular.Environment, stringResource(R.string.player_spatial),
+                        presentation.switchMode, small.testTag("player-mode"), ButtonStyle.Secondary)
                 }
-                Box {
-                    LabelButton(label = speedLabel(speed), style = ButtonStyle.Secondary,
-                        modifier = Modifier.testTag("player-speed"), onClick = { choosingSpeed = true })
-                    DropdownMenu(expanded = choosingSpeed, onDismissRequest = { choosingSpeed = false }) {
-                        PLAYBACK_SPEEDS.forEach { choice ->
-                            DropdownMenuItem(
-                                text = { Text(if (choice == 1f) stringResource(R.string.common_speed_normal)
-                                    else speedLabel(choice)) },
-                                leadingIcon = { if (choice == speed) Text("✓") },
-                                onClick = { choosingSpeed = false; session.setSpeed(choice); speed = choice })
-                        }
-                    }
-                }
-                LabelButton(label = stringResource(if (spatial) R.string.player_window else R.string.player_spatial),
-                    style = ButtonStyle.Secondary, onClick = switchMode, modifier = Modifier.testTag("player-mode"),
-                    enabled = !spatial || session.packing() == 0 || WindowStereo.supported())
-                LabelButton(label = stringResource(R.string.player_library), style = ButtonStyle.Secondary,
-                    onClick = leave, modifier = Modifier.testTag("player-library"))
+                IconAction(Icons.Regular.MoreHorizontal, stringResource(R.string.player_more),
+                    { callbacks.open(PlayerPanel.More) }, small.testTag("player-more"), ButtonStyle.Secondary)
             }
         }
+    }
+}
+
+/**
+ * 2D | AI 3D, or 2D | 3D for a stereo source. A packed source is shown in 3D
+ * and can't yet be flattened, so 3D stays selected and says so.
+ */
+@Composable
+private fun ViewModeControl(state: PlayerViewState, modifier: Modifier) {
+    if (state.packing != 0) {
+        Ai3dControl(Ai3dUi(wanted = true, state = Ai3dState.Unavailable(Ai3dReason.AlreadyStereo)), onSelect = {},
+            modifier = modifier, stereoSource = true, flatEnabled = false,
+            note = stringResource(R.string.player_3d_no_2d))
+    } else {
+        val ai3d = state.now?.let { ai3dUi(it.ai3d, wanted = false) }
+            ?: Ai3dUi(wanted = false, state = Ai3dState.Unavailable(Ai3dReason.NotYetForVideo))
+        // Video AI 3D has no command yet; the control only reports why.
+        Ai3dControl(ai3d, onSelect = {}, modifier = modifier)
     }
 }

@@ -14,6 +14,7 @@ import com.illixion.convolution.data.LibraryApi
 import com.illixion.convolution.data.LibraryItem
 import com.illixion.convolution.data.PlaybackPlan
 import com.illixion.convolution.ui.contracts.PlayChoice
+import com.illixion.convolution.ui.player.PlayerPlans
 import org.json.JSONObject
 
 /** Debug builds: how the developer fixture wants its first title opened. */
@@ -37,6 +38,8 @@ class PlayLauncher(private val context: Context, private val library: LibraryApi
 
     /** The library has a plan ready. */
     fun onPlan(plan: PlaybackPlan) {
+        // The player asked for its next episode and opens it itself.
+        if (PlayerPlans.owns(plan)) return
         library.playRequestHandled()
         val chosen = choice.subtitleIndex
         val developer = fixture
