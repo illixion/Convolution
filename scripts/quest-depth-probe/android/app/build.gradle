@@ -1,0 +1,25 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+}
+
+android {
+    namespace 'com.illixion.convolution.quest.depthprobe'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'com.illixion.convolution.quest.depthprobe'
+        minSdk 34
+        targetSdk 34
+        versionCode 1
+        versionName '1'
+        ndk { abiFilters 'arm64-v8a' }
+    }
+    packaging { jniLibs { useLegacyPackaging = true } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    kotlinOptions { jvmTarget = '17' }
+}
+
+dependencies {
+    implementation 'com.google.ai.edge.litert:litert:2.5.0'
+    implementation 'com.google.ai.edge.litert:litert-gpu:2.5.0'
+}
