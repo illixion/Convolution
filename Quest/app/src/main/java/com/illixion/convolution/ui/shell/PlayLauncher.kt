@@ -32,7 +32,7 @@ class PlayLauncher(private val context: Context, private val library: LibraryApi
     fun play(item: LibraryItem, choice: PlayChoice) {
         this.choice = choice
         library.play(item, choice.quality, choice.audioIndex, choice.burnSubtitleIndex,
-            choice.startOver || fixture?.startOver == true)
+            choice.startOver || fixture?.startOver == true, choice.remember)
     }
 
     /** The library has a plan ready. */
@@ -56,7 +56,8 @@ class PlayLauncher(private val context: Context, private val library: LibraryApi
         if (plan.subtitles.firstOrNull { it.index == index }?.burnIn == true) {
             // A picture track needs a stream with it drawn in.
             val item = library.library.value.find(plan.itemId) ?: LibraryItem(plan.itemId, plan.title, ItemType.Other)
-            library.play(item, choice.quality, choice.audioIndex, subtitleIndex = index)
+            library.play(item, choice.quality, choice.audioIndex, subtitleIndex = index,
+                rememberQuality = choice.remember)
         } else {
             open(plan, index)
         }
@@ -78,7 +79,8 @@ class PlayLauncher(private val context: Context, private val library: LibraryApi
     }
 
     private fun open(plan: PlaybackPlan, subtitleIndex: Int) {
-        PlaybackSession.open(context, JSONObject(library.chooseSubtitle(plan, subtitleIndex)))
+        PlaybackSession.open(context, JSONObject(
+            if (choice.remember) library.chooseSubtitle(plan, subtitleIndex) else plan.sessionJson(subtitleIndex)))
         val type = when {
             choice.spatial || fixture?.presentation == "spatial" -> SpatialPlayerActivity::class.java
             fixture?.presentation == "native" -> PlayerActivity::class.java

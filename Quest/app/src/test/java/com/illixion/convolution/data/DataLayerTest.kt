@@ -296,6 +296,41 @@ class DataLayerTest {
         assertTrue(store.library.value.find("lone")!!.favorite)
     }
 
+    @Test fun aChoiceForOnePlayIsNotRemembered() {
+        acceptLogin()
+        core.on("playback") { playbackReply() }
+        signIn()
+        store.play(LibraryItem("film", "Film", ItemType.Movie), quality = StreamQuality.Mbps4, rememberQuality = false)
+        assertEquals("mbps4", core.sent("playback").single().text("quality"))
+        assertEquals(StreamQuality.Auto, settings.current.quality)
+        assertEquals(false, store.playRequest.value!!.json.getValue("autoQuality").jsonPrimitive.boolean)
+    }
+
+    @Test fun aTitlePageAsksForTheChosenTracksAndSuggestions() {
+        acceptLogin()
+        core.on("item") { buildJsonObject { put("item", item("film")) } }
+        core.on("similar") { items("other") }
+        signIn()
+        store.openDetail("film", audioIndex = 4, burnSubtitleIndex = 5)
+        val asked = core.sent("mediaInfo").single()
+        assertEquals("4", asked.text("audioIndex"))
+        assertEquals("5", asked.text("subtitleIndex"))
+        assertEquals("film", core.sent("similar").single().text("itemID"))
+        assertEquals("other", store.library.value.details.getValue("film").similar.single().id)
+        // Marking a suggestion reaches it wherever it is listed.
+        store.setFavorite(store.library.value.find("other")!!, true)
+        assertTrue(store.library.value.details.getValue("film").similar.single().favorite)
+    }
+
+    @Test fun aCollectionAsksForNoFileFactsAndNoSuggestions() {
+        acceptLogin()
+        core.on("item") { buildJsonObject { put("item", item("box", "BoxSet")) } }
+        signIn()
+        store.openDetail("box")
+        assertTrue(core.sent("mediaInfo").isEmpty())
+        assertTrue(core.sent("similar").isEmpty())
+    }
+
     @Test fun aPlanNamesItsSessionAndRemembersTheQuality() {
         acceptLogin()
         core.on("playback") { playbackReply() }

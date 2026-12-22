@@ -16,10 +16,13 @@ data class SubtitleTrack(
     /** A downloaded WebVTT file, for playing offline. */
     val filePath: String? = null,
     val codec: String = "",
+    /** The file's own title for the track, apart from the server's composed [name]. */
+    val title: String = "",
 ) {
     fun toJson(): JsonObject = buildJsonObject {
         put("index", index); put("name", name); put("language", language)
         put("forced", forced); put("playable", playable); put("burnIn", burnIn); put("codec", codec)
+        put("title", title)
         filePath?.let { put("filePath", it) }
     }
 
@@ -33,6 +36,7 @@ data class SubtitleTrack(
             burnIn = json.bool("burnIn") ?: false,
             filePath = json.string("filePath"),
             codec = json.string("codec").orEmpty(),
+            title = json.string("title").orEmpty(),
         )
     }
 }
@@ -63,6 +67,8 @@ data class AudioTrack(
     val layout: String = "",
     val sampleRate: Int = 0,
     val bitrate: Int = 0,
+    /** The file's own title for the track ("Commentary"), apart from the server's composed [name]. */
+    val title: String = "",
 ) {
     companion object {
         fun from(json: JsonObject) = AudioTrack(
@@ -79,6 +85,7 @@ data class AudioTrack(
             layout = json.string("layout").orEmpty(),
             sampleRate = json.int("sampleRate") ?: 0,
             bitrate = json.int("bitrate") ?: 0,
+            title = json.string("title").orEmpty(),
         )
     }
 }

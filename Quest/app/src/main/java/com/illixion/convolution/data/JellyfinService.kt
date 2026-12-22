@@ -102,13 +102,24 @@ class JellyfinService(private val core: CoreClient, private val capabilities: ()
             capabilities()?.let { put("capabilities", it) }
         }
 
-    /** The file's facts and how each quality would deliver it, without starting a stream. */
-    suspend fun mediaInfo(access: Access, itemId: String, quality: StreamQuality, audioLanguage: String): MediaInfo =
+    /**
+     * The file's facts and how each quality would deliver it, without starting a
+     * stream. [audioIndex] and [subtitleIndex] (a picture track, burned in) make
+     * the prediction for those choices.
+     */
+    suspend fun mediaInfo(access: Access, itemId: String, quality: StreamQuality, audioLanguage: String,
+                          audioIndex: Int? = null, subtitleIndex: Int? = null): MediaInfo =
         MediaInfo.from(call(access, "mediaInfo") {
             put("itemID", itemId); put("quality", quality.wire)
             if (audioLanguage.isNotEmpty()) put("audioLanguage", audioLanguage)
+            audioIndex?.let { put("audioIndex", it) }
+            subtitleIndex?.let { put("subtitleIndex", it) }
             capabilities()?.let { put("capabilities", it) }
         })
+
+    /** "More Like This" for a title or a series. */
+    suspend fun similar(access: Access, itemId: String): List<LibraryItem> =
+        call(access, "similar") { put("itemID", itemId) }.items()
 
     /** Null when the server isn't converting anything for this headset. */
     suspend fun transcodingInfo(access: Access): TranscodingInfo? =

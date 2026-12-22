@@ -61,8 +61,11 @@ interface LibraryApi {
     fun loadMoreEpisodes(seriesId: String)
     fun openCollection(item: LibraryItem)
     fun loadMoreCollection(collectionId: String)
-    /** Fills library.details[id] with the file's facts and refreshes the item. */
-    fun openDetail(itemId: String)
+    /**
+     * Fills library.details[id] with the file's facts and refreshes the item.
+     * [audioIndex] and [burnSubtitleIndex] predict the stream for those choices.
+     */
+    fun openDetail(itemId: String, audioIndex: Int? = null, burnSubtitleIndex: Int? = null)
 
     fun setFavorite(item: LibraryItem, favorite: Boolean)
     fun setPlayed(item: LibraryItem, played: Boolean)
@@ -70,10 +73,11 @@ interface LibraryApi {
     /**
      * Prepares a plan and publishes it in [playRequest]. A downloaded copy is
      * used when nothing about the stream was chosen. A series plays its next
-     * episode. [quality] is remembered when given.
+     * episode. [quality] is remembered when given, unless [rememberQuality] is
+     * false (a choice for this play only).
      */
     fun play(item: LibraryItem, quality: StreamQuality? = null, audioIndex: Int? = null,
-             subtitleIndex: Int? = null, startOver: Boolean = false)
+             subtitleIndex: Int? = null, startOver: Boolean = false, rememberQuality: Boolean = true)
     fun playRequestHandled()
     /** The plan as PlaybackSession opens it with this text subtitle track (-1 for none). */
     fun chooseSubtitle(plan: PlaybackPlan, index: Int): String
@@ -427,7 +431,7 @@ class LibraryStore(
         details[id]?.let { copy(details = details + (id to it.change())) } ?: this
     }
 
-    override fun openDetail(itemId: String) {
+    override fun openDetail(itemId: String, audioIndex: Int?, burnSubtitleIndex: Int?) {
         if (access == null) return
         val known = libraryState.value.details[itemId]
         update {
@@ -441,10 +445,18 @@ class LibraryStore(
                 // A series or a collection has no file of its own.
                 if (item.type == ItemType.Movie || item.type == ItemType.Episode || item.type == ItemType.Other) {
                     val preferences = settingsStore.current
-                    val info = service.mediaInfo(access, itemId, preferences.quality, preferences.audioLanguage)
+                    val info = service.mediaInfo(access, itemId, preferences.quality, preferences.audioLanguage,
+                                                 audioIndex, burnSubtitleIndex)
                     updateDetail(itemId) { copy(info = info, loading = false) }
                 } else {
                     updateDetail(itemId) { copy(loading = false) }
+                }
+                if (item.type != ItemType.BoxSet && item.type != ItemType.Season &&
+                    libraryState.value.details[itemId]?.similar.isNullOrEmpty()) {
+                    // A suggestion row is a convenience: the page stands without it.
+                    val similar = try { service.similar(access, item.seriesId.ifEmpty { item.id }) }
+                        catch (e: CoreException) { emptyList() }
+                    updateDetail(itemId) { copy(similar = similar) }
                 }
             } catch (e: CoreException) {
                 failed(e) { updateDetail(itemId) { copy(loading = false, error = it) } }
@@ -481,6 +493,12 @@ class LibraryStore(
                         val next = service.nextUp(access, id)
                         updateSeries(id) { copy(nextUp = next) }
                     }
+                    // A whole series marked at once: its listed episodes changed with it.
+                    if (item.type == ItemType.Series && item.id in libraryState.value.series) {
+                        val next = service.nextUp(access, item.id)
+                        updateSeries(item.id) { copy(nextUp = next) }
+                        episodePage(item.id, true)
+                    }
                 }
             } catch (e: CoreException) {
                 patch(item.id, revert)
@@ -494,7 +512,7 @@ class LibraryStore(
     private fun visibleScope(): String? = access?.scope
 
     override fun play(item: LibraryItem, quality: StreamQuality?, audioIndex: Int?, subtitleIndex: Int?,
-                      startOver: Boolean) {
+                      startOver: Boolean, rememberQuality: Boolean) {
         val logicalId = UUID.randomUUID().toString()
         if (quality == null && audioIndex == null && subtitleIndex == null) {
             offline.plan(visibleScope(), item.id, startOver, logicalId)?.let {
@@ -506,7 +524,7 @@ class LibraryStore(
             tell(Notice.Failed(Action.Playback, CoreError("not_signed_in", "Sign in to play this title.")))
             return
         }
-        quality?.let { chosen -> settingsStore.update { copy(quality = chosen) } }
+        if (rememberQuality) quality?.let { chosen -> settingsStore.update { copy(quality = chosen) } }
         update { copy(preparingItemId = item.id) }
         tell(Notice.Preparing(Action.Playback))
         inAccount("play") { access ->
@@ -516,7 +534,8 @@ class LibraryStore(
                 val downloaded = if (quality == null && audioIndex == null && subtitleIndex == null) {
                     offline.plan(access.scope, target.id, startOver, logicalId)
                 } else null
-                playState.value = downloaded ?: streamPlan(access, target, audioIndex, subtitleIndex, startOver, logicalId)
+                playState.value = downloaded ?: streamPlan(access, target, audioIndex, subtitleIndex, startOver, logicalId,
+                                                           quality ?: settingsStore.current.quality)
             } catch (e: CoreException) {
                 failed(e) { tell(Notice.Failed(Action.Playback, it)) }
             } finally {
@@ -535,9 +554,9 @@ class LibraryStore(
     }
 
     private suspend fun streamPlan(access: Access, item: LibraryItem, audioIndex: Int?, subtitleIndex: Int?,
-                                   startOver: Boolean, logicalId: String): PlaybackPlan {
+                                   startOver: Boolean, logicalId: String, quality: StreamQuality): PlaybackPlan {
         val preferences = settingsStore.current
-        val request = StreamRequest(preferences.quality, audioIndex, preferences.audioLanguage, subtitleIndex,
+        val request = StreamRequest(quality, audioIndex, preferences.audioLanguage, subtitleIndex,
                                     if (startOver) 0.0 else null)
         val reply = service.playback(access, item.id, request)
         // Skip segments are a convenience: a server without them still plays.
@@ -551,7 +570,7 @@ class LibraryStore(
             put("logicalID", logicalId)
             put("name", title(item, reply.string("name")))
             put("segments", segments)
-            put("autoQuality", preferences.quality == StreamQuality.Auto)
+            put("autoQuality", quality == StreamQuality.Auto)
             put("audioLanguage", preferences.audioLanguage)
             put("subtitleLanguage", preferences.subtitleLanguage)
             burned?.let { put("burnSubtitleIndex", it) }
