@@ -1,7 +1,8 @@
 # Quest AI 3D plan (photos and video)
 
 Status: 2026-12-22. Measured on a Quest 3 (SXR2230P, build 53145330026600520) and an M2 Max Mac. No Quest 2 or
-3S was available. Read with [quest-av-fidelity.md](quest-av-fidelity.md) (track A),
+3S was available. The user decided the same day that the app hosts no model files (see Model files) and that
+about 30 % battery an hour is acceptable for now. Read with [quest-av-fidelity.md](quest-av-fidelity.md) (track A),
 [quest-ui-redesign.md](quest-ui-redesign.md) §6, [analysis-workers.md](analysis-workers.md) and
 `.claude/rules/hypnos-ai-3d-video.md` (the Apple behaviour this follows).
 
@@ -18,6 +19,8 @@ There is no third way: **real depth or flat 2D**, never a heuristic warp.
 | Video, on device | **Not in the first release.** Throughput is there only at 392×224 with little margin. One design could pass (below); it needs a spike in the real player. |
 | NPU | **Unavailable.** SELinux denies `untrusted_app` any read of the DSP device (`avc: denied { read } … vendor_qdsp_device`), so QNN HTP cannot work from a sideloaded app. Store apps normally run in the same domain, so the same is expected there (not tested). |
 | Model | Depth Anything V2 **Small only** (Apache-2.0). |
+| Model files | **We host none.** The headset downloads the official weights from Hugging Face (pinned) and builds its model files itself, once. Proven on the Mac and on Quest 3. |
+| Power | About 30 % an hour is fine for now; assume the headset is plugged in while watching and optimise later. Battery drain does not gate on-device video. |
 
 ## What was measured
 
@@ -71,8 +74,9 @@ Our own `litert-torch` export gives any input size. Three traps, all handled in
 
 1. Run-time position-embedding interpolation and the attention mask need `GATHER_ND` and `BROADCAST_TO`, which the
    GPU accelerator does not support. Precompute both.
-2. **LayerScale as a separate multiply is computed wrongly on the GPU and returns a garbage depth map with no
-   error** (correlation 0.1–0.5; seen with LiteRT 2.3.0 on Metal). Fold it into the preceding linear layer.
+2. **LayerScale as a separate multiply can be computed wrongly by a GPU and return a garbage depth map with no
+   error** (correlation 0.1–0.5 with LiteRT 2.3.0 on Metal; Quest 3's Adreno with LiteRT 2.5.0 computes it
+   correctly). Fold it into the preceding linear layer.
 3. The stock LayerNorm lowering goes through 1-D tensors and is 1.5× slower on the GPU. Keep it 3-D.
 
 Also: `jax` must be 0.8.x when converting.
@@ -102,6 +106,49 @@ Not needed, since LiteRT's GPU path works, and none was tested on the headset:
 
 The LiteRT runtime is Apache-2.0. Models stay out of git.
 
+## Model files
+
+The app ships no weights and we publish none. On first use of AI 3D:
+
+1. Download `model.safetensors` (99,173,660 bytes) from
+   `huggingface.co/depth-anything/Depth-Anything-V2-Small-hf`, revision
+   `5426e4f0f36572d16453bbda7a8389317b1bef99`, SHA-256
+   `3152477ce0d8d6978d76b995120de97cb5b928701fd0f817769f59e249a16b70`. Pin all three in the app. (Apple's
+   `DepthModelManager` follows `main` and takes the hash from Hugging Face's listing at download time; pinning
+   is stricter.)
+2. Build the `.tflite` for the input size needed: a **skeleton** in the APK is that model with its weight ranges
+   cut out, plus one line per range saying how to make it from the weights (copy, convolution layout, the
+   LayerScale and attention-scale multiplications, and the resized position table).
+   `converter/DepthModelBuilder.java` fills it in. The result must match the SHA-256 the skeleton names, which
+   is the exporter's own file, or nothing is written.
+3. Load it on the GPU and run the **self-test**: a picture drawn in code, whose PyTorch depth (16×16 block means)
+   is in the skeleton. Accept a correlation of 0.999 or better; otherwise use the CPU.
+
+A skeleton is 581 KB (about 44 KB compressed) and there are four: 392×224, 518×294, 686×518, 518×686. They are
+committed under `scripts/quest-depth-probe/skeletons/`, hold no weights, and are remade with
+`convert/make_skeletons.py` when `export.py` or its pinned libraries change (`convert/make.sh` fails when they
+are stale). A new input size is another skeleton, not another download.
+
+**Measured.** On the Mac, all four built files are byte-identical to the exporter's (about 0.25 s each), agree with
+PyTorch on CPU and Metal (correlation ≥ 0.99998) and pass the self-test; a flipped byte or a short weights file is
+refused; and the self-test scores **0.54** on the model the Mac GPU computes wrongly (1.00 on its CPU, so only a
+run on the accelerator in use finds it). On Quest 3:
+
+| Size | Build | First GPU load | Cached load | Self-test |
+|---|---|---|---|---|
+| 392×224 | 1.4 s (first in the process) | 3.0 s | 0.45 s | 0.99992 |
+| 518×294 | 0.59 s | 3.0 s | 0.53 s | 0.99992 |
+| 518×686 | 0.60 s | 2.7 s | 0.55 s | 0.99988 |
+| 686×518 | 0.59 s | 2.7 s | 0.45 s | 0.99983 |
+
+The download itself was not exercised on the headset (the probe has no network access; the same file was pushed
+over adb). Rebuilding is cheap, so built files can live in the cache directory; the weights stay in app storage.
+
+**Not chosen.** LiteRT's input resize: the shipped export has static shapes and a fixed position table, and
+resizing it fails (tried with the interpreter on the Mac). Rewriting that third-party file's shapes on the device:
+nothing to check the result against. Publishing converted files: unnecessary. If the upstream repository ever
+disappears, the fallback is our own copy on Hugging Face (Apache-2.0 allows it, with the licence text).
+
 ## Go / no-go criteria
 
 Measured per headset model. A model that has not been measured uses the analysis computer for video, and for
@@ -113,16 +160,16 @@ GPU performance for XR2 Gen 2 over Gen 1 ([platform page](https://www.qualcomm.c
 so about 0.45 s at 686×518 is the expectation, not a measurement.
 
 **Video on device**, all of these in the real player (decode, compositor, UI, object audio if the title has it),
-unplugged, for 30 minutes:
+plugged in (the assumed use, and the warmer case), for 30 minutes:
 
 1. Every shown frame's depth is at most one source frame old, and the first frame of a shot has its own map.
 2. No late warp frames and no dropped video frames.
 3. Thermal status ≤ light, headroom < 0.9, no audio underruns.
-4. Battery below 45 °C, drain ≤ 30 % an hour (proposed; the user's call).
+Battery drain and temperature are recorded, not gates: about 30 % an hour is accepted for now.
 
-**Quest 3 today: no-go.** Every-frame depth at 24 fps leaves no margin, 30 and 60 fps are out of reach, and the
-30-minute conditions are untested with the temperature already at 48 °C after probing on mains power.
-**Quest 2: no-go expected** (32 ms becomes about 80 ms), to be confirmed.
+**Quest 3 today: not passed yet.** Every-frame depth at 24 fps leaves no margin and 30 and 60 fps are out of
+reach; the every-other-frame design below might pass, and needs the real player to find out. Battery is not the
+obstacle. **Quest 2: no-go expected** (32 ms becomes about 80 ms), to be confirmed.
 
 **On-device pre-processing** of a download is not worth building: at 518×294 and 14.8 maps/s a two-hour 24 fps
 film takes 3.2 hours and drains the battery, and `vergence convert` on a computer already does it.
@@ -150,13 +197,17 @@ analysis computer does not exist and is not planned unless a headset fails the p
   the app's Kotlin 2.1.0 refuses it even when no Kotlin file names a LiteRT class; a Java module behind
   `implementation` builds with 2.1.0 (checked). Upgrading Kotlin and the Compose plugin to 2.3+ is the other way.
   The three native libraries add about 10.6 MB uncompressed, and replace TFLite 2.16.1.
-- `PhotoDepth` uses it with the **same model file it downloads today** (same revision and SHA-256).
-- Self-test on first use per app version and OS build: run one bundled input and compare with a small stored
-  expected map (64×48 is enough). Fail → CPU, and log it.
+- Move `DepthModelBuilder.java` and the skeletons into the module (and point `run.sh` and `hosttest.py` there).
+- `PhotoDepth` downloads the official weights instead of the community export (see Model files), builds 686×518,
+  and deletes the old downloaded model.
+- Self-test after each build and once per app version and OS build. Fail → CPU, and log it.
 - Keep **one** compiled model for as long as a viewer or slideshow is open, and keep the GPU program cache
   (`serializationDir`, `modelCacheKey` = model name, `serializeProgramCache`). Give the CPU fallback four threads;
   LiteRT's defaults took 6.7 s.
-- Done when: unit test for the self-test maths, debug build, and a headset run showing GPU and about 0.2 s.
+- Show download and first-load progress: about 99 MB once, then some 4 s for the first model.
+- Credit the model and its Apache-2.0 licence in the app.
+- Done when: unit test for the self-test maths, debug build, and a headset run showing download, build, GPU and
+  about 0.2 s.
 
 ### M2: video AI 3D from the analysis computer (medium)
 
@@ -183,8 +234,8 @@ Wiring, in order (names as on `main` at 1840a294):
 
 ### M3: better photo depth (small)
 
-Our multi-size export: landscape and portrait inputs with a letterbox instead of today's stretch to 686×518.
-Needs a place to host the two files (**user's decision**: Hugging Face repository or GitHub release).
+Pick the input by the picture's shape (518×294 wide, 686×518, 518×686 tall) with a letterbox instead of today's
+stretch to 686×518. No new download: each size is built from the same weights.
 
 ### M4: on-device video spike (medium, after M2)
 
@@ -225,20 +276,23 @@ rule), plus an own map at each cut (48×48 luma check, as on Apple). That needs 
 ## The probe
 
 ```bash
-scripts/quest-depth-probe/run.sh                  # about 25 minutes: NPU access, GPU and CPU timings, sustained load
-scripts/quest-depth-probe/run.sh --quick          # about 1 minute
+scripts/quest-depth-probe/run.sh                  # about 25 minutes: model build, NPU access, GPU and CPU timings, sustained load
+scripts/quest-depth-probe/run.sh --quick          # about 2 minutes
+scripts/quest-depth-probe/run.sh --convert-only   # about 1 minute: build the models on the headset and self-test them
 scripts/quest-depth-probe/run.sh --serial SERIAL  # choose a headset (Quest 2, 3S)
 ```
 
 It installs only `com.illixion.convolution.quest.depthprobe`, changes no settings and removes itself. It refuses to
 run without a Quest and skips emulators. The first run builds the models and references with `convert/make.sh`
-(needs `uv`, about 200 MB of downloads), checking the exports against PyTorch on the Mac. Everything generated,
+(needs `uv` and a JDK 21, about 200 MB of downloads), checking the exports and the on-device conversion against
+PyTorch on the Mac. Everything generated,
 including results, is under the ignored `build/quest-ai3d/`. Keep the headset worn: results record whether it was
 awake.
 
 ## Still to measure
 
-- Quest 2 and 3S: everything.
+- Quest 2 and 3S: everything (`run.sh` covers the model build and self-test too).
+- The weights download from the headset itself (M1).
 - Quest 3: 30 minutes unplugged; with video decode, the Spatial SDK compositor and object audio; 10-bit sampling
   of decoder surfaces; the frame lead for M4; side-by-side presentation in both players; GPU memory.
 - Depth quality at 392×224 on real films, by eye.

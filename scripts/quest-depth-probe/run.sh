@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # One command: build the depth probe, run it on a connected Quest, print results, remove it.
-#   scripts/quest-depth-probe/run.sh [--serial S] [--quick] [--sustain-only] [--minutes N] [--keep]
+#   scripts/quest-depth-probe/run.sh [--serial S] [--quick] [--sustain-only] [--convert-only] [--minutes N] [--keep]
 #       [--sustain MODEL:FPS:PRIORITY:LOAD[:MINUTES[:WARPHZ]]]...
 # FPS 0 = flat out; LOAD true = draw the stereo warp at 72 Hz beside inference.
 # The default phases answer: warp alone, depth paced at 30 fps beside it, flat out beside it,
-# and pre-processing throughput with no warp.
+# and pre-processing throughput with no warp. --convert-only (about a minute) builds the models on
+# the headset from the official weights and runs their self-test; the full run does that too.
 # Nothing is installed unless a Quest is connected. The headset should be awake (worn) for
 # representative numbers; every result line records whether it was. No system setting changes.
 set -euo pipefail
@@ -12,7 +13,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 repo="$(cd "$here/../.." && pwd)"
 out="$repo/build/quest-ai3d"
 pkg=com.illixion.convolution.quest.depthprobe
-serial="${QUEST_SERIAL:-}"; minutes=5; quick=0; keep=0; only=0; sustains=()
+serial="${QUEST_SERIAL:-}"; minutes=5; quick=0; keep=0; only=0; convert_only=0; sustains=()
 while [ $# -gt 0 ]; do
   case "$1" in
     --serial) serial="$2"; shift 2 ;;
@@ -20,6 +21,7 @@ while [ $# -gt 0 ]; do
     --minutes) minutes="$2"; shift 2 ;;
     --keep) keep=1; shift ;;
     --sustain-only) only=1; shift ;;
+    --convert-only) convert_only=1; shift ;;
     --sustain) sustains+=("$2"); shift 2 ;;
     *) echo "unknown option $1" >&2; exit 2 ;;
   esac
@@ -41,7 +43,9 @@ case "$model" in Quest*) ;; *) echo "$serial is '$model', not a Quest" >&2; exit
 state() { q shell 'dumpsys vrpowermanager | grep "^State:"; dumpsys power | grep "mWakefulness="' | tr -d '\r' | tr '\n' ' '; }
 echo "headset: $model $serial  $(state)"
 
-[ -f "$out/probe-data/manifest.json" ] || "$here/convert/make.sh"
+weights="$out/models/hf-dav2-small/model.safetensors"
+unfolded="$out/models/ours/dav2s_392x224_unfolded.tflite"
+[ -f "$out/probe-data/manifest.json" ] && [ -f "$weights" ] && [ -f "$unfolded" ] || "$here/convert/make.sh"
 
 # Build (the warp shaders come from the app, so the load matches what it draws).
 mkdir -p "$out/probe" "$out/results"
@@ -49,6 +53,9 @@ rsync -a --delete --exclude build --exclude .gradle "$here/android/" "$out/probe
 mkdir -p "$out/probe/app/src/main/assets"
 cp "$repo/Quest/app/src/main/assets/smooth-motion/depth_warp.vert" \
    "$repo/Quest/app/src/main/assets/smooth-motion/depth_warp.frag" "$out/probe/app/src/main/assets/"
+mkdir -p "$out/probe/app/src/main/java/com/illixion/convolution/quest/depth" "$out/probe/app/src/main/assets/skeletons"
+cp "$here/converter/DepthModelBuilder.java" "$out/probe/app/src/main/java/com/illixion/convolution/quest/depth/"
+cp "$here/skeletons/"*.skel "$out/probe/app/src/main/assets/skeletons/"
 if [ -z "${JAVA_HOME:-}" ]; then JAVA_HOME="$(/usr/libexec/java_home -v 21)"; export JAVA_HOME; fi
 nice -n 10 "$repo/Quest/gradlew" -q -p "$out/probe" :app:assembleDebug
 apk="$out/probe/app/build/outputs/apk/debug/app-debug.apk"
@@ -60,7 +67,8 @@ cleanup() {
 trap cleanup EXIT
 q install -r "$apk" >/dev/null
 q shell mkdir -p /data/local/tmp/ai3d-probe
-q push "$out/probe-data/." /data/local/tmp/ai3d-probe/ >/dev/null
+[ "$convert_only" = 1 ] || q push "$out/probe-data/." /data/local/tmp/ai3d-probe/ >/dev/null
+if [ "$only" = 0 ]; then q push "$weights" "$unfolded" /data/local/tmp/ai3d-probe/ >/dev/null; fi
 q shell "run-as $pkg sh -c 'mkdir -p files/data && cp /data/local/tmp/ai3d-probe/* files/data/'"
 q shell rm -rf /data/local/tmp/ai3d-probe
 
@@ -94,10 +102,13 @@ run_phase() {  # run_phase TIMEOUT_SECONDS key value...
 }
 
 if [ "$only" = 0 ]; then
+  run_phase 300 plan convert
+fi
+if [ "$only" = 0 ] && [ "$convert_only" = 0 ]; then
   run_phase 60 plan npu
   run_phase 600 plan bench accel gpu runs 20
 fi
-if [ "$quick" = 0 ]; then
+if [ "$quick" = 0 ] && [ "$convert_only" = 0 ]; then
   if [ "$only" = 0 ]; then
     run_phase 600 plan bench accel gpu precision fp32 models ours_518x294
     run_phase 900 plan bench accel cpu runs 3 models ours_392x224,ours_518x294,ours_686x518

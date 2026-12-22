@@ -26,7 +26,13 @@ image="$out/inputs/coco_000000039769.jpg"
 [ -f "$image" ] || curl -fsSL -o "$image" http://images.cocodataset.org/val2017/000000039769.jpg
 
 py "$here/export.py" --weights "$models/hf-dav2-small" --out "$models/ours" 392x224 518x294 686x518 518x686
+py "$here/export.py" --weights "$models/hf-dav2-small" --out "$models/ours" --keep-layerscale 392x224
 ours="$models/ours"
+# The on-device conversion (converter/, skeletons/). After a change to export.py the skeletons are
+# stale and this fails: remake them with make_skeletons.py on the four sizes above.
+if [ -z "${JAVA_HOME:-}" ]; then JAVA_HOME="$(/usr/libexec/java_home -v 21)"; export JAVA_HOME; fi
+py "$here/hosttest.py" --java "$JAVA_HOME/bin/java" --weights "$models/hf-dav2-small" --models "$ours" \
+  --out "$models/built" 2>/dev/null | tee "$out/results/mac-convert.log"
 # Mac check: LiteRT CPU and GPU (Metal) against PyTorch. A wrong GPU output shows here.
 py "$here/evaluate.py" --weights "$models/hf-dav2-small" --inputs "$image" -- \
   "$ours/dav2s_392x224.tflite:nhwc-01" "$ours/dav2s_518x294.tflite:nhwc-01" \
