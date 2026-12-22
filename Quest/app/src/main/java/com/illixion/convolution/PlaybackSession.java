@@ -598,7 +598,16 @@ public final class PlaybackSession {
             });
         } catch (JSONException ignored) { }
     }
-    public void toggleVideo() { main.post(() -> { if (player != null) { if (player.getPlaybackState()==Player.STATE_ENDED) { player.seekTo(0); intendedPlay = true; } else intendedPlay = !intendedPlay; player.setPlayWhenReady(active && intendedPlay); report("seekGrace"); report("progress"); } }); }
+    public void setPlaying(boolean playing) { main.post(() -> {
+        if (player != null && playing == !intendedPlay) toggleNow();
+    }); }
+    public void toggleVideo() { main.post(() -> { if (player != null) toggleNow(); }); }
+    private void toggleNow() {
+        if (player.getPlaybackState()==Player.STATE_ENDED) { player.seekTo(0); intendedPlay = true; }
+        else intendedPlay = !intendedPlay;
+        player.setPlayWhenReady(active && intendedPlay);
+        report("seekGrace"); report("progress"); publish();
+    }
     public void seekVideo(int seconds) { main.post(() -> { if (player != null) { player.seekTo(Math.max(0,player.getCurrentPosition()+seconds*1000L)); report("seekGrace"); report("progress"); } }); }
     public void seekTo(double seconds) { main.post(() -> { if (player != null) { player.seekTo(Math.max(0,(long)(seconds*1000))); report("seekGrace"); report("progress"); } }); }
     public float speed() { return speed; }
