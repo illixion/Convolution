@@ -41,4 +41,4 @@ all render the same test scene upright and unmirrored; the oval fit came out 0.4
 4. **In VR**: subtitles on the sphere, tap to show the window's controls, a recentre gesture.
 5. **Jellyfin Library** items aren't detected (only Stash and local videos are).
 6. **8K VP9 speed** on the Vision Pro's VP9 decoder: measure.
-7. **VP8 in the App Store edition** (open decision): keep WebKit, or vendor libvpx (BSD) for every edition.
+7. **VP8 in the App Store edition** (decided 2026-12-23): keep WebKit; no libvpx. VP8 gets no 3D or VR there.
