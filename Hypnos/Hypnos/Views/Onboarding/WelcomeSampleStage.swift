@@ -91,6 +91,12 @@ final class WelcomeSampleModel {
     /// target attached to a scene, and the component has to exist before
     /// anything tries to scale it.
     func prepareAndGenerate() async {
+        // A new RealityView after Flat: ask the kept scene for depth again.
+        if stage == .ready, var component = entity.components[ImagePresentationComponent.self] {
+            component.desiredViewingMode = .spatial3D
+            entity.components.set(component)
+            return
+        }
         guard stage == .converting else { return }
         guard let url = WelcomeSample.url() else {
             stage = .unavailable
@@ -127,11 +133,11 @@ final class WelcomeSampleModel {
 
     /// Applies the switch position to the live component.
     func applyViewingMode() {
-        guard stage == .ready, hasGenerated else { return }
+        // Flat is the SwiftUI image with RealityKit unmounted, so the component
+        // is never switched to mono.
+        guard stage == .ready, hasGenerated, showing3D else { return }
         guard var component = entity.components[ImagePresentationComponent.self] else { return }
-        let mode: ImagePresentationComponent.ViewingMode = showing3D ? .spatial3D : .mono
-        guard component.viewingMode != mode else { return }
-        component.desiredViewingMode = mode
+        component.desiredViewingMode = .spatial3D
         entity.components.set(component)
     }
 
@@ -142,7 +148,14 @@ final class WelcomeSampleModel {
     /// first version also drove the container's `.aspectRatio` from the 3D
     /// ratio, which widened the box and pushed content out of frame.
     func fit(in boundsInMeters: BoundingBox) {
-        guard let component = entity.components[ImagePresentationComponent.self] else { return }
+        // Through `observable`, so the RealityView refits when generation
+        // changes the size.
+        #if os(visionOS)
+        let found = entity.observable.components[ImagePresentationComponent.self]
+        #else
+        let found = entity.components[ImagePresentationComponent.self]
+        #endif
+        guard let component = found else { return }
         let screen = component.presentationScreenSize
         guard screen.x > 0, screen.y > 0 else { return }
         let scale = min(boundsInMeters.extents.x / screen.x,
@@ -157,12 +170,10 @@ final class WelcomeSampleModel {
 struct WelcomeSampleImage: View {
     let model: WelcomeSampleModel
 
-    /// How far back the RealityKit slab is pushed to sit on the panel's plane.
-    ///
-    /// Same problem and same shape as `Pseudo3DVideoPlayerView`'s
-    /// `videoPlaneZRecess`: a front-aligned zero-depth slab measures several
-    /// centimetres proud of the chrome on device. Tunable in one place.
-    private let planeZRecess: CGFloat = 90
+    /// Where the RealityKit slab sits against the panel; negative is toward the
+    /// viewer. Device-tuned (2026-12-23): at 0 or behind, the panel's glass is in
+    /// front of the photo and only a blur shows; at -60 it floats over the window.
+    private let planeZRecess: CGFloat = -20
 
     var body: some View {
         ZStack {
@@ -205,9 +216,7 @@ struct WelcomeSampleImage: View {
         GeometryReader3D { geometry in
             RealityView { content in
                 await model.prepareAndGenerate()
-                if model.entity.parent == nil {
-                    content.add(model.entity)
-                }
+                content.add(model.entity)
                 model.fit(in: content.convert(geometry.frame(in: .local), from: .local, to: .scene))
             } update: { content in
                 model.fit(in: content.convert(geometry.frame(in: .local), from: .local, to: .scene))
