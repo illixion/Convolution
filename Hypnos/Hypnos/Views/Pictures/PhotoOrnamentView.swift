@@ -38,6 +38,7 @@ enum PhotoViewerContext {
 
 struct PhotoOrnamentView<ExtraMenuItems: View>: View {
     @Bindable var windowModel: PhotoWindowModel
+    @State private var popoverAnchor = 0
     @Environment(AppModel.self) private var appModel
     let context: PhotoViewerContext
     var onGalleryButtonTap: () -> Void
@@ -107,6 +108,7 @@ struct PhotoOrnamentView<ExtraMenuItems: View>: View {
                 .frame(height: 24)
 
             adjustmentsButton
+                .id(popoverAnchor)
 
             // Context-specific extras (Pop Out / Save). Rendered inline as
             // icon-only buttons — there's at most one in any context, so a
@@ -143,6 +145,14 @@ struct PhotoOrnamentView<ExtraMenuItems: View>: View {
             else { windowModel.startAutoHideTimer() }
         }
         #endif
+        // And if one slipped through: close it, and give the button a new
+        // identity so SwiftUI drops whatever presentation state it kept.
+        .onChange(of: windowModel.isUIHidden) { _, hidden in
+            guard hidden else { return }
+            windowModel.showAdjustmentsPopover = false
+            windowModel.showMediaInfoPopover = false
+            popoverAnchor += 1
+        }
         .onChange(of: windowModel.showMediaInfoPopover) { _, isOpen in
             if isOpen { windowModel.cancelAutoHideTimer() }
             else { windowModel.startAutoHideTimer() }
@@ -558,6 +568,7 @@ struct PhotoOrnamentView<ExtraMenuItems: View>: View {
 
     private var infoButton: some View {
         Button {
+            guard !windowModel.isUIHidden else { windowModel.toggleUIVisibility(); return }
             windowModel.showMediaInfoPopover.toggle()
         } label: {
             Image(systemName: windowModel.image.rating100 != nil ? "info.circle.fill" : "info.circle")
@@ -596,6 +607,9 @@ struct PhotoOrnamentView<ExtraMenuItems: View>: View {
 
     private var adjustmentsButton: some View {
         Button {
+            // A tap can land while the bar is fading out. A popover asked for
+            // from a hidden bar never appears and stays stuck, so only bring the bar back.
+            guard !windowModel.isUIHidden else { windowModel.toggleUIVisibility(); return }
             windowModel.showAdjustmentsPopover.toggle()
         } label: {
             Image(systemName: "slider.horizontal.3")
