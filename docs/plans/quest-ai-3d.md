@@ -224,7 +224,22 @@ captions or UI, and a flat side-by-side picture in a 2D panel rather than the st
 scene, whose GPU clocks may differ. The clips are synthetic 8-bit HEVC (no HDR, H.264 or real film), so depth
 quality was not judged; maps are scaled per frame rather than anchored per shot, with no cut detection; the frame
 reaches the model through `glReadPixels` and a float tensor (no zero-copy path tried). Matrix runs were short and
-back to back. Battery drain and unplugged behaviour were not measured. Quest 2 and 3S were not measured.
+back to back. Battery drain and unplugged behaviour were not measured. 3S was not measured (Quest 2: next section).
+
+## Video chain on Quest 2 (2026-12-23)
+
+The same script, unchanged, full run (`20261223-020659`), headset on mains and reporting mounted. **No configuration with
+depth holds, at any resolution or frame rate**, not even 280×154 on 720p/1080p24.
+
+| depth input | inference alone | inside the chain | maps/s |
+|---|---|---|---|
+| 280×154 | 75 ms | 88–100 ms | about 10 |
+| 392×224 | 143 ms | 155–177 ms | 5–6 |
+| 518×294 | 257 ms | 275–304 ms | about 3 |
+
+Decode and the warp without depth are fine (every "none" row holds up to 2160p30). With depth running, frames are also
+skipped (19 % or more in the rows checked), so the picture stutters and not only the depth. Thermal status stayed 0. Depth
+for every third frame or rarer was not tested. Conclusion: no on-device video AI 3D on Quest 2; use the analysis computer (M2).
 
 ## Go / no-go criteria
 

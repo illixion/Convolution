@@ -108,6 +108,8 @@ nonisolated final class MusicSongFile: NSObject, URLSessionDataDelegate, @unchec
             }
             return
         }
+        // Caches can be removed while the app runs.
+        try? FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         FileManager.default.createFile(atPath: fileURL.path, contents: nil)
         writer = try? FileHandle(forWritingTo: fileURL)
         guard writer != nil else { fail(String(localized: "The song couldn't be stored on the device.", comment: "Music playback error")); return }
