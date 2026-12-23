@@ -45,7 +45,7 @@ data class SubtitleTrack(
 fun preferredSubtitle(tracks: List<SubtitleTrack>, language: String): SubtitleTrack? {
     val playable = tracks.filter { it.playable }
     return if (language.isEmpty()) playable.firstOrNull { it.forced }
-    else playable.firstOrNull { it.language == language }
+    else playable.firstOrNull { languageKey(it.language) == languageKey(language) }
 }
 
 data class AudioTrack(

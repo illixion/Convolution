@@ -249,7 +249,8 @@ public final class PlaybackSession {
         for (int i = 0; i < tracks.length(); i++) {
             JSONObject track = tracks.optJSONObject(i);
             if (track == null || !track.optBoolean("playable")) continue;
-            if (language.isEmpty() ? track.optBoolean("forced") : track.optString("language").equals(language))
+            if (language.isEmpty() ? track.optBoolean("forced") : com.illixion.convolution.data.LanguagesKt.languageKey(track.optString("language"))
+                    .equals(com.illixion.convolution.data.LanguagesKt.languageKey(language)))
                 return track.optInt("index", -1);
         }
         return -1;

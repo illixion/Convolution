@@ -12,6 +12,7 @@ import com.illixion.convolution.data.StreamInfo
 import com.illixion.convolution.data.StreamMethod
 import com.illixion.convolution.data.StreamQuality
 import com.illixion.convolution.data.SubtitleTrack
+import com.illixion.convolution.data.THREE_LETTER
 import com.illixion.convolution.data.preferredSubtitle
 import com.illixion.convolution.ui.components.codecText
 import com.illixion.convolution.ui.components.rangeText
@@ -230,19 +231,6 @@ fun subtitleCodecLabel(codec: String): String = when (codec.lowercase()) {
     "dvbsub", "dvb_subtitle" -> "DVB"
     "mov_text", "tx3g" -> "TX3G"
     else -> codec.uppercase()
-}
-
-/** ISO 639-2's second set of codes, which files use as often as the first. */
-private val BIBLIOGRAPHIC = mapOf(
-    "alb" to "sq", "arm" to "hy", "baq" to "eu", "bur" to "my", "chi" to "zh", "cze" to "cs", "dut" to "nl",
-    "fre" to "fr", "geo" to "ka", "ger" to "de", "gre" to "el", "ice" to "is", "mac" to "mk", "mao" to "mi",
-    "may" to "ms", "per" to "fa", "rum" to "ro", "slo" to "sk", "tib" to "bo", "wel" to "cy",
-)
-
-private val THREE_LETTER: Map<String, String> by lazy {
-    Locale.getISOLanguages().mapNotNull { code ->
-        runCatching { Locale.forLanguageTag(code).isO3Language to code }.getOrNull()
-    }.toMap() + BIBLIOGRAPHIC
 }
 
 /** "eng" as "English" in the reader's language; null when the file doesn't say. */
