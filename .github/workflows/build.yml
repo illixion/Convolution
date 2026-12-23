@@ -155,7 +155,10 @@ jobs:
             FFMPEG_CONDITION=HYPNOS_FFMPEG \
             DOVI_CONDITION=HYPNOS_DOVI \
             YOUTUBE_CONDITION=HYPNOS_YOUTUBE \
-            DTSX_CONDITION=HYPNOS_DTSX
+            DTSX_CONDITION=HYPNOS_DTSX \
+            PRIVATE_API_CONDITION=HYPNOS_PRIVATE_API \
+            NC_MODELS_CONDITION=HYPNOS_NC_MODELS \
+            ARBITRARY_LOADS_CONDITION=HYPNOS_ARBITRARY_LOADS
 
       - name: Package visionOS IPA
         run: |
@@ -192,7 +195,10 @@ jobs:
             FFMPEG_CONDITION=HYPNOS_FFMPEG \
             DOVI_CONDITION=HYPNOS_DOVI \
             YOUTUBE_CONDITION=HYPNOS_YOUTUBE \
-            DTSX_CONDITION=HYPNOS_DTSX
+            DTSX_CONDITION=HYPNOS_DTSX \
+            PRIVATE_API_CONDITION=HYPNOS_PRIVATE_API \
+            NC_MODELS_CONDITION=HYPNOS_NC_MODELS \
+            ARBITRARY_LOADS_CONDITION=HYPNOS_ARBITRARY_LOADS
 
       # AltStore re-signs with the user's Apple ID, and on a free account every embedded
       # extension or Watch app costs another App ID; the source only ships bare apps.
