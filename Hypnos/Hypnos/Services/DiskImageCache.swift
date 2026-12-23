@@ -70,6 +70,7 @@ actor DiskImageCache {
     /// Save image data to disk cache
     func saveData(_ data: Data, for url: URL) {
         let fileURL = cacheFileURL(for: url)
+        engine.ensureDirectory()
         let replaced = engine.sizeOnDisk(of: fileURL)
 
         do {

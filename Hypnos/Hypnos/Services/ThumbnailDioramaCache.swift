@@ -264,6 +264,7 @@ final class ThumbnailDioramaCache {
               let bgData = encodeHeicData(from: pair.backdrop) else {
             return
         }
+        engine.ensureDirectory()
         let replacedFg = engine.sizeOnDisk(of: fgURL)
         let replacedBg = engine.sizeOnDisk(of: bgURL)
         do {
@@ -299,6 +300,7 @@ final class ThumbnailDioramaCache {
         withUnsafeBytes(of: &height) { data.append(contentsOf: $0) }
         floats.withUnsafeBytes { data.append(contentsOf: $0) }
         let fileURL = depthDiskURL(for: url)
+        engine.ensureDirectory()
         let replaced = engine.sizeOnDisk(of: fileURL)
         do {
             try data.write(to: fileURL)

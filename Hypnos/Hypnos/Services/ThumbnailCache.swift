@@ -120,6 +120,7 @@ actor ThumbnailCache {
         ] as CFDictionary)
         guard CGImageDestinationFinalize(destination) else { return }
         if data.length > 0 {
+            engine.ensureDirectory()
             let replaced = engine.sizeOnDisk(of: fileURL)
             do {
                 try data.write(to: fileURL)

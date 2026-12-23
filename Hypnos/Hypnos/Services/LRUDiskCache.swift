@@ -31,6 +31,7 @@ final class LRUDiskCache: @unchecked Sendable {
     private let log: DebugLogger
     private let fileManager = FileManager.default
     private let lock = NSLock()
+    private let formatVersion: Int?
 
     /// Entries reporting true are evicted before LRU order — e.g. derived
     /// renders whose source entry is gone.
@@ -43,11 +44,27 @@ final class LRUDiskCache: @unchecked Sendable {
         self.directory = directory
         self.domain = domain
         self.log = log
+        self.formatVersion = formatVersion
+        createDirectory()
+    }
+
+    private func createDirectory() {
         try? fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
         if let formatVersion {
             DiskCacheVersion.enforce(formatVersion, at: directory, fileManager: fileManager)
         }
         Self.excludeFromBackup(directory)
+    }
+
+    /// Call before writing an entry. Anything under Caches can be removed while
+    /// the app runs, and a write into a missing directory fails.
+    func ensureDirectory() {
+        lock.lock()
+        defer { lock.unlock() }
+        guard !fileManager.fileExists(atPath: directory.path) else { return }
+        createDirectory()
+        trackedSize = 0
+        log.notice("\(self.domain.label, privacy: .public) cache directory was removed; recreated")
     }
 
     static func excludeFromBackup(_ directory: URL) {
