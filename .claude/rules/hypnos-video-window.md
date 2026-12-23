@@ -190,7 +190,8 @@ picture ellipse is fitted from the first frame (`FisheyeEllipseFit`) unless set 
   Vergence's `VideoFormatAnalyzer` reads them with the file name: packing from the halves' similarity, **eye order
   from the disparity's sign** (a parallel VR rig puts near things further right in the left eye; a converged flat
   film puts most of the scene behind the screen, the other way), 180°/360°/fisheye from each eye's shape, dark lens
-  corners and 360° wrap-around. The answer is cached per video (`VideoFormatAnalysisStore`, keyed with its
+  corners and 360° wrap-around. A fisheye's box corners must be black too (a photo or clip on black read as a mono
+  fisheye and threw a documentary into VR, 2026-12-23), and a mono fisheye is applied from a square frame only. The answer is cached per video (`VideoFormatAnalysisStore`, keyed with its
   `version`: bump it when the analyzer changes). `VideoWindowModel.detectedFormat` uses it at
   `formatConfidence` (0.7) and above, Stash tags keeping the projection over one the picture only guessed, else the
   tags and name (`VRFormatDetector`, the packing settled by the frame's shape). `videoFormat` = the viewer's

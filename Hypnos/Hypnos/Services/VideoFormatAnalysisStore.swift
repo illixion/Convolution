@@ -20,7 +20,7 @@ final class VideoFormatAnalysisStore: Sendable {
 
     /// Bump when the analyzer changes what it finds: older answers are
     /// looked at again.
-    static let version = 1
+    static let version = 2
 
     /// How sure an analysis must be to be used without asking.
     static let confidenceToApply = 0.7
