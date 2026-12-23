@@ -120,6 +120,20 @@ for about 20 s, then 29-30 fps at 29.3 maps a second, thermal still "fair":
 1080p60 is the edge, not a comfortable fit. A 4K60 file scaled to 1080p by the
 limit ran 48% against 24% unscaled.
 
+**M2 Max (Mac, same code, 2026-12-23, machine busy with other work):** with
+560×252 it held every rate up to 2160p30 (99-100%, 1440p60 included) and 27%
+at 2160p60; map 27.5-31 ms (ANE 23-24), warp GPU 1.0-1.3 ms, pixel transfer
+1.6-6.4 ms. F16 (31-34 ms of ANE) sat on the 33.3 ms edge: 46-66% at most
+60 fps clips under load, 100% at 1440p60 and 2160p60 scaled to 1080p by the
+limit. Depth Pro 2 ran 5-14%.
+
+**M2 Vision Pro is not measured; an estimate only.** Its ANE is the M2 Max's
+generation, so map times should be no better than the Mac's, and its GPU has
+10 cores to 38. Scaling the M2 Max's GPU stages by 3.8 gives 2-5 ms of warp a
+frame, but the M5 headset (a faster GPU) measured 4-8 ms, so the scaling is
+optimistic: a headset also pays for the compositor. Expect 30 fps with
+560×252 to hold at up to 1080p, and 60 fps not to.
+
 Run it again: `ai3dBench` / `ai3dBenchResults` on the debug server (visionOS;
 clips in Documents/AI3DBench, copied with `devicectl device copy to`), or on a
 Mac `swift run -c release vergence ai3d-bench CLIPS --model MODEL.mlpackage
