@@ -119,6 +119,9 @@ final class VideoWindowModel {
         didSet {
             if oldValue, !pseudo3DEnabled { carryPositionToNextRenderer(reason: "leaving fake-3D") }
             if !oldValue, pseudo3DEnabled { loadDepthTrack() }
+            #if HYPNOS_YOUTUBE
+            if oldValue != pseudo3DEnabled { applyYouTubeAI3DLimit() }
+            #endif
         }
     }
     /// Depth/convergence tuning for the fake-3D warp.
@@ -137,7 +140,12 @@ final class VideoWindowModel {
     var usingTranscodedStream: Bool = false
     /// The Stash 1080p endpoint is used only while AI 3D is active.
     var ai3DUsesStashTier = false
+    /// The Library stream is scaled to 1080p for AI 3D.
     var ai3DAutoCappedLibrary = false
+    /// The viewer lifted AI 3D's 1080p60 limit for this video.
+    var ai3DFullResolution = false
+    /// The picture 2D playback decodes, for AI 3D to know how big the source is.
+    var flatPictureSize: CGSize?
     /// Native video pixel aspect (width/height), reported once the first frame's
     /// size is known. Used to aspect-fit the native Metal player so it never
     /// stretches when the window can't match the video's aspect (tall videos).
@@ -931,6 +939,7 @@ final class VideoWindowModel {
         self.formatAnalysis = VideoFormatAnalysisStore.shared.analysis(for: windowValue.video.identity)
         self.pseudo3DEnabled = windowValue.pseudo3DEnabled
         self.pseudo3DSettings = windowValue.pseudo3DSettings ?? .default
+        self.ai3DFullResolution = AI3DResolutionOverride.isOn(windowValue.video.identity)
         self.isMuted = Self.startsMuted(windowValue.video, appModel: appModel)
 
         // Snapshot the browse list + pagination so prev/next navigate over this
@@ -975,6 +984,8 @@ final class VideoWindowModel {
             pseudo3DDepthMode = .cached(videoIdentity: video.identity)
         }
         restorePlaybackIfNeeded()
+        // A window restored in AI 3D opens on the Stash tier AI 3D plays.
+        if pseudo3DEnabled { ai3DUsesStashTier = wantsAI3DStashTier }
         #if HYPNOS_YOUTUBE
         if !prepareYouTubeStream() { resolvePlaybackRenderer() }
         #else
@@ -1320,7 +1331,7 @@ final class VideoWindowModel {
     private func carryOn(_ carry: EpisodeCarryOver) {
         if carry.advised { stereoLoadAdvisedIdentity = video.identity }
         // Leaving AI 3D goes back to the original, as it did for the first.
-        if carry.ai3DCappedLevel, streamLevel == carry.streamLevel { ai3DAutoCappedLibrary = true }
+        if carry.ai3DCappedLevel, JellyfinLibrary.isScaledStream(video.streamURL) { ai3DAutoCappedLibrary = true }
         guard carry.ai3D, let mode = Self.depthMode(forVideoIdentity: video.identity) else { return }
         pseudo3DDepthMode = mode
         AppLogger.videoWindow.info("Next episode carries on in AI 3D at \(self.streamLevel?.rawValue ?? "original", privacy: .public)")
@@ -1382,6 +1393,7 @@ final class VideoWindowModel {
     }
 
     func notePictureSize(_ size: CGSize) {
+        if !pseudo3DEnabled, size.width > 0, size.height > 0 { flatPictureSize = size }
         guard size.width > 0, size.height > 0, size != pictureSize else { return }
         let wasNil = pictureSize == nil
         pictureSize = size
@@ -1667,8 +1679,12 @@ final class VideoWindowModel {
         // Every video starts on its own original file, whatever the previous
         // one ended up playing.
         usingTranscodedStream = false
-        ai3DUsesStashTier = false
         ai3DAutoCappedLibrary = false
+        ai3DFullResolution = AI3DResolutionOverride.isOn(newVideo.identity)
+        flatPictureSize = nil
+        // Carried into AI 3D, a Stash video over the limit opens on its tier.
+        ai3DUsesStashTier = false
+        if pseudo3DEnabled { ai3DUsesStashTier = wantsAI3DStashTier }
         resolvedPhotosStreamURL = nil
         remuxedStreamURL = nil
         remuxRefused = false
@@ -1975,7 +1991,8 @@ final class VideoWindowModel {
             videoIdentity: video.identity,
             title: video.title ?? video.fileName,
             sourceURL: depthConversionSourceURL,
-            httpHeaderFields: MediaAuthorization.shared.headerFields(for: depthConversionSourceURL)
+            httpHeaderFields: MediaAuthorization.shared.headerFields(for: depthConversionSourceURL),
+            maximumFrameRate: ai3DLimited ? AI3DLimits.maximumFrameRate : nil
         ))
         startProgressiveEngageMonitor()
     }
@@ -2060,7 +2077,17 @@ final class VideoWindowModel {
     /// A header credential can't ride a URL, so the conversion request carries
     /// it separately — see `startDepthPreprocessing`.
     private var depthConversionSourceURL: URL {
-        authenticatedURL(video.transcodedDownloadURL)
+        authenticatedURL(depthConversionDownloadURL)
+    }
+
+    /// The file the conversion reads: the original, or over AI 3D's limit the
+    /// server's 1080p download.
+    private var depthConversionDownloadURL: URL {
+        let original = video.transcodedDownloadURL
+        guard ai3DLimited, ai3DPictureExceedsLimit, !original.isFileURL else { return original }
+        if let tier = video.ai3DStreamURL { return GalleryVideo.downloadURL(forStream: tier) }
+        return JellyfinLibrary.scaledDownloadURL(video.transcodeStreamURL ?? video.streamURL,
+                                                 height: AI3DLimits.maximumHeight) ?? original
     }
 
     /// Called when the conversion manager reports a completion for this video,
@@ -2112,6 +2139,20 @@ final class VideoWindowModel {
             switchToTranscodedStream(reason: "fake-3D requires the AVFoundation renderer")
             return
         }
+        // AI 3D works at 1080p at most: a bigger Stash video plays its 1080p
+        // tier, engaged once that renderer is known (as for WebM above).
+        if wantsAI3DStashTier, !ai3DUsesStashTier {
+            pendingPseudo3DEngage = PendingPseudo3DEngage(
+                depthMode: pseudo3DDepthMode,
+                startPaused: pseudo3DEngagePaused,
+                resumeAt: pseudo3DEngageResumeTime ?? (currentTime > 0 ? currentTime : nil)
+            )
+            carryPositionToNextRenderer(reason: "AI 3D resolution")
+            streamSwitchStart = currentTime
+            ai3DUsesStashTier = true
+            resolvePlaybackRenderer()
+            return
+        }
         // The stereo player opens the stream at the playhead; on a session
         // whose job began elsewhere that restarts Jellyfin's remux mid-file
         // and the player's clock, and the subtitles with it, runs seconds off
@@ -2119,6 +2160,8 @@ final class VideoWindowModel {
         renewJellyfinStream(reason: "before AI 3D") { [weak self] in
             self?.stereoscopicOverride = false
             self?.pseudo3DEnabled = true
+            // A Library title over the limit swaps to the server's 1080p stream.
+            self?.applyAI3DLibraryPicture()
         }
     }
 
@@ -2153,6 +2196,7 @@ final class VideoWindowModel {
         if pending.startPaused { isPaused = true }
         stereoscopicOverride = false
         pseudo3DEnabled = true
+        applyAI3DLibraryPicture()
     }
 
     func disablePseudo3D() {
@@ -2162,9 +2206,10 @@ final class VideoWindowModel {
             ai3DUsesStashTier = false
             resolvePlaybackRenderer()
         }
-        if ai3DAutoCappedLibrary, offersQualityChoice, qualityPreference == .auto {
+        if ai3DAutoCappedLibrary, offersQualityChoice {
             ai3DAutoCappedLibrary = false
-            if streamLevel != nil { switchStream(to: nil, reason: "leaving AI 3D") }
+            // Back to the picture the viewer's own Quality choice asks for.
+            switchStream(to: qualityPreference.videoBitrate == nil ? nil : qualityPreference, reason: "leaving AI 3D")
         }
     }
 

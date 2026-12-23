@@ -40,6 +40,10 @@ struct ContentView: View {
         ZStack {
             tabs
 
+            #if os(visionOS)
+            AI3DBenchmarkScreen()
+            #endif
+
             // First run, over the top of everything. Not a sheet: the intro
             // screen is a photo meant to be leaned into, and a sheet on
             // visionOS is a small panel in front of the window.

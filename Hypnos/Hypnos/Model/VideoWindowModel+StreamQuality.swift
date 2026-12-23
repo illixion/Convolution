@@ -81,6 +81,9 @@ extension VideoWindowModel {
               libraryItemId == itemId else { return }
         librarySource = picture
         defer { noteSoundAtOpen() }
+        // Already in AI 3D (a restored window, a carried episode): now that
+        // the size is known, a title over the limit moves to the 1080p stream.
+        defer { applyAI3DLibraryPicture() }
         sourceBitrate = (itemId, picture.videoBitrate ?? picture.bitrate)
         AppLogger.videoWindow.info("Source picture \(picture.width ?? 0, privacy: .public)×\(picture.height ?? 0, privacy: .public), \((picture.bitrate ?? 0) / 1000, privacy: .public) kbps; offering \(self.offeredQualities.map(\.rawValue).joined(separator: ", "), privacy: .public)")
     }
@@ -90,12 +93,14 @@ extension VideoWindowModel {
     func setQuality(_ quality: LibraryStreamQuality) {
         guard quality != qualityPreference || isChangingQuality else { return }
         qualityPreference = quality
-        ai3DAutoCappedLibrary = false
         LibraryStreamQuality.preferred = quality
         dismissQualityNotice()
         let target: LibraryStreamQuality? = quality.videoBitrate == nil ? nil : quality
+        // AI 3D keeps its 1080p picture whatever level is picked.
+        let forAI3D = shouldUsePseudo3D && ai3DLimited && ai3DPictureExceedsLimit
+        ai3DAutoCappedLibrary = forAI3D
         guard target != streamLevel else { return }
-        switchStream(to: target, reason: "chosen")
+        switchStream(to: target, reason: "chosen", forAI3D: forAI3D)
     }
 
     // MARK: Buffering
@@ -266,7 +271,7 @@ extension VideoWindowModel {
             defer { self?.isChangingQuality = false }
             do {
                 // The picture cap AI 3D set stays through every change until it's left.
-                let capsForAI3D = forAI3D || (self?.ai3DAutoCappedLibrary == true && level != nil)
+                let capsForAI3D = forAI3D || self?.ai3DAutoCappedLibrary == true
                 let plan = try await library.streamPlan(
                     itemId: itemId, quality: level ?? .original, forAI3D: capsForAI3D,
                     audioStreamIndex: self?.chosenLibraryAudioStream(itemId: itemId),
@@ -335,10 +340,11 @@ extension VideoWindowModel {
     }
 
     /// The stereo pump's report every couple of seconds. Three overloaded
-    /// reports in a row (about 6 s of visible stutter) are acted on: under
-    /// Auto, a stream above 1080p steps to 1080p, since the conversion's
-    /// cost follows the picture's size; otherwise the viewer is told once
-    /// what would help.
+    /// reports in a row (about 6 s of visible stutter) are acted on: live 3D
+    /// of a packed picture above 1080p steps the stream to 1080p, under Auto;
+    /// otherwise the viewer is told once what would help. AI 3D already works
+    /// at 1080p (`AI3DLimits`), where the depth model, not the picture, is
+    /// what's short, so a smaller stream would save nothing.
     func noteStereoPerformance(_ sample: StereoPerformance) {
         // The pump measures the source's own rate from its frame times; the
         // readout's, since the stereo picture has no other renderer to ask.
@@ -366,28 +372,20 @@ extension VideoWindowModel {
         stereoLoadStrikes = 0
         stereoLoadGraceUntil = .now.addingTimeInterval(20)
 
-        #if HYPNOS_YOUTUBE
-        if stepYouTubeDownFor3D(pictureHeight: sample.sourceHeight) { return }
-        #endif
-        // A picture of 1080p, never below: on a Vision Pro 1440p still
-        // dropped frames in 3D, and below 1080p 3D isn't worth the picture.
-        // The one case the picture is asked for smaller than the file's.
-        if offersQualityChoice, qualityPreference == .auto, !ai3DAutoCappedLibrary, pictureHeight(sample) > 1080 {
-            let next = streamLevel.flatMap { ($0.videoBitrate ?? .max) <= 20_000_000 ? $0 : nil } ?? .mbps20
-            AppLogger.videoWindow.info("3D couldn't keep up at \(self.streamLevel?.rawValue ?? "original", privacy: .public), \(sample.sourceHeight, privacy: .public) lines; asking for 1080p at \(next.rawValue, privacy: .public)")
-            ai3DAutoCappedLibrary = true
-            switchStream(to: next, reason: "3D couldn't keep up after buffering", forAI3D: true)
-            showQualityNotice(String(localized: "Picture lowered to 1080p so 3D plays smoothly", comment: "Video window notice"))
-            return
-        }
-        if shouldUsePseudo3D, video.ai3DStreamURL != nil, !ai3DUsesStashTier,
-           video.sourceHeight.map({ $0 > 1080 }) ?? true {
-            carryPositionToNextRenderer(reason: "AI 3D recovery exhausted")
-            streamSwitchStart = currentTime
-            ai3DUsesStashTier = true
-            resolvePlaybackRenderer()
-            showQualityNotice(String(localized: "Picture lowered to 1080p because AI 3D couldn't refill its buffer", comment: "Video window notice"))
-            return
+        if !shouldUsePseudo3D {
+            #if HYPNOS_YOUTUBE
+            if stepYouTubeDownFor3D(pictureHeight: sample.sourceHeight) { return }
+            #endif
+            // A picture of 1080p, never below: on a Vision Pro 1440p still
+            // dropped frames in 3D, and below 1080p 3D isn't worth the picture.
+            if offersQualityChoice, qualityPreference == .auto, !ai3DAutoCappedLibrary, pictureHeight(sample) > 1080 {
+                let next = streamLevel.flatMap { ($0.videoBitrate ?? .max) <= 20_000_000 ? $0 : nil } ?? .mbps20
+                AppLogger.videoWindow.info("3D couldn't keep up at \(self.streamLevel?.rawValue ?? "original", privacy: .public), \(sample.sourceHeight, privacy: .public) lines; asking for 1080p at \(next.rawValue, privacy: .public)")
+                ai3DAutoCappedLibrary = true
+                switchStream(to: next, reason: "3D couldn't keep up after buffering", forAI3D: true)
+                showQualityNotice(String(localized: "Picture lowered to 1080p so 3D plays smoothly", comment: "Video window notice"))
+                return
+            }
         }
         guard stereoLoadAdvisedIdentity != video.identity else { return }
         stereoLoadAdvisedIdentity = video.identity
@@ -397,10 +395,12 @@ extension VideoWindowModel {
         if youTubeID != nil { choosesQuality = true }
         #endif
         let advice: String
-        if choosesQuality {
-            advice = String(localized: "3D can't keep up with this video. Choose a lower quality for smooth playback.", comment: "Video window notice")
+        if isAI3D, ai3DFullResolution {
+            advice = String(localized: "AI 3D can't keep up at full resolution. Turn off Full Resolution in the AI 3D menu.", comment: "Video window notice; Full Resolution is the name of a switch")
         } else if isAI3D, case .realtime = pseudo3DDepthMode {
             advice = String(localized: "AI 3D can't keep up with this video. Choose AI 3D (Pre-Processed) for smooth 3D.", comment: "Video window notice")
+        } else if choosesQuality {
+            advice = String(localized: "3D can't keep up with this video. Choose a lower quality for smooth playback.", comment: "Video window notice")
         } else {
             advice = String(localized: "3D can't keep up with this video's resolution.", comment: "Video window notice")
         }

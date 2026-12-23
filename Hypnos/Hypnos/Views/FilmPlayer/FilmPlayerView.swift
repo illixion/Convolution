@@ -139,7 +139,12 @@ struct FilmPlayerView: View {
     @State private var pictureNotice: String?
     /// The converted tier a Dolby Vision profile 5 film's 3D switched to,
     /// undone when 3D ends.
-    @State private var stereoTierForDolbyVision: Int?
+    /// The picture tier 3D asked for (Dolby Vision profile 5, or AI 3D's
+    /// 1080p limit), and what played before it.
+    @State private var stereoTierFor3D: Int?
+    @State private var stereoTierBefore3D: Int?
+    /// Bumped when the viewer flips this film's AI 3D limit.
+    @State private var ai3DResolutionRevision = 0
     @State private var stereoTierRequestID = UUID()
     @State private var pictureNoticeTask: Task<Void, Never>?
     @State private var stereoLoadStrikes = 0
@@ -239,7 +244,10 @@ struct FilmPlayerView: View {
             .alert("3D unavailable", isPresented: Binding(
                 get: { stereoFailure != nil }, set: { if !$0 { stereoFailure = nil } }
             )) { Button("OK", role: .cancel) {} } message: { Text(stereoFailure ?? "") }
-            .onChange(of: session.loadedItem?.id) { _, _ in stopStereo(keepingPosition: false) }
+            .onChange(of: session.loadedItem?.id) { _, _ in
+                stopStereo(keepingPosition: false)
+                stereoTierFor3D = nil
+            }
             .onChange(of: scenePhase) { _, phase in
                 guard phase == .background else { return }
                 clearLostHolds()
@@ -407,8 +415,9 @@ struct FilmPlayerView: View {
         stereoLoadStrikes = 0
         stereoLoadGraceUntil = .now.addingTimeInterval(20)
 
+        // AI 3D already plays 1080p at most; only a 3D film steps down.
         let current = player.video.pictureHeight
-        if FilmPictureQuality.preferred == .auto,
+        if stereoLayout != nil, FilmPictureQuality.preferred == .auto,
            let lower = FilmPictureQuality.stepDown(from: current, offering: player.video.offeredPictureHeights) {
             let tier = FilmPictureQuality.name(of: lower)
             AppLogger.filmPlayer.info("3D couldn't keep up at \(FilmPictureQuality.name(of: current), privacy: .public); stepping to \(tier, privacy: .public)")
@@ -425,6 +434,10 @@ struct FilmPlayerView: View {
         let item = session.loadedItem?.id ?? ""
         guard stereoLoadAdvisedItem != item else { return }
         stereoLoadAdvisedItem = item
+        if stereoLayout == nil, ai3DFullResolution {
+            showPictureNotice(String(localized: "AI 3D can't keep up at full resolution. Turn off Full Resolution in the AI 3D menu.", comment: "Video window notice; Full Resolution is the name of a switch"))
+            return
+        }
         showPictureNotice(stereoLayout == nil
             ? String(localized: "AI 3D can't keep up with this film's picture. 2D plays smoothly.")
             : String(localized: "3D can't keep up with this film's picture. 2D plays smoothly."))
@@ -601,6 +614,7 @@ struct FilmPlayerView: View {
                         speed: player.speed,
                         // A 2D film in AI 3D gets its 2D track (pairs it doesn't cover: the device's own).
                         sharedFields: stereoLayout != nil ? stereoFields : session.monoSharedFields,
+                        limitsAI3DPicture: stereoLayout == nil && !ai3DFullResolution,
                         onUnavailable: { failure in
                             guard stereoSource === source else { return }
                             stopStereo()
@@ -656,6 +670,8 @@ struct FilmPlayerView: View {
                               onToggle3D: cinema.mode(for: .film) == .hud ? nil : { stereoSource == nil ? startStereo() : stopStereo() },
                               smoothMotion: stereoSource != nil && smoothMotionApplies ? smoothMotion : nil,
                               onToggleSmoothMotion: { smoothMotionOverride = !smoothMotion },
+                              ai3DFullResolution: offersAI3DFullResolution ? ai3DFullResolution : nil,
+                              onToggleFullResolution: { setAI3DFullResolution(!ai3DFullResolution) },
                               markedRanges: skipper.markedRanges, scrubPreview: skipper.scrubPreview,
                               width: PlayerWindowChromeMetrics.stripWidth(forWindowWidth: windowWidth),
                               onModalChanged: { name, open in holdChrome(name, open) },
@@ -956,20 +972,27 @@ struct FilmPlayerView: View {
         }
         // Dolby Vision profile 5 shows right only through the system's own
         // renderer, which the 3D picture isn't. The plugin's lower tiers are
-        // that picture converted to HDR10 on the server, so 3D plays one,
-        // and leaving 3D goes back to the original.
-        if player.video.index?.needsSystemRenderer == true, player.video.pictureHeight == nil {
-            guard let tier = FilmPictureQuality.stepDown(from: nil, offering: player.video.offeredPictureHeights) else {
+        // that picture converted to HDR10 on the server, so 3D plays one.
+        // AI 3D also asks for the 1080p tier of a bigger film (the decoder
+        // scales it down where there is none). Leaving 3D goes back.
+        let needsDolbyVisionTier = player.video.index?.needsSystemRenderer == true && player.video.pictureHeight == nil
+        let overLimit = layout == nil && !ai3DFullResolution
+            && (player.video.pictureHeight ?? .max) > AI3DLimits.maximumHeight
+            && player.video.offeredPictureHeights.contains(AI3DLimits.maximumHeight)
+        if needsDolbyVisionTier || overLimit {
+            let before = player.video.pictureHeight
+            guard let tier = FilmPictureQuality.stepDown(from: before, offering: player.video.offeredPictureHeights) else {
                 failStereo(player.video.isOffline
                     ? String(localized: "This download has only the film's original HDR picture, which can't play in 3D. Playback continues in 2D.")
                     : String(localized: "This film's HDR picture needs converting on the server for 3D, and the server can't. Playback continues in 2D."),
                     because: "Dolby Vision profile 5, no lower tier offered")
                 return
             }
-            stereoTierForDolbyVision = tier
+            stereoTierFor3D = tier
+            stereoTierBefore3D = before
             Task {
                 guard await player.video.setPictureHeight(tier) else {
-                    stereoTierForDolbyVision = nil
+                    stereoTierFor3D = nil
                     failStereo(String(localized: "The converted picture for 3D couldn't be loaded. Playback continues in 2D."), because: "tier switch failed")
                     return
                 }
@@ -994,6 +1017,39 @@ struct FilmPlayerView: View {
         player.seek(to: player.currentTime)
     }
 
+    /// The identity a film's AI 3D settings are kept under, the video window's
+    /// for the same Library item.
+    private static func ai3DIdentity(_ itemID: String) -> String {
+        FilmSession.isServerItem(itemID) ? LibraryPlaybackCoordinator.videoIdentity(jellyfinItemId: itemID) : itemID
+    }
+
+    /// The viewer lifted AI 3D's 1080p60 limit for this film.
+    private var ai3DFullResolution: Bool {
+        _ = ai3DResolutionRevision
+        return session.loadedItem.map { AI3DResolutionOverride.isOn(Self.ai3DIdentity($0.id)) } ?? false
+    }
+
+    /// Whether the Full Resolution switch would change anything: a flat film
+    /// over 1080p (or lifted already).
+    private var offersAI3DFullResolution: Bool {
+        guard session.stereoFormat == nil else { return false }
+        if ai3DFullResolution || player.video.offeredPictureHeights.contains(AI3DLimits.maximumHeight) { return true }
+        guard let format = player.video.format else { return false }
+        let size = CMVideoFormatDescriptionGetDimensions(format)
+        return AI3DLimits.exceeds(width: Int(size.width), height: Int(size.height))
+    }
+
+    private func setAI3DFullResolution(_ on: Bool) {
+        guard let id = session.loadedItem?.id else { return }
+        AI3DResolutionOverride.set(on, for: Self.ai3DIdentity(id))
+        ai3DResolutionRevision += 1
+        stereoLoadAdvisedItem = nil
+        if stereoSource != nil, stereoLayout == nil {
+            stopStereo()
+            startStereo()
+        }
+    }
+
     /// `keepingPosition` false only when something else positions the
     /// picture next: a different film loading, or 3D restarting at once.
     private func stopStereo(keepingPosition: Bool = true) {
@@ -1003,12 +1059,16 @@ struct FilmPlayerView: View {
         }
         source.close()
         let position = player.currentTime
-        if stereoTierForDolbyVision != nil, keepingPosition, player.video.pictureHeight == stereoTierForDolbyVision {
-            // Back to the original Dolby Vision picture, which the flat
-            // (system) renderer shows as it is.
-            Task { _ = await player.video.setPictureHeight(nil) }
+        if let tier = stereoTierFor3D, keepingPosition {
+            // Back to the picture 2D plays: the original Dolby Vision one,
+            // which the flat (system) renderer shows as it is, or the
+            // viewer's own tier. A restart of 3D keeps what it asked for.
+            if player.video.pictureHeight == tier {
+                let before = stereoTierBefore3D
+                Task { _ = await player.video.setPictureHeight(before) }
+            }
+            stereoTierFor3D = nil
         }
-        stereoTierForDolbyVision = nil
         stereoSource = nil
         stereoPictureShown = false
         stereoLayout = nil
@@ -1162,6 +1222,9 @@ struct FilmTransport: View {
     /// Smooth Motion's state while AI 3D plays (nil hides the row).
     var smoothMotion: Bool?
     var onToggleSmoothMotion: () -> Void = {}
+    /// Whether AI 3D is at full resolution; nil where the switch changes nothing.
+    var ai3DFullResolution: Bool?
+    var onToggleFullResolution: () -> Void = {}
     /// Skippable stretches, marked under the scrubber.
     var markedRanges: [ClosedRange<Double>] = []
     var scrubPreview: RAVEScrubPreviewLoader?
@@ -1318,6 +1381,15 @@ struct FilmTransport: View {
                     onToggleSmoothMotion()
                 } label: {
                     PlayerChoiceRow("Smooth Motion", isChecked: smoothMotion)
+                }
+            }
+            if let ai3DFullResolution, !isStereoFilm {
+                Divider()
+                Button {
+                    close()
+                    onToggleFullResolution()
+                } label: {
+                    PlayerChoiceRow("AI 3D at Full Resolution", isChecked: ai3DFullResolution)
                 }
             }
             #if os(visionOS)

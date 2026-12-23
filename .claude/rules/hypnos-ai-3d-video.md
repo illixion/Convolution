@@ -5,6 +5,8 @@ paths:
   - "Hypnos/Hypnos/Model/VideoWindowModel*"
   - "Hypnos/Hypnos/Model/Video3DSettings.swift"
   - "Hypnos/Hypnos/Services/Depth*"
+  - "Hypnos/Hypnos/Services/AI3D*"
+  - "Hypnos/Hypnos/Model/VideoWindowModel+AI3DLimit.swift"
   - "Hypnos/Hypnos/Services/StereoEyeImages.swift"
   - "Hypnos/Hypnos/Services/StereoscopicFormat.swift"
 ---
@@ -61,12 +63,83 @@ Three seams that migration created, and that will bite if missed:
 
 - **AI 3D (fake-3D) engage flow** (`VideoWindowModel.requestPseudo3D()`, all paths funnelled through `enablePseudo3D()` — which first swaps a WebKit-decoded source onto the server transcode and replays the parked intent via `pendingPseudo3DEngage` once the renderer resolves): a completed depth cache **from the selected pre-process model** (`DepthCacheStore.engageEntry`) → engage **pre-processed** playback directly (`pseudo3DDepthMode = .cached`); no model AND no cache → `DepthModelSetupSheet` (re-enters the flow after install); otherwise an **alert** asks **Real-Time** (engages the 30fps synchronous path; never starts a conversion by itself — the menu's Pre-Processed item does, see above) vs **Pre-Process** (background conversion while the window plays 2D). The ViewMode menu shows the conversion's phase/progress with a Cancel item, and the same status appears at the **rightmost of the ornament** so it's visible without opening the menu. **Progressive playback:** the depth video is a *fragmented* QuickTime with provisional meta.json writes, so a Pre-Process window auto-engages cached 3D **mid-conversion** once safe — `startProgressiveEngageMonitor` polls `DepthConversionManager.progressiveStatus` (frontier + rate EMA) and engages when `remainingConversion ≤ rate × remainingPlayback × 0.8` and the frontier leads the playhead by ≥10s (constants on `VideoWindowModel`); `DepthCacheReader` follows the growing file (fresh `AVURLAsset` per rebuild — a cached asset never sees new fragments); while a conversion runs, `Pseudo3DStereoEngine.load` prefers the growing entry over an older completed one from a different model, and an underrun (thermal throttle) degrades to flat depth + ramp, never a stall. The progressive engage is **paused** (`engageCachedPseudo3D(startPaused: true)` → `pseudo3DEngagePaused` → `engine.load(startPaused:)`): the stereo player seeks and warps a **single frame** (visibly playable in 3D) but doesn't start sustained playback — a second decode session concurrent with the converter's `AVAssetReader` can trip a transient VideoToolbox decode failure ("Invalid sample cursor"; `DepthConversionManager` also auto-retries those). The user's manual **Play** opts into the second session; `startPaused` also clears `wasPlayingBeforeRoomExit` so a room activation doesn't auto-play the still. Engaging fake-3D resumes at the 2D player's position (`pseudo3DEngageResumeTime` → `engine.load(startAt:)`). Completion while the window moved on shows the **"3D version ready — Watch in 3D" capsule pill** (photo auto-restore pattern, `presentDepthReadyPrompt`/`dismissDepthReadyPrompt`, 10s auto-dismiss); cancel mid-progressive-playback drops back to 2D; failure alerts once. Restored windows with fake-3D engaged prefer the cache when one exists (`start()`); `switchToVideo` resets mode to `.realtime`. Settings (Developer) lists converted videos ("Converted 3D Videos": size/model/outdated marker, per-entry delete, Clear All — `DepthCacheSettingsView`).
 
-- **3D overload** (`noteStereoPerformance`, RAVEMedia's `StereoPerformance`): the stereo pump reports every 2 s what share of the source's frames reached the eyes, counted from the frames' own presentation times (`AVPlayerFrameSource` hands over `itemTimeForDisplay`; the source's frame rate is the shortest gap seen twice, `SourceFrameSpacing`). It used to count the tick's requested time, whose gaps are the ticks' spacing: a 1080p 24 fps episode showing all 24 frames read as "40% of 58.9 fps", so every episode got the "can't keep up" notice (live session, 2026-10-22). Faster than 1×, real-time AI 3D shows every frame the faster pump tick allows (speed changes the frame rate since 2026-11-01: 60 fps at 2× is 120; it used to be held to the 1× frame count by Vergence's `FrameRateCap`, which no shipping depth source uses now), its held-depth interval is wall time so the inference rate doesn't follow the speed (more frames share a map), and the report counts every frame the playhead passed up to the ticks, so a model that can't keep up at 2× trips the step-down. Auto first tries the current picture with the depth reserve. It does not lower quality merely because AI 3D engages; ~6 s under 75% (with the player itself keeping up) can still step an oversized picture straight to 1080p, never lower (on a Vision Pro 1440p still dropped frames in 3D, Baby Driver, 2026-10-10): a Library stream above 1080p to `.mbps20` (judged by the report's `sourceHeight`), a YouTube video by capping its resolution at 1080p (`stepYouTubeDownFor3D`); otherwise the window says once what would help (a lower quality, or Pre-Process). The film player does the same with the plugin's picture tiers (below).
+- **3D overload** (`noteStereoPerformance`, RAVEMedia's `StereoPerformance`; since 2026-12-23 the step-downs below apply to packed live 3D only, see "The 1080p60 limit"): the stereo pump reports every 2 s what share of the source's frames reached the eyes, counted from the frames' own presentation times (`AVPlayerFrameSource` hands over `itemTimeForDisplay`; the source's frame rate is the shortest gap seen twice, `SourceFrameSpacing`). It used to count the tick's requested time, whose gaps are the ticks' spacing: a 1080p 24 fps episode showing all 24 frames read as "40% of 58.9 fps", so every episode got the "can't keep up" notice (live session, 2026-10-22). Faster than 1×, real-time AI 3D shows every frame the faster pump tick allows (speed changes the frame rate since 2026-11-01: 60 fps at 2× is 120; it used to be held to the 1× frame count by Vergence's `FrameRateCap`, which no shipping depth source uses now), its held-depth interval is wall time so the inference rate doesn't follow the speed (more frames share a map), and the report counts every frame the playhead passed up to the ticks, so a model that can't keep up at 2× trips the step-down. Auto first tries the current picture with the depth reserve. It does not lower quality merely because AI 3D engages; ~6 s under 75% (with the player itself keeping up) can still step an oversized picture straight to 1080p, never lower (on a Vision Pro 1440p still dropped frames in 3D, Baby Driver, 2026-10-10): a Library stream above 1080p to `.mbps20` (judged by the report's `sourceHeight`), a YouTube video by capping its resolution at 1080p (`stepYouTubeDownFor3D`); otherwise the window says once what would help (a lower quality, or Pre-Process). The film player does the same with the plugin's picture tiers (below).
 
 - **Pseudo3DSettings** - Per-window fake-3D tuning: `depthAmount` (the Adjustments window's **Depth** slider, a multiple of the pinned strength, 0.5…1.5, default 1; see "Depth amount, edge crop and motion parallax" below), the legacy `depthStrength` (max per-eye horizontal disparity in UV, pinned at Subtle `0.008` and ignored on decode) and `convergence` (which depth sits on the window plane, default `1.0`). **Convergence polarity is easy to get backwards:** the shader is `disparity = (depth − convergence) × depthStrength` over an *inverse*-depth map, so 1 is the NEAR end and **raising convergence pushes the scene back** — at `1.0` every frame's nearest content lands on the glass and nothing crosses in front of the window frame (no window violation). Disparity is baked (not IPD-scaled) and its *angular* size grows with window size, so it starts conservative. `isModified` drives per-window vs. `AppModel.globalPseudo3DSettings` fallback (`effectivePseudo3DSettings`) and Reset, mirroring `VisualAdjustments`. **Corollary for persistence:** `VideoWindowView`'s pop-out snapshot writes `pseudo3DSettings` into the `VideoWindowValue` **only when `isModified`** (nil otherwise, so the window keeps following the global). Snapshotting an unmodified value would bake in whatever `.default` happened to be, and a later default change would make that stale value start counting as modified and shadow the global. Anything else persisting a `Pseudo3DSettings` needs the same guard. **Codable back-compat:** `init(from:)` is hand-written with `decodeIfPresent` so persisted JSON survives new fields — keep it updated when adding fields; retired keys need no handling (keyed decoding ignores unmatched JSON keys). It also **normalizes the legacy `0.45` convergence default to the current one** (`legacyConvergenceDefault`) — required, not cosmetic: a persisted global would otherwise keep the old plane forever, and since `isModified` compares against `.default`, a per-window `0.45` would start counting as modified and shadow the global. Any future default change needs the same treatment (the slider is continuous and unstepped, so an exact old-default value is only ever reachable *as* the old default). Live-editable via the Adjustments window's **Depth** and **Convergence** controls (the base strength stays pinned, see above). **Removed: auto-convergence** (tracked the conversion's lookahead-smoothed median as the zero-parallax plane, cached-mode-only). A fixed convergence is scene-adaptive enough — with **Stable Depth** (Settings → AI Features → AI 3D, `AppModel.stableDepth`, `DepthRefinement` (Vergence's VergenceCore, re-exported by RAVEMedia), default on; pre-processed conversions always use it) depth is anchored across a shot instead of normalized per frame, and the depth budget's shoulder keeps the nearest content at or just behind the glass — and unlike a tracked median it cannot wander, which is why the converter needed ±2-frame lookahead plus cut detection to make its median usable at all. Why a midground convergence stays out with anchored depth: see RAVESDK `CLAUDE.md` ("Depth is anchored, not normalized per frame"). Toggling Stable Depth reloads the live pipeline (`Pseudo3DVideoPlayerView`, `FilmPlayerView`). `DepthCacheStore.Entry.Meta.displayMedian` is still written (free by-product of the p2/p98 histogram; removing it would force a `pipelineVersion` bump and invalidate every existing cache) but no longer consumed.
 
 - **Live 3D (the default for stereo videos)** - A stereo video (SBS/OU, full or half; `stereoscopicOverride`/`video3DSettings`/tags) plays live **in the window** through `Pseudo3DVideoPlayerView` with `packedStereo:` — the same RAVEMedia engine as fake-3D, cropping each eye out of the decoded frame instead of warping (see RAVESDK `CLAUDE.md`). No download, no conversion, no depth model. `VideoWindowModel.liveStereoLayout` (needs `.nativeMetal`; a WebKit-only source is swapped onto the server transcode first, and with no transcode `live3DUnavailable` plays it flat with a notice, `shouldUse3DMode` reading false) and `showsStereoPicture` (fake-3D or live 3D: shader mirror, subtitles drawn into the picture, 44 pt control gap) split what `shouldUse3DMode` used to mean on its own. Toggling 3D carries the playhead like fake-3D does. Picking 3D on a WebKit-only source with no transcode changes nothing and says why.
 
+
+## The 1080p60 limit (2026-12-23)
+
+AI 3D asks for and processes at most 1080p60 (Vergence's `AI3DLimits`: a
+1920×1080 box either way up, 60 source frames a second). 2D playback keeps the
+source. A viewer lifts it for one video (**AI 3D at Full Resolution**, in the
+view-mode menu of the video window and the film player), kept per video
+identity by `AI3DResolutionOverride`. Where it is applied:
+
+- **Engine** (`Pseudo3DStereoEngine.limitsAI3DPicture`, off by default for
+  other hosts; Hypnos turns it on): `AVPlayerFrameSource.limitsPicture` swaps
+  the player's video output for one that scales as it converts (the first
+  oversized frames are left out), `SampleBufferFrameSource` decodes scaled,
+  HLS gets a `preferredMaximumResolution`, the pump and display run at 60
+  at most (so 60 fps at 2× shows 60), and Smooth Motion doubles only sources
+  of 31 fps or less. Packed live 3D is not AI 3D and is left alone.
+- **Servers** (`VideoWindowModel+AI3DLimit`): Stash's `FULL_HD` tier from the
+  moment AI 3D engages; Jellyfin's stream with `MaxWidth`/`MaxHeight`; the film
+  player's 1080p object-audio picture tier; YouTube renditions up to 1080p.
+  Each goes back on leaving AI 3D.
+- **Pre-processing**: downloads the server's 1080p version
+  (`JellyfinLibrary.scaledDownloadURL`, or the Stash tier), and a source over
+  60 fps gets depth for every Nth frame (`DepthConverter.inferenceStride`).
+  A conversion made under the limit stays in the cache if the limit is lifted
+  later; delete it to convert at the full rate.
+
+**Overload no longer steps AI 3D down** (the old "to 1080p" steps): it already
+plays 1080p, and the depth model is what falls short, so it only advises
+(Pre-Process, or turning Full Resolution off). Packed live 3D keeps its step
+to 1080p.
+
+### What a Vision Pro (M5) drives, measured
+
+`AI3DBenchmark` (the live pipeline headless, synthetic clips, thermal "fair"),
+delivered share of the source's frames, over 8 s unless said:
+
+| Model | 720p30 / 60 | 1080p30 / 60 | 1440p30 / 60 | 2160p30 / 60 |
+|---|---|---|---|---|
+| DA V2 Small F16 (518×392) | 91 / 45% | 85 / 46% | 89 / 42% | 82 / 19% |
+| DA V2 Small 560×252 | – | 97 / 100% | – | – / 24% |
+| DA V2 Small 686×308 | – | 59 / 30% | – | – / 17% |
+| Depth Pro 2 s / b | – | 17 / 9%, 6 / 2% | – | – / 8%, 0% |
+
+**The depth model is the limit, not the picture.** A map costs 33-40 ms (ANE
+25-32), so only one that fits 33.3 ms keeps 60 fps (30 maps a second, each
+held for a second frame); a map slower than that halves the frame rate rather
+than losing a little. The sustained 180 s run (1080p60, 560×252) held 60 fps
+for about 20 s, then 29-30 fps at 29.3 maps a second, thermal still "fair":
+1080p60 is the edge, not a comfortable fit. A 4K60 file scaled to 1080p by the
+limit ran 48% against 24% unscaled.
+
+**M2 Max (Mac, same code, 2026-12-23, machine busy with other work):** with
+560×252 it held every rate up to 2160p30 (99-100%, 1440p60 included) and 27%
+at 2160p60; map 27.5-31 ms (ANE 23-24), warp GPU 1.0-1.3 ms, pixel transfer
+1.6-6.4 ms. F16 (31-34 ms of ANE) sat on the 33.3 ms edge: 46-66% at most
+60 fps clips under load, 100% at 1440p60 and 2160p60 scaled to 1080p by the
+limit. Depth Pro 2 ran 5-14%.
+
+**M2 Vision Pro is not measured; an estimate only.** Its ANE is the M2 Max's
+generation, so map times should be no better than the Mac's, and its GPU has
+10 cores to 38. Scaling the M2 Max's GPU stages by 3.8 gives 2-5 ms of warp a
+frame, but the M5 headset (a faster GPU) measured 4-8 ms, so the scaling is
+optimistic: a headset also pays for the compositor. Expect 30 fps with
+560×252 to hold at up to 1080p, and 60 fps not to.
+
+Run it again: `ai3dBench` / `ai3dBenchResults` on the debug server (visionOS;
+clips in Documents/AI3DBench, copied with `devicectl device copy to`), or on a
+Mac `swift run -c release vergence ai3d-bench CLIPS --model MODEL.mlpackage
+[--cap] [--json FILE]` in Vergence. Clips: `ffmpeg -f lavfi -i
+testsrc2=size=1920x1080:rate=60:duration=20 -vf noise=alls=10:allf=t -pix_fmt
+yuv420p -c:v hevc_videotoolbox -b:v 16M -tag:v hvc1 1080p60.mp4`.
 
 ## Coordinated lookahead and recovery (2026-10-27)
 

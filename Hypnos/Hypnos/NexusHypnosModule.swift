@@ -43,6 +43,7 @@ public final class HypnosSpaceModule: RAVESpaceModule, CinemaSpaceHosting {
         OnScreenTextDebugEndpoints.register()
         PhotoStereoDebugEndpoints.register()
         InterpolationDebugEndpoints.register()
+        AI3DBenchmarkDebugEndpoints.register()
         PeerDebugEndpoints.register()
         appModel = AppModel()
         LibraryDownloads.shared.start()

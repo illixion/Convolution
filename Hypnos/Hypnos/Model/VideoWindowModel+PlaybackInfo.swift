@@ -50,7 +50,7 @@ extension VideoWindowModel {
             if reasons.isEmpty { reasons = [String(localized: "the native player can't open this file", comment: "Playback info: a reason, listed under Why (its first letter is capitalized)")] }
         case .serverRemux, .serverTranscode:
             server = libraryItemId != nil ? "Jellyfin" : "Stash"
-            if ai3DUsesStashTier {
+            if ai3DUsesStashTier || ai3DAutoCappedLibrary {
                 severity = .chosen
                 reasons.append(String(localized: "AI 3D plays the server's 1080p version", comment: "Playback info: a reason, listed under Why (its first letter is capitalized)"))
             }
@@ -64,13 +64,13 @@ extension VideoWindowModel {
                     reasons.insert(String(localized: "Auto lowered the quality to \(level.title) after buffering", comment: "Playback info: a reason, listed under Why (its first letter is capitalized); the argument is a quality level such as 1080p"), at: 0)
                     severity = .issue
                 case .ai3D:
-                    reasons.append(String(localized: "AI 3D plays at \(level.title) to keep up", comment: "Playback info: a reason, listed under Why (its first letter is capitalized); the argument is a quality level such as 1080p"))
+                    // The 1080p version is the reason already given above.
                     if severity == .normal { severity = .chosen }
                 }
             } else if libraryItemId != nil, LibrarySoundStep.isForSound(activeStreamURL) {
                 reasons.append(String(localized: "the Sound setting needs the server's stream; the picture is copied unchanged", comment: "Playback info: a reason, listed under Why (its first letter is capitalized)"))
                 severity = .chosen
-            } else if libraryItemId != nil, !usingTranscodedStream, playbackRefusals.isEmpty {
+            } else if libraryItemId != nil, !usingTranscodedStream, !ai3DAutoCappedLibrary, playbackRefusals.isEmpty {
                 // The plan itself was a server stream for the original.
                 if let container = librarySource?.container?.lowercased(),
                    container.split(separator: ",").contains(where: { $0 == "mkv" || $0 == "matroska" }),
@@ -85,6 +85,21 @@ extension VideoWindowModel {
             if !playbackRefusals.isEmpty { severity = .issue }
             if let transcode = serverTranscode, let why = transcode.reasonsText {
                 reasons.append(String(localized: "the server says: \(why)", comment: "Playback info: a reason, listed under Why (its first letter is capitalized); the argument is the server's own explanation"))
+            }
+        }
+
+        if shouldUsePseudo3D {
+            if ai3DFullResolution {
+                reasons.append(String(localized: "AI 3D is at full resolution for this video, over 1080p60, as you chose", comment: "Playback info: a reason, listed under Why (its first letter is capitalized)"))
+                if severity == .normal { severity = .chosen }
+            } else if ai3DSourceExceedsLimit {
+                let processed = ai3DSourceSize.map { AI3DLimits.size(width: $0.width, height: $0.height) }
+                if let size = ai3DSourceSize, let processed, AI3DLimits.exceeds(width: size.width, height: size.height) {
+                    reasons.append(String(localized: "AI 3D works at \(processed.width)×\(processed.height) of \(size.width)×\(size.height), at most 60 fps; 2D plays the full picture", comment: "Playback info: a reason, listed under Why (its first letter is capitalized); the numbers are picture widths and heights in pixels"))
+                } else {
+                    reasons.append(String(localized: "AI 3D works at 60 fps at most; 2D plays every frame", comment: "Playback info: a reason, listed under Why (its first letter is capitalized)"))
+                }
+                if severity == .normal { severity = .chosen }
             }
         }
 

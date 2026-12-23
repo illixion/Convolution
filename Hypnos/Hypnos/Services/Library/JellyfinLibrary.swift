@@ -1187,7 +1187,8 @@ actor JellyfinLibrary: MediaServerLibrary {
             videoBitrate: quality.videoBitrate ?? sourceBitrate ?? 0,
             linkBitrate: quality.caps(sourceBitrate: sourceBitrate) ? link : nil)
         // A server stream at `level`, its sound chosen for that level.
-        func serverStream(_ level: LibraryStreamQuality = .original, pictureHeight: Int? = nil) -> URL {
+        func serverStream(_ level: LibraryStreamQuality = .original, pictureHeight: Int? = nil,
+                          portrait: Bool = false) -> URL {
             let sound = LibrarySoundPlanner.stream(
                 streams, preference: preference, index: audioStreamIndex, quality: level,
                 videoBitrate: level.videoBitrate ?? sourceBitrate ?? 0, linkBitrate: link,
@@ -1195,16 +1196,21 @@ actor JellyfinLibrary: MediaServerLibrary {
             return Self.hlsStreamURL(
                 baseURL: baseURL, itemId: itemId, mediaSourceId: mediaSourceId,
                 sourceVideoCodec: sourceVideoCodec, sourceIsHDR: sourceIsHDR, playSessionId: playSessionId,
-                token: authHeaderToken, quality: level, pictureHeight: pictureHeight, sound: sound,
-                audioStreamIndex: audioStreamIndex)
+                token: authHeaderToken, quality: level, pictureHeight: pictureHeight, portrait: portrait,
+                sound: sound, audioStreamIndex: audioStreamIndex)
         }
 
-        // AI 3D can't convert a picture above 1080p in time: the one case a
+        // AI 3D works at 1080p at most (`AI3DLimits`): the one case a
         // picture size is asked for below the source's.
-        let needsAI3DScale = forAI3D && ((sourceVideo?.Height.map { $0 > 1080 } ?? true) || isWebM)
+        let pictureExceeds = sourceVideo?.Height.map {
+            AI3DLimits.exceeds(width: sourceVideo?.Width ?? $0 * 16 / 9, height: $0)
+        } ?? true
+        let needsAI3DScale = forAI3D && (pictureExceeds || isWebM)
+        let isPortrait = (sourceVideo?.Height ?? 0) > (sourceVideo?.Width ?? .max)
         if quality.caps(sourceBitrate: sourceBitrate) || needsAI3DScale {
             return GenericPlaybackPlan(method: .transcode,
-                                       streamURL: serverStream(quality, pictureHeight: needsAI3DScale ? 1080 : nil),
+                                       streamURL: serverStream(quality, pictureHeight: needsAI3DScale ? 1080 : nil,
+                                                               portrait: isPortrait),
                                        resumeSeconds: resumeSeconds, quality: quality, sourceBitrate: sourceBitrate)
         }
 
@@ -1314,6 +1320,36 @@ actor JellyfinLibrary: MediaServerLibrary {
     static func isServerStream(_ url: URL) -> Bool {
         (url.lastPathComponent == "main.m3u8" || url.lastPathComponent == "master.m3u8")
             && url.pathComponents.dropLast(2).last == "Videos"
+    }
+
+    /// A server stream asked to shrink the picture, as AI 3D asks
+    /// (`hlsStreamURL`'s `pictureHeight`).
+    static func isScaledStream(_ url: URL) -> Bool {
+        isServerStream(url) && URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?
+            .contains { $0.name == "MaxHeight" } == true
+    }
+
+    /// A download of `url`'s title scaled to fit `height` (16:9), for AI 3D's
+    /// pre-processing: the server's progressive `stream.mp4` of the same item
+    /// and media source, as its own play session. Nil for anything that isn't
+    /// this server's file or HLS stream.
+    static func scaledDownloadURL(_ url: URL, height: Int) -> URL? {
+        guard isFileStream(url) || isServerStream(url),
+              var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
+        let replaced: Set<String> = ["static", "SegmentContainer", "PlaySessionId", "MaxWidth", "MaxHeight",
+                                     "AllowVideoStreamCopy"]
+        var query = (components.queryItems ?? []).filter { !replaced.contains($0.name) }
+        components.path = String(components.path.dropLast(url.lastPathComponent.count + 1)) + "/stream.mp4"
+        if !query.contains(where: { $0.name == "VideoCodec" }) {
+            query += [.init(name: "VideoCodec", value: "h264"), .init(name: "VideoBitrate", value: "20000000"),
+                      .init(name: "AudioCodec", value: "aac"), .init(name: "MaxAudioChannels", value: "2")]
+        }
+        query += [.init(name: "MaxWidth", value: String(height * 16 / 9)),
+                  .init(name: "MaxHeight", value: String(height)),
+                  .init(name: "AllowVideoStreamCopy", value: "false"),
+                  .init(name: "PlaySessionId", value: UUID().uuidString)]
+        components.queryItems = query
+        return components.url
     }
 
     // MARK: - Subtitles
@@ -1694,7 +1730,7 @@ actor JellyfinLibrary: MediaServerLibrary {
     static func hlsStreamURL(baseURL: URL, itemId: String, mediaSourceId: String,
                              sourceVideoCodec: String?, sourceIsHDR: Bool = false, playSessionId: String,
                              token: String, quality: LibraryStreamQuality = .original,
-                             pictureHeight: Int? = nil, sound: LibraryStreamSound? = nil,
+                             pictureHeight: Int? = nil, portrait: Bool = false, sound: LibraryStreamSound? = nil,
                              audioStreamIndex: Int? = nil) -> URL {
         let sourceCodec = switch sourceVideoCodec {
         case "hevc", "h265": "hevc"
@@ -1726,8 +1762,10 @@ actor JellyfinLibrary: MediaServerLibrary {
         ]
         if quality.videoBitrate != nil { query.append(.init(name: "AllowVideoStreamCopy", value: "false")) }
         if let pictureHeight {
-            query.append(.init(name: "MaxWidth", value: String(pictureHeight * 16 / 9)))
-            query.append(.init(name: "MaxHeight", value: String(pictureHeight)))
+            // A 16:9 box, stood up for a portrait picture.
+            let (long, short) = (pictureHeight * 16 / 9, pictureHeight)
+            query.append(.init(name: "MaxWidth", value: String(portrait ? short : long)))
+            query.append(.init(name: "MaxHeight", value: String(portrait ? long : short)))
         }
         if videoCodec.split(separator: ",").contains("hevc") {
             query.append(.init(name: "hevc-rangetype", value: hevcRangeTypes))

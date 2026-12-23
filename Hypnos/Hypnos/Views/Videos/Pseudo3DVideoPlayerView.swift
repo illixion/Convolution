@@ -53,6 +53,9 @@ struct Pseudo3DVideoPlayerView: View {
     var isFlipped: Bool = false
     var loopController: VideoLoopController? = nil
     var playbackModel: VideoWindowModel? = nil
+    /// AI 3D holds the picture to 1080p60 unless this video's viewer lifted it
+    /// (slideshows and quick look keep it).
+    private var limitsAI3DPicture: Bool { playbackModel?.ai3DLimited ?? true }
     /// The window's Smooth Motion choice, else the Settings default (slideshows,
     /// quick look; Smart Activation reads a window's own picture, so it does
     /// not reach them).
@@ -132,6 +135,7 @@ struct Pseudo3DVideoPlayerView: View {
                 engine.setSubtitles(subtitleFrame)
                 engine.interpolatesFrames = smoothMotion
                 engine.sharedFields = sharedFields
+                engine.limitsAI3DPicture = limitsAI3DPicture
                 engine.depthTrack = workerAnalysis.depthTrack
                 engine.gainGrids = workerAnalysis.gainGrids
                 // In a holder, so a plane lent to the big screen comes back
@@ -217,6 +221,9 @@ struct Pseudo3DVideoPlayerView: View {
         // next frame shows it, no reload.
         .onChange(of: packedStereo) { _, layout in
             if let layout { engine.setPackedStereo(layout) }
+        }
+        .onChange(of: limitsAI3DPicture) { _, limits in
+            engine.limitsAI3DPicture = limits
         }
         .onChange(of: playbackModel?.maximumPictureResolution ?? .zero) { _, cap in
             engine.preferredMaximumResolution = cap
