@@ -171,6 +171,7 @@ actor BackgroundRemovalCache {
     /// Shared write path: replaces atomically for size accounting, tags the
     /// origin link, and lets the engine evict if now over budget.
     private func write(_ data: Data, to fileURL: URL, taggingOriginFor url: URL) {
+        engine.ensureDirectory()
         let replaced = engine.sizeOnDisk(of: fileURL)
         do {
             try data.write(to: fileURL)
@@ -323,6 +324,7 @@ actor BackgroundRemovalCache {
             return nil
         }
 
+        engine.ensureDirectory()
         let replaced = engine.sizeOnDisk(of: destinationURL)
         do {
             try heicData.write(to: destinationURL)

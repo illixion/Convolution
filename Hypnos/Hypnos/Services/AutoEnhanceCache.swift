@@ -82,6 +82,7 @@ actor AutoEnhanceCache {
         }
 
         let fileURL = cacheFileURL(for: url)
+        engine.ensureDirectory()
         let replaced = engine.sizeOnDisk(of: fileURL)
         do {
             try heicData.write(to: fileURL)

@@ -50,6 +50,7 @@ actor DiskAnimatedHEVCCache {
     /// Move a converted .mp4 from a temporary location into the cache
     func saveFile(from tempURL: URL, for sourceURL: URL) {
         let destinationURL = cacheFileURL(for: sourceURL)
+        engine.ensureDirectory()
         let replaced = engine.sizeOnDisk(of: destinationURL)
 
         do {
