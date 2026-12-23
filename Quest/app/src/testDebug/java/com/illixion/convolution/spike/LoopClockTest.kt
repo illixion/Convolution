@@ -12,6 +12,8 @@ class LoopClockTest {
         // The next period starts while the engine's clock has just reached 60 s.
         assertEquals(1L, loopTurns(loop - 20_000, 10_000, loop))
         assertEquals(3L, loopTurns(3 * loop + 40_000, 15_000, loop))
+        // Re-enabled while the last period is still playing out: the position is before the new one.
+        assertEquals(1L, loopTurns(loop - 400_000, -400_000, loop))
     }
 
     @Test fun aSeekMovesIt() {

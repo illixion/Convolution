@@ -17,7 +17,10 @@ class ObjectClockRenderer(private val engine: Long) : NoSampleRenderer(), MediaC
     override fun getName() = "ObjectAudioClock"
     override fun getMediaClock(): MediaClock = this
     override fun isReady() = true
-    override fun isEnded() = false
+    // Media3 1.5.1 marks a sample-less renderer's stream final at every period
+    // transition and holds the next period back until it reports ended, so a
+    // renderer that never ends would stall the first loop.
+    override fun isEnded() = isCurrentStreamFinal
     override fun render(positionUs: Long, elapsedRealtimeUs: Long) {}
 
     override fun onRendererOffsetChanged(offsetUs: Long) { this.offsetUs = offsetUs }

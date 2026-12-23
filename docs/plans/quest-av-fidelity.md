@@ -253,9 +253,11 @@ quietest folded into a bed (never silently: say so), or the own convolver.
 Where building it differed from the text above:
 
 - AAudio is used directly; Oboe adds nothing at minSdk 34.
-- The clock is a `NoSampleRenderer` (track type none) rather than an audio renderer. ExoPlayer disables and
-  re-enables such a renderer at **every period transition**, each loop included, so a position reset can't
-  be treated as a seek, and play/pause follow `isPlaying` instead of the renderer's start and stop.
+- The clock is a `NoSampleRenderer` (track type none) rather than an audio renderer. Read in Media3 1.5.1's
+  code, not yet seen running: ExoPlayer ends such a renderer's stream at **every period transition**, each
+  loop included, then disables and re-enables it, before the old period has played out. So it must report
+  ended once its stream is final, a position reset can't be treated as a seek, and play/pause follow
+  `isPlaying` instead of the renderer's start and stop.
 - The demo has 11 objects and an LFE, so 32, 64 and 128 are copies of them, each decoded again.
 - Scene and events are fetched and parsed in Kotlin for the spike; the portable core stays A3's work.
 - "A source at the listener's head" goes 0.6 m **up** in `listenerPosition`, not forward.
