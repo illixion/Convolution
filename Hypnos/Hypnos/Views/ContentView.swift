@@ -81,6 +81,9 @@ struct ContentView: View {
             if id != nil { MainTabCatalog.select(.library, in: windowModel) }
         }
         .animation(.smooth(duration: 0.35), value: showWelcome)
+        .onChange(of: appModel.pendingSettings) { _, _ in
+            consumePendingSettings(newWindow: false)
+        }
         // Filters has nothing to filter by in a file-tree library, and Albums
         // has nothing to browse in one with no folder browser, so each hides
         // itself in the tab bar — but if it was already open when the library
@@ -194,6 +197,7 @@ struct ContentView: View {
                 LocalNetworkPermission.prewarm(reason: "gallery appeared with a LAN source configured")
             }
             consumePendingGalleryFilterIfNeeded()
+            consumePendingSettings(newWindow: true)
             handlePhotoWindowOpenIfNeeded()
             handleVideoWindowOpenIfNeeded()
             handleRemoteViewerOpenIfNeeded()
@@ -345,6 +349,14 @@ struct ContentView: View {
             windowModel.lastContentTab = .pictures
             Task { await appModel.applyFilter() }
         }
+    }
+
+    /// Show the Settings page another window asked for, if it is for this one.
+    private func consumePendingSettings(newWindow: Bool) {
+        guard let pending = appModel.pendingSettings, pending.opensNewWindow == newWindow else { return }
+        appModel.pendingSettings = nil
+        windowModel.requestedSettingsPage = pending.page
+        windowModel.selectedTab = .settings
     }
 
     // MARK: - Photo Window Duplicate Handling

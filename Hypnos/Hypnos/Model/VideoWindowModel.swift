@@ -272,8 +272,8 @@ final class VideoWindowModel {
             #endif
         }
     }
-    /// Seeded from AppModel.videoAutoplayMuted in init (autoplay defaults to
-    /// muted unless the setting says otherwise); toggled via the control bar.
+    /// Seeded from AppModel.videoAutoplayMuted in init (videos open with
+    /// sound unless the setting says otherwise); toggled via the control bar.
     var isMuted: Bool = true {
         didSet { if isMuted != oldValue { syncObjectAudioVolume() } }
     }
@@ -1342,7 +1342,7 @@ final class VideoWindowModel {
         pseudo3DEnabled = true
     }
 
-    /// Browsing autoplay follows Settings (muted by default). A Library title
+    /// Browsing autoplay follows Settings (sound on by default). A Library title
     /// is different: someone pressed Play on a film, and a muted start read
     /// as the stream having no audio at all.
     private static func startsMuted(_ video: GalleryVideo, appModel: AppModel) -> Bool {

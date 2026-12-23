@@ -12,14 +12,17 @@ struct VideoControlBar<Accessories: View>: View {
     /// The strip's width on visionOS (the window's, within limits); nil
     /// leaves it to the strip.
     private let width: CGFloat?
+    private let openVideoSettings: () -> Void
     private let accessories: Accessories
 
     /// - Parameter pinned: stays on the strip whatever moves into its More.
     init(windowModel: VideoWindowModel, pinned: AnyView? = nil, width: CGFloat? = nil,
+         openVideoSettings: @escaping () -> Void,
          @ViewBuilder accessories: () -> Accessories) {
         self.windowModel = windowModel
         self.pinned = pinned
         self.width = width
+        self.openVideoSettings = openVideoSettings
         self.accessories = accessories()
     }
 
@@ -106,6 +109,29 @@ struct VideoControlBar<Accessories: View>: View {
         return state
     }
 
+    /// Under the volume slider: Stable Audio where the player offers it, and
+    /// a note while "Mute Videos on Open" is on.
+    private var volumeAccessory: AnyView? {
+        #if os(tvOS)
+        let showsMuteNote = false
+        #else
+        let showsMuteNote = windowModel.appModel.videoAutoplayMuted
+        #endif
+        guard windowModel.offersStableAudio || showsMuteNote else { return nil }
+        return AnyView(VStack(alignment: .leading, spacing: 0) {
+            if windowModel.offersStableAudio {
+                StableAudioToggle(windowModel: windowModel)
+            }
+            #if !os(tvOS)
+            if showsMuteNote {
+                // Well clear of the switch: a gaze tap aimed at one mustn't land on the other.
+                MuteOnOpenNote(openVideoSettings: openVideoSettings)
+                    .padding(.top, windowModel.offersStableAudio ? 28 : 0)
+            }
+            #endif
+        })
+    }
+
     var body: some View {
         RAVEPlayerControls(
             state: state,
@@ -125,8 +151,7 @@ struct VideoControlBar<Accessories: View>: View {
             menuDismissal: windowModel.menuDismissals,
             navigation: navigation,
             pinned: pinned,
-            volumeAccessory: windowModel.offersStableAudio
-                ? AnyView(StableAudioToggle(windowModel: windowModel)) : nil,
+            volumeAccessory: volumeAccessory,
             scrubPreview: windowModel.segmentSkipper.scrubPreview
         ) {
             accessories
@@ -175,6 +200,38 @@ struct LoopControls: View {
         }
     }
 }
+
+#if !os(tvOS)
+/// Why videos keep opening silent, and the way to change it. Only the button
+/// takes a tap.
+private struct MuteOnOpenNote: View {
+    let openVideoSettings: () -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Label {
+                Text("Videos open muted because Mute Videos on Open is on.")
+                    .fixedSize(horizontal: false, vertical: true)
+            } icon: {
+                Image(systemName: "info.circle")
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            Button("Video Settings") {
+                dismiss()
+                openVideoSettings()
+            }
+            .font(.caption)
+            .buttonStyle(.bordered)
+            .accessibilityIdentifier("video.volume.settings")
+        }
+        .padding(12)
+        .frame(width: 260, alignment: .leading)
+        .background(.quaternary, in: RoundedRectangle(cornerRadius: 14))
+    }
+}
+#endif
 
 /// Stable Audio, under the volume slider: available on native, stereo, and
 /// object-audio players (`StableAudioSetting`).

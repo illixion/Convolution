@@ -125,7 +125,7 @@ struct VideoQuickLookView: View {
     }
 
     private var isMuted: Bool {
-        playbackModel?.isMuted ?? appModel.videoAutoplayMuted
+        playbackModel?.isMuted ?? (HarnessSilence.active || appModel.videoAutoplayMuted)
     }
 
     /// Real-time fake-3D needs the native decoder and an installed model.

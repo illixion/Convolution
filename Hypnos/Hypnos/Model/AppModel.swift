@@ -171,6 +171,10 @@ class AppModel {
     /// Consumed by the new window's `ContentView` on appear, then cleared.
     var pendingGalleryFilter: PendingGalleryFilter?
 
+    /// A Settings page another window asked a main window to open (the video
+    /// window's volume popover), consumed by one `ContentView`.
+    var pendingSettings: PendingSettings?
+
     var savedViews: [SavedView] = []
     var selectedSavedView: SavedView?
     var savedVideoViews: [SavedVideoView] = []
@@ -1058,8 +1062,8 @@ class AppModel {
     }
     static let aiHDRVideosKey = "aiHDRVideos"
 
-    /// When true (default), videos open with audio muted; autoplay always
-    /// starts playback either way. Off = videos open with sound. Applies to
+    /// When true, videos open with audio muted; autoplay always starts
+    /// playback either way. Off (default) = videos open with sound. Applies to
     /// the video player windows and the gallery long-press quick look.
     var videoAutoplayMuted: Bool {
         didSet {
@@ -1583,7 +1587,7 @@ class AppModel {
         // picks by the picture's rate. Forget what they were set to.
         HypnosDefaults.store.removeObject(forKey: "smoothMotionEngine")
         HypnosDefaults.store.removeObject(forKey: "ai3DSmoothMotionEngine")
-        let loadedVideoAutoplayMuted = loadBool("videoAutoplayMuted", default: true)
+        let loadedVideoAutoplayMuted = loadBool("videoAutoplayMuted", default: false)
 
         // Load default image viewing mode (default: 2D / mono)
         let loadedDefaultImageViewingMode: DefaultImageViewingMode

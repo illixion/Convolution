@@ -8,11 +8,22 @@
 
 import SwiftUI
 
+/// A request to show a Settings page in a main window.
+struct PendingSettings: Equatable {
+    let page: SettingsTabView.Page
+    /// The main window is being opened for it, so windows already open leave it
+    /// alone. False when an existing gallery is being revealed instead.
+    let opensNewWindow: Bool
+}
+
 @MainActor
 @Observable
 class MainWindowModel {
     /// A sheet the tab-bar ornament presents is over this window.
     var ornamentSheetShowing = false
+
+    /// A page for this window's Settings tab to push, cleared once it has.
+    var requestedSettingsPage: SettingsTabView.Page?
 
     // DEBUG-only, mirroring tvOS's `tvInitialTab`
     // (`Support/UITestingConfiguration.swift`): `-UITestDefault

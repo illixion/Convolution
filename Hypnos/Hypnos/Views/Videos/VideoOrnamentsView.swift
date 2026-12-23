@@ -56,6 +56,8 @@ struct VideoOrnamentsView: View {
     var stripWidth: CGFloat? = nil
     /// Action to show the main gallery window
     var onGalleryButtonTap: () -> Void
+    /// Shows Settings → Videos in a main window.
+    var onVideoSettingsTap: () -> Void
     /// Custom pop-out action (used by pushed windows to open a new window and dismiss self)
     var onPopOut: (() -> Void)? = nil
 
@@ -71,7 +73,8 @@ struct VideoOrnamentsView: View {
     }
 
     private var bar: some View {
-        VideoControlBar(windowModel: windowModel, pinned: cinemaButton, width: stripWidth) {
+        VideoControlBar(windowModel: windowModel, pinned: cinemaButton, width: stripWidth,
+                        openVideoSettings: onVideoSettingsTap) {
             ornamentItems
         }
     }

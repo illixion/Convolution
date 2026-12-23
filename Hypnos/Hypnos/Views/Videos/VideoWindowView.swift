@@ -1038,6 +1038,24 @@ struct VideoWindowView: View {
 
     // MARK: - Ornament
 
+    /// Settings → Videos, in the gallery hidden behind this player when it is
+    /// stacked over one, otherwise in a main window of its own.
+    private func openVideoSettings() {
+        #if os(visionOS)
+        if isPushedOverGallery {
+            appModel.pendingSettings = PendingSettings(page: .videos, opensNewWindow: false)
+            return detachFromStack()
+        }
+        #endif
+        #if os(iOS)
+        // There is one main window, behind this cover.
+        appModel.pendingSettings = PendingSettings(page: .videos, opensNewWindow: false)
+        #else
+        appModel.pendingSettings = PendingSettings(page: .videos, opensNewWindow: true)
+        #endif
+        appModel.showMainWindow(openWindow: openWindow)
+    }
+
     /// Unified ornament for both pushed and standalone windows.
     /// Only the pop-out button differs (hidden for standalone), matching photo viewer pattern.
     private var videoOrnament: some View {
@@ -1054,6 +1072,7 @@ struct VideoWindowView: View {
                 #endif
                 appModel.showMainWindow(openWindow: openWindow)
             },
+            onVideoSettingsTap: openVideoSettings,
             onPopOut: windowModel.isStacked ? {
                 let handoffID = VideoWindowHandoff.deposit(windowModel)
                 let newValue = VideoWindowValue(

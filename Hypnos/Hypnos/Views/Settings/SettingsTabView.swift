@@ -52,6 +52,7 @@ struct SettingsTabView: View {
     #endif
     /// Not observable; picked up again when coming back from the Cache page.
     @State private var cachePreset = CacheBudget.preset
+    @Environment(MainWindowModel.self) private var windowModel: MainWindowModel?
     /// The pages pushed. Held here so a UI test can open one directly: XCUITest
     /// can't scroll a visionOS list, so a row below the fold is out of reach
     /// (DEBUG-only `-UITestDefault settingsInitialPage=sleepTimer`, like tvOS's).
@@ -176,6 +177,11 @@ struct SettingsTabView: View {
             .moreTabBackButton()
             .navigationDestination(for: Page.self, destination: page)
             .onAppear { cachePreset = CacheBudget.preset }
+            .onChange(of: windowModel?.requestedSettingsPage, initial: true) { _, requested in
+                guard let requested else { return }
+                path = [requested]
+                windowModel?.requestedSettingsPage = nil
+            }
         }
     }
 

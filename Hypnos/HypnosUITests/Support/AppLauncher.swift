@@ -66,6 +66,9 @@ enum AppLauncher {
             app.launchArguments += [A11y.LaunchArgument.setDefault, "\(key)=\(value)"]
         }
 
+        // A simulator plays through the Mac's speakers, and videos open with sound.
+        app.launchEnvironment["HYPNOS_SILENT"] = "1"
+
         app.launch()
         return app
     }
