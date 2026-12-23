@@ -240,6 +240,7 @@ private struct MediaQuickActionsPresenter: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .coversTiles(actions.infoTarget != nil || actions.deleteTarget != nil)
             .sheet(item: $actions.infoTarget) { target in
                 if let id = target.stashId {
                     MediaDetailSheet(

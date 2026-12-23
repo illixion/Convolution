@@ -142,6 +142,7 @@ struct ContentView: View {
             }
         )
 
+        .coversTiles(windowModel.ornamentSheetShowing || shouldShowDuplicatePrompt || shouldShowRemoteViewerDuplicatePrompt)
         .alert(
             "Window Already Open",
             isPresented: Binding(

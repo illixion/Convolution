@@ -13,6 +13,7 @@ import SwiftUI
 struct GalleryThumbnailView: View {
     @Environment(AppModel.self) private var appModel
     @PatchRefresh var patchRefresh
+    @Environment(\.tilesCovered) private var tilesCovered
     let image: GalleryImage
     /// Cell size. Square in the square grid; in the original-aspect grid the
     /// width follows the image's ratio at the row's height. The bitmap is
@@ -63,10 +64,10 @@ struct GalleryThumbnailView: View {
             }
 
             #if os(visionOS)
-            if let depth, let loadedImage, appModel.effectiveThumbnailDepth {
+            if let depth, let loadedImage, appModel.effectiveThumbnailDepth, !tilesCovered {
                 DepthTileView(image: loadedImage, depth: depth.map, size: size)
                 tileInputTarget(lift: RAVEStereoPhotoView.inputTargetZ)
-            } else if let dioramaPair, showsDiorama {
+            } else if let dioramaPair, showsDiorama, !tilesCovered {
                 DioramaTileView(backdrop: dioramaPair.backdrop, foreground: dioramaPair.foreground, size: size)
                 tileInputTarget(lift: DioramaTileView.lift)
             } else if let loadedImage {
@@ -171,7 +172,8 @@ struct GalleryThumbnailView: View {
     /// The cell's 3D tile is up, so nothing else may draw on its plane.
     private var showsTile: Bool {
         #if os(visionOS)
-        (depth != nil && loadedImage != nil && appModel.effectiveThumbnailDepth) || (dioramaPair != nil && showsDiorama)
+        !tilesCovered
+            && ((depth != nil && loadedImage != nil && appModel.effectiveThumbnailDepth) || (dioramaPair != nil && showsDiorama))
         #else
         false
         #endif

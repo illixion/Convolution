@@ -89,6 +89,7 @@ struct TabBarOrnament: View {
             .animation(.smooth(duration: 0.22), value: appModel.effectiveLibrarySource)
         }
         .animation(reduceMotion ? .easeInOut(duration: 0.15) : .spring(response: 0.35, dampingFraction: 0.88), value: music.current != nil)
+        .onChange(of: showsNowPlaying) { _, shown in windowModel.ornamentSheetShowing = shown }
         .sheet(isPresented: $showsNowPlaying) {
             NavigationStack { MusicNowPlayingView(music: music).rebuildsOnPatch() }
         }

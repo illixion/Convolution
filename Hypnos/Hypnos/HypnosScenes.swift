@@ -35,7 +35,7 @@ struct HypnosWindows: Scene {
                 // Windows tab is for. Each tab lists every main window but its own.
                 MainWindowView(appModel: appModel, windowId: windowId)
                     .handleIncomingMediaURLs(appModel: appModel)
-                    .raveSupportWelcome(RAVESupportConfig(appName: "Convolution", appID: "com.illixion.hypnos"))
+                    .supportWelcomeOverTiles(RAVESupportConfig(appName: "Convolution", appID: "com.illixion.hypnos"))
                     .debugApprovalPrompts()
                     #if HYPNOS_GEN3D
                     .restoreGen3DModels()
@@ -47,7 +47,7 @@ struct HypnosWindows: Scene {
             // Windows tab is for. Each tab lists every main window but its own.
             MainWindowView(appModel: appModel, windowId: windowId)
                 .handleIncomingMediaURLs(appModel: appModel)
-                .raveSupportWelcome(RAVESupportConfig(appName: "Convolution", appID: "com.illixion.hypnos"))
+                .supportWelcomeOverTiles(RAVESupportConfig(appName: "Convolution", appID: "com.illixion.hypnos"))
                 .debugApprovalPrompts()
                 #if HYPNOS_GEN3D
                 .restoreGen3DModels()

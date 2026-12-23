@@ -5,6 +5,27 @@ import SwiftUI
 import Translation
 #endif
 
+/// The speech locale for a saved or device language. Apple lists `en_US` where the
+/// system says `en-US`, so identifiers are compared as BCP 47.
+enum SpeechLocaleMatch {
+    static func match(_ identifier: String, in locales: [Locale]) -> Locale? {
+        let wanted = Locale(identifier: identifier)
+        let tag = wanted.identifier(.bcp47).lowercased()
+        if let exact = locales.first(where: { $0.identifier(.bcp47).lowercased() == tag }) { return exact }
+        guard let language = wanted.language.languageCode?.identifier(.alpha2) else { return nil }
+        var candidates = locales.filter { $0.language.languageCode?.identifier(.alpha2) == language }
+        if let script = wanted.language.script {
+            let sameScript = candidates.filter { $0.language.script == script }
+            if !sameScript.isEmpty { candidates = sameScript }
+        }
+        // Not simply the first: the list is sorted, so that is `en_AU` for English.
+        for region in [wanted.region, Locale.current.region, language == "en" ? .unitedStates : nil] {
+            if let region, let match = candidates.first(where: { $0.region == region }) { return match }
+        }
+        return candidates.first
+    }
+}
+
 struct AICaptionSettingsPage: View {
     @AppStorage("captions.locale", store: HypnosDefaults.store) private var locale = Locale.preferredLanguages.first ?? "en-US"
     @AppStorage("captions.speakers", store: HypnosDefaults.store) private var speakers = true
@@ -53,30 +74,14 @@ struct AICaptionSettingsPage: View {
             locales = await SpeechTranscriber.supportedLocales.sorted { $0.identifier < $1.identifier }
             let preferred = HypnosDefaults.store.string(forKey: "captions.locale")
                 ?? Locale.preferredLanguages.first ?? Locale.current.identifier
-            if let match = matchingLocale(preferred, in: locales)
-                ?? matchingLocale(Locale.current.identifier, in: locales)
-                ?? matchingLocale("en-US", in: locales) {
+            if let match = SpeechLocaleMatch.match(preferred, in: locales)
+                ?? SpeechLocaleMatch.match(Locale.current.identifier, in: locales)
+                ?? SpeechLocaleMatch.match("en-US", in: locales) {
                 locale = match.identifier
             } else if let first = locales.first {
                 locale = first.identifier
             }
         }
-    }
-
-    private func matchingLocale(_ identifier: String, in locales: [Locale]) -> Locale? {
-        if let exact = locales.first(where: { $0.identifier.caseInsensitiveCompare(identifier) == .orderedSame }) {
-            return exact
-        }
-        let preferred = Locale.Language(identifier: identifier)
-        guard let language = preferred.languageCode?.identifier(.alpha2) else { return nil }
-        let candidates = locales.filter {
-            Locale.Language(identifier: $0.identifier).languageCode?.identifier(.alpha2) == language
-        }
-        if let script = preferred.script?.identifier,
-           let scriptMatch = candidates.first(where: { Locale.Language(identifier: $0.identifier).script?.identifier == script }) {
-            return scriptMatch
-        }
-        return candidates.first
     }
 }
 

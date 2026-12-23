@@ -206,6 +206,7 @@ struct GalleryGridView: View {
             }
         }
         .mediaQuickActions(quickActions)
+        .coversTiles(showBulkDeleteConfirmation)
         .confirmationDialog(
             "Delete \(appModel.selectedImageIds.count) Images",
             isPresented: $showBulkDeleteConfirmation,

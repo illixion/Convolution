@@ -11,6 +11,9 @@ import SwiftUI
 @MainActor
 @Observable
 class MainWindowModel {
+    /// A sheet the tab-bar ornament presents is over this window.
+    var ornamentSheetShowing = false
+
     // DEBUG-only, mirroring tvOS's `tvInitialTab`
     // (`Support/UITestingConfiguration.swift`): `-UITestDefault
     // mainInitialTab=Library` opens straight to a given tab, since there's
