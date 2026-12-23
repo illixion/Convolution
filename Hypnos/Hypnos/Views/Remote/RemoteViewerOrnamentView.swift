@@ -13,6 +13,11 @@ struct RemoteViewerOrnamentView: View {
     @Environment(AppModel.self) private var appModel
     @OpenWindowProxy private var openWindow
     @Bindable var model: RemoteViewerModel
+    let controlsVisible: Bool
+    /// Brings a hidden or fading bar back.
+    let revealControls: () -> Void
+    /// Renewed each time the bar hides, so a popover button can't stay wedged.
+    @State private var popoverAnchor = 0
 
     var body: some View {
         HStack(spacing: RAVEChromeMetrics.spacing) {
@@ -66,6 +71,7 @@ struct RemoteViewerOrnamentView: View {
 
             // Visual Adjustments
             adjustmentsButton
+                .id(popoverAnchor)
 
             Divider()
                 .frame(height: 24)
@@ -75,6 +81,9 @@ struct RemoteViewerOrnamentView: View {
         .padding(.horizontal, RAVEChromeMetrics.horizontalPadding)
         .padding(.vertical, RAVEChromeMetrics.verticalPadding)
         .glassBackgroundEffect()
+        .onChange(of: controlsVisible) { _, visible in
+            if !visible { popoverAnchor += 1 }
+        }
     }
 
     /// Which slideshow this is (pictures or videos), matching what the window
@@ -91,6 +100,10 @@ struct RemoteViewerOrnamentView: View {
         @Bindable var appModel = appModel
 
         return Button {
+            guard controlsVisible else {
+                revealControls()
+                return
+            }
             model.showAdjustmentsPopover.toggle()
         } label: {
             Image(systemName: "slider.horizontal.3")

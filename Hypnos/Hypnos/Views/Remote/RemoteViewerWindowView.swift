@@ -151,7 +151,10 @@ struct RemoteViewerWindowView: View {
         }
         .raveViewerControls(visible: controlsVisible, controls: {
                 if let model = viewerModel {
-                    RemoteViewerOrnamentView(model: model)
+                    RemoteViewerOrnamentView(model: model, controlsVisible: controlsVisible, revealControls: {
+                        controlsVisible = true
+                        resetAutoHideTimer()
+                    })
                         .offset(z: model.enableDiorama ? 30 : 0)
                 }
             }
@@ -224,6 +227,11 @@ struct RemoteViewerWindowView: View {
         }
         .onChange(of: appModel.effectiveReduceMotion, initial: true) { _, newValue in
             viewerModel?.reduceMotion = newValue
+        }
+        // A popover left marked open on a hidden bar can't present, and its
+        // button never opens it again.
+        .onChange(of: controlsVisible) { _, visible in
+            if !visible { viewerModel?.showAdjustmentsPopover = false }
         }
         .onChange(of: viewerModel?.showAdjustmentsPopover) { _, isOpen in
             if isOpen == true {
