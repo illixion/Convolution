@@ -38847,6 +38847,72 @@
         }
       }
     },
+    "Video Settings" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Videoeinstellungen"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ビデオ設定"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Настройки видео"
+          }
+        }
+      }
+    },
+    "Videos always start playing automatically; turn this off to open them with sound. Applies to every video, Library titles included, and the gallery long-press preview. Music isn't affected." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Videos werden immer automatisch abgespielt; deaktivieren Sie dies, um sie mit Ton zu öffnen. Gilt für alle Videos, auch für Titel aus der Mediathek, und für die Vorschau beim langen Drücken in der Galerie. Musik ist nicht betroffen."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ビデオは常に自動的に再生されます。音声ありで開くには、これをオフにしてください。ライブラリのタイトルを含むすべてのビデオと、ギャラリーの長押しプレビューに適用されます。ミュージックには影響しません。"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Видео всегда начинают воспроизводиться автоматически; выключите этот параметр, чтобы открывать их со звуком. Действует на все видео, включая материалы медиатеки, и на предпросмотр по долгому нажатию в галерее. На музыку не влияет."
+          }
+        }
+      }
+    },
+    "Videos open muted because Mute Videos on Open is on." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Videos werden stumm geöffnet, weil „Videos stumm öffnen“ aktiviert ist."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「開くときにビデオを消音」がオンのため、ビデオは消音で開きます。"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Видео открываются без звука, потому что включён параметр «Без звука при открытии видео»."
+          }
+        }
+      }
+    },
     "VR Photo" : {
       "comment" : "A page title on the forearm remote.",
       "localizations" : {
@@ -39224,28 +39290,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Видео, уже прошедшие предобработку, продолжают воспроизводиться в 3D — их глубина сохранена в кэше."
-          }
-        }
-      }
-    },
-    "Videos always start playing automatically; turn this off to open them with sound. Applies to video windows and the gallery long-press preview." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Videos starten immer automatisch; deaktivieren Sie dies, um sie mit Ton zu öffnen. Gilt für Videofenster und die Vorschau bei langem Drücken in der Galerie."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ビデオは常に自動で再生が始まります。オフにすると、音声付きで開きます。ビデオウインドウと、ギャラリーの長押しプレビューに適用されます。"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Видео всегда начинают воспроизводиться автоматически; выключите, чтобы открывать их со звуком. Применяется к окнам видео и к предпросмотру по долгому нажатию в галерее."
           }
         }
       }

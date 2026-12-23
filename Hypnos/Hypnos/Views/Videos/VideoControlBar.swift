@@ -204,7 +204,7 @@ struct LoopControls: View {
 #if !os(tvOS)
 /// Why videos keep opening silent, and the way to change it. Only the button
 /// takes a tap.
-private struct MuteOnOpenNote: View {
+struct MuteOnOpenNote: View {
     let openVideoSettings: () -> Void
     @Environment(\.dismiss) private var dismiss
 

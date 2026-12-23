@@ -1064,13 +1064,22 @@ class AppModel {
 
     /// When true, videos open with audio muted; autoplay always starts
     /// playback either way. Off (default) = videos open with sound. Applies to
-    /// the video player windows and the gallery long-press quick look.
+    /// every video player, Library titles included, never to music. A player
+    /// that doesn't have the model at hand reads `videosOpenMuted`.
     var videoAutoplayMuted: Bool {
         didSet {
             if videoAutoplayMuted != oldValue {
-                HypnosDefaults.store.set(videoAutoplayMuted, forKey: "videoAutoplayMuted")
+                HypnosDefaults.store.set(videoAutoplayMuted, forKey: Self.videoAutoplayMutedKey)
             }
         }
+    }
+
+    static let videoAutoplayMutedKey = "videoAutoplayMuted"
+
+    /// Whether a video being opened now starts muted: the setting, or a
+    /// harness run that mustn't be heard.
+    static var videosOpenMuted: Bool {
+        HarnessSilence.active || HypnosDefaults.store.bool(forKey: videoAutoplayMutedKey)
     }
 
     /// When true, per-image viewing enhancements (spatial 3D, background removal)
@@ -1587,7 +1596,7 @@ class AppModel {
         // picks by the picture's rate. Forget what they were set to.
         HypnosDefaults.store.removeObject(forKey: "smoothMotionEngine")
         HypnosDefaults.store.removeObject(forKey: "ai3DSmoothMotionEngine")
-        let loadedVideoAutoplayMuted = loadBool("videoAutoplayMuted", default: false)
+        let loadedVideoAutoplayMuted = loadBool(Self.videoAutoplayMutedKey, default: false)
 
         // Load default image viewing mode (default: 2D / mono)
         let loadedDefaultImageViewingMode: DefaultImageViewingMode

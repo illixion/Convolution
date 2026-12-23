@@ -271,6 +271,9 @@ final class FilmSession {
     ///   segments are unavailable for a disc and 2D for a remux; the plugin
     ///   still supplies the object audio.
     func load(_ item: FilmLibraryItem, picture: FilmDecodedPicture? = nil) async -> Bool {
+        // Opening a title, so "Mute Videos on Open" applies. Reloads within
+        // one (sound, quality) go to the player and keep what the viewer set.
+        player.isMuted = AppModel.videosOpenMuted
         if let record = LibraryOfflineStore.shared.record(for: item.id), record.playback != .video {
             return await loadDownloaded(record, item: item)
         }
@@ -423,6 +426,7 @@ final class FilmSession {
         isLoading = true
         error = nil
         defer { isLoading = false }
+        player.isMuted = AppModel.videosOpenMuted
         stereoFormatTask?.cancel()
         stereoFormat = nil
         let disc: MVCPictureSource

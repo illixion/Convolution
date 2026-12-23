@@ -81,6 +81,7 @@ struct TVSettingsView: View {
     #endif
 
     var body: some View {
+        @Bindable var appModel = appModel
         NavigationStack(path: $state.path) {
             Form {
                 // tvOS pins the bar's large title over a scrolled list; this scrolls with it.
@@ -108,6 +109,7 @@ struct TVSettingsView: View {
                     #endif
                 }
                 Section {
+                    Toggle("Mute Videos on Open", isOn: $appModel.videoAutoplayMuted)
                     row(.subtitles, "Subtitles", systemImage: "textformat.size", value: "")
                     row(.aiCaptions, "AI Captions", systemImage: "captions.bubble", value: "")
                     row(.onScreenText, "On-Screen Text", systemImage: "text.viewfinder", value: "")

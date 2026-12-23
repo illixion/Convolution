@@ -461,7 +461,7 @@ private struct TVAVPlayerViewControllerRepresentable: UIViewControllerRepresenta
         // no transport UI popping up at the loop point.
         let player = CaptionQueuePlayer()
         controller.player = player
-        if HarnessSilence.active { player.isMuted = true }
+        if AppModel.videosOpenMuted { player.isMuted = true }
         transportBridge?.player = player
         transportBridge?.livePlayhead = { [weak coordinator, weak player] in
             guard let coordinator, let player else { return .nan }

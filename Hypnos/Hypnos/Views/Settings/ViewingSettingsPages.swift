@@ -192,7 +192,7 @@ struct VideoSettingsPage: View {
             Section {
                 Toggle("Mute Videos on Open", isOn: $appModel.videoAutoplayMuted)
             } footer: {
-                Text("Videos always start playing automatically; turn this off to open them with sound. Applies to video windows and the gallery long-press preview.")
+                Text("Videos always start playing automatically; turn this off to open them with sound. Applies to every video, Library titles included, and the gallery long-press preview. Music isn't affected.")
             }
             #if os(iOS)
             Section {

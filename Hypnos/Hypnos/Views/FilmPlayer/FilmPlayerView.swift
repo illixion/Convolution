@@ -1251,8 +1251,34 @@ struct FilmTransport: View {
     @State private var openMenus: Set<String> = []
     private var menuOpen: Bool { !openMenus.isEmpty }
     @State private var showsSound = false
-    #if os(visionOS)
+    #if !os(tvOS)
     @OpenWindowProxy private var openWindow
+    #endif
+
+    /// Under the volume slider, as in the video window.
+    private var volumeAccessory: AnyView {
+        AnyView(VStack(alignment: .leading, spacing: 0) {
+            FilmStableAudioToggle(player: player)
+            #if !os(tvOS)
+            if appModel.videoAutoplayMuted {
+                MuteOnOpenNote(openVideoSettings: openVideoSettings)
+                    .padding(.top, 28)
+            }
+            #endif
+        })
+    }
+
+    #if !os(tvOS)
+    private func openVideoSettings() {
+        #if os(iOS)
+        // The film is a sheet or cover over the one main window.
+        dismissPresentation()
+        appModel.pendingSettings = PendingSettings(page: .videos, opensNewWindow: false)
+        #else
+        appModel.pendingSettings = PendingSettings(page: .videos, opensNewWindow: true)
+        #endif
+        appModel.showMainWindow(openWindow: openWindow)
+    }
     #endif
 
     var body: some View {
@@ -1277,7 +1303,7 @@ struct FilmTransport: View {
             },
             menuDismissal: menuDismissal,
             pinned: cinemaButton,
-            volumeAccessory: AnyView(FilmStableAudioToggle(player: player)),
+            volumeAccessory: volumeAccessory,
             scrubPreview: scrubPreview
         ) {
             PlayerAccessoryLayout { room in

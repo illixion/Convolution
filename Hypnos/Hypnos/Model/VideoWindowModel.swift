@@ -940,7 +940,7 @@ final class VideoWindowModel {
         self.pseudo3DEnabled = windowValue.pseudo3DEnabled
         self.pseudo3DSettings = windowValue.pseudo3DSettings ?? .default
         self.ai3DFullResolution = AI3DResolutionOverride.isOn(windowValue.video.identity)
-        self.isMuted = Self.startsMuted(windowValue.video, appModel: appModel)
+        self.isMuted = AppModel.videosOpenMuted
 
         // Snapshot the browse list + pagination so prev/next navigate over this
         // window's own copy (parallels PhotoWindowModel.init). A window value may
@@ -1342,17 +1342,6 @@ final class VideoWindowModel {
         pseudo3DEnabled = true
     }
 
-    /// Browsing autoplay follows Settings (sound on by default). A Library title
-    /// is different: someone pressed Play on a film, and a muted start read
-    /// as the stream having no audio at all.
-    private static func startsMuted(_ video: GalleryVideo, appModel: AppModel) -> Bool {
-        if HarnessSilence.active { return true }
-        if LibraryPlaybackCoordinator.jellyfinItemId(fromVideoIdentity: video.identity) != nil {
-            return false
-        }
-        return appModel.videoAutoplayMuted
-    }
-
     // MARK: - Picture readout
 
     /// "1920×1080 · 23.976 fps", once a renderer has said; "960×540 →
@@ -1699,7 +1688,7 @@ final class VideoWindowModel {
         currentTime = 0
         duration = 0
         isPaused = true
-        isMuted = Self.startsMuted(newVideo, appModel: appModel)
+        isMuted = AppModel.videosOpenMuted
         bufferedEnd = 0
         isScrubbing = false
         hasPresentedVideo = false

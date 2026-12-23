@@ -201,7 +201,7 @@ private struct Player {
                 identity: .film(item.id),
                 isPlaying: player.isPlaying,
                 time: player.currentTime, duration: player.duration,
-                volume: Double(player.volume), isMuted: false, canPlayNext: false,
+                volume: player.isMuted ? 0 : Double(player.volume), isMuted: player.isMuted, canPlayNext: false,
                 setPlaying: { $0 ? player.play() : player.pause() },
                 skip: { seconds in
                     let target = player.currentTime + seconds
@@ -211,6 +211,8 @@ private struct Player {
                 setVolume: { value in
                     player.volume = Float(value)
                     PlayerVolume.saved = value
+                    // Turning the volume up is asking to hear it.
+                    if value > 0 { player.isMuted = false }
                 },
                 playNext: {})
         case .video(let id):
