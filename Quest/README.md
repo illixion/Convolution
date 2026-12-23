@@ -226,6 +226,33 @@ blends.
 None of this has run on a headset yet (2026-11-07): the pairing UI, the
 renderer in both presentations and its frame time are open device checks.
 
+## Object-audio spike (debug builds)
+
+`docs/plans/quest-av-fidelity.md` §4.3. A debug-only activity
+(`app/src/debug/`, no UI) plays the first 60 s of the dev Jellyfin's demo clip
+in a loop on a fixed screen: the video at full resolution, its objects rendered
+binaurally (Steam Audio over one AAudio callback) as ExoPlayer's clock, and a
+GPU load standing in for AI 3D. A release APK has none of it.
+
+```sh
+./Quest/objectaudio/fetch-deps.sh        # Steam Audio, libFLAC, libopus into Quest/downloads/ (ignored)
+./Quest/build-core.sh && ./Quest/gradlew -p Quest :app:assembleDebug
+scripts/dev-jellyfin.sh up
+./Quest/native-tests/objectaudio/run.sh  # criteria 1-3 on the desktop
+./Quest/objectaudio/measure.py -s <serial>   # criteria 4, 5 and 7 on the headset
+```
+
+`measure.py` runs 30 minutes with 64 sources (32 on Quest 2), then 5 minutes
+each with 128 sources and with Opus bundles, and writes
+`Quest/build/objaudio-reports/<time>-<model>/report.md`. Wear the headset, or
+pass `--keep-awake`; `--unplugged` for a battery figure that means something.
+The demo has 11 objects, so larger counts render copies of them turned around
+the listener, each decoded again. Without `fetch-deps.sh` the debug APK builds
+without the engine and the spike reports that.
+
+`native-tests/objectaudio/placement.golden` is written by the Apple app's own
+code (`goldens/`, `swift run MakePlacementGoldens > ../placement.golden`).
+
 ## Run in Meta Spatial Simulator
 
 On Apple silicon, the [Meta VR CLI](https://developers.meta.com/vr/essentials/metavr-install/)

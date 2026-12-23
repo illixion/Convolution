@@ -17,3 +17,7 @@ add_library(convolution_analysis SHARED
     ${CONTROLLER_BRIDGE}/qcb_crypto.c ${CONTROLLER_BRIDGE}/third_party/monocypher/monocypher.c)
 target_include_directories(convolution_analysis PRIVATE analysis ${CONTROLLER_BRIDGE})
 target_link_libraries(convolution_analysis z log)
+# The object-audio spike, which only a debug build asks for (app/build.gradle).
+if(OBJECT_AUDIO_SPIKE)
+    add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../../debug/cpp/objectaudio objectaudio)
+endif()

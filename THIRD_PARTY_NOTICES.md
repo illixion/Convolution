@@ -173,6 +173,26 @@ output or distributed with it.
 
 ---
 
+## Steam Audio, libFLAC and libopus (Quest debug builds only)
+
+Used by the Quest's object-audio spike, which only a debug APK contains.
+`Quest/objectaudio/fetch-deps.sh` downloads them, pinned by version and
+SHA-256; nothing is committed here.
+
+- **Steam Audio** 4.8.1, Valve Corporation: binaural rendering
+  (`libphonon.so`, prebuilt). <https://github.com/ValveSoftware/steam-audio> —
+  Apache License 2.0 (Appendix below). Its own third-party notices
+  (`THIRDPARTY.md` in the release archive: PFFFT, FFTS, libmysofa and others)
+  go with any build that ships it.
+- **libFLAC** 1.5.0, Xiph.Org Foundation and Josh Coalson — BSD-3-Clause
+  (`COPYING.Xiph`). <https://github.com/xiph/flac>
+- **libopus** 1.5.2, Xiph.Org Foundation and others — BSD-3-Clause (`COPYING`).
+  <https://github.com/xiph/opus>
+
+A release that ships object audio must carry these licence texts in full.
+
+---
+
 ## Other dependencies scanned for
 
 - **Convolution app (Swift):** no external Swift Package Manager dependencies

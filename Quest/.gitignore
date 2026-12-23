@@ -9,3 +9,4 @@ native-tests/fixtures/rust/target/
 native-tests/fixtures/swift/.build/
 native-tests/fixtures/swift/Package.resolved
 __pycache__/
+downloads/

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- The object-audio spike (docs/plans/quest-av-fidelity.md §4.3). Debug builds only; started with adb
+             by Quest/objectaudio/measure.py, so it is exported and has no launcher entry. -->
+        <activity android:name=".spike.ObjectAudioSpikeActivity" android:exported="true" android:launchMode="singleTask"
+                  android:label="Object audio spike"
+                  android:configChanges="density|keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|uiMode"
+                  android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="com.oculus.intent.category.VR" /></intent-filter>
+        </activity>
+    </application>
+</manifest>

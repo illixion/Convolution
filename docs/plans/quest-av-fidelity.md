@@ -243,6 +243,23 @@ Pass criteria:
 128 elements is measured and recorded, not required. Fail of 4 → try shorter HRIRs, fewer elements with the
 quietest folded into a bed (never silently: say so), or the own convolver.
 
+**Built 2026-12-23, not yet run on a headset** (`Quest/README.md`, "Object-audio spike").
+
+- Criteria 1-3 pass on the desktop: FLAC bit identical to ffmpeg (11,520,000 samples of two segments); Opus
+  within -101 dBFS RMS of ffmpeg's libopus after the pre-roll; 64 points and 624 ramp states equal to
+  RAVEFilm's; two equal elements sum to exactly twice one, opposite ones null to zero.
+- Criteria 4-8 need the headset: `Quest/objectaudio/measure.py -s <serial>`, then a person for 6 and 8.
+
+Where building it differed from the text above:
+
+- AAudio is used directly; Oboe adds nothing at minSdk 34.
+- The clock is a `NoSampleRenderer` (track type none) rather than an audio renderer. ExoPlayer disables and
+  re-enables such a renderer at **every period transition**, each loop included, so a position reset can't
+  be treated as a seek, and play/pause follow `isPlaying` instead of the renderer's start and stop.
+- The demo has 11 objects and an LFE, so 32, 64 and 128 are copies of them, each decoded again.
+- Scene and events are fetched and parsed in Kotlin for the spike; the portable core stays A3's work.
+- "A source at the listener's head" goes 0.6 m **up** in `listenerPosition`, not forward.
+
 ## 5. Gap table
 
 Effort: S = contained change; M = one subsystem; L = new subsystem with native or server work; XL =

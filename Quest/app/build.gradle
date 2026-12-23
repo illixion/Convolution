@@ -44,6 +44,8 @@ android {
         externalNativeBuild { cmake { cppFlags '-std=c++17 -Wall -Wextra'; arguments '-DANDROID_STL=c++_shared' } }
     }
     externalNativeBuild { cmake { path file('src/main/cpp/CMakeLists.txt'); version '3.22.1' } }
+    // The object-audio spike (docs/plans/quest-av-fidelity.md §4.3) is in debug builds only.
+    buildTypes { debug { externalNativeBuild { cmake { arguments '-DOBJECT_AUDIO_SPIKE=ON' } } } }
     buildFeatures { prefab true; buildConfig true; compose true }
     kotlinOptions { jvmTarget = '17' }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
