@@ -45,6 +45,7 @@ final class Gen3DAssetCache: @unchecked Sendable {
 
     /// Takes ownership of a freshly converted file.
     func store(_ file: URL, forKey key: String) throws -> URL {
+        engine.ensureDirectory()
         let destination = url(forKey: key)
         try? FileManager.default.removeItem(at: destination)
         try FileManager.default.moveItem(at: file, to: destination)
