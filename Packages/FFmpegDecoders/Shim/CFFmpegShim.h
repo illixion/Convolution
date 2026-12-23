@@ -44,8 +44,11 @@ hyp_ff_decoder *hyp_ff_open(hyp_ff_codec codec, const uint8_t *extradata, int ex
 /// (a frame that fails to decode is skipped and counted instead).
 int hyp_ff_feed(hyp_ff_decoder *decoder, const uint8_t *data, int size);
 
-/// What has been decoded so far. The format is the first decoded frame's;
-/// frames in another layout are dropped and counted.
+/// What has been decoded so far. A later frame with more channels or a higher
+/// rate (a DTS-HD stream joined part way, core first) widens what is already
+/// there: ask for the channels and rate again after each feed. A frame that
+/// can't be placed (another rate family, unnamed channels) is dropped and
+/// counted.
 int hyp_ff_channels(const hyp_ff_decoder *decoder);
 int hyp_ff_sample_rate(const hyp_ff_decoder *decoder);
 /// FFmpeg's AVChannel id of channel `index` (0 front left, 1 front right,
@@ -55,7 +58,7 @@ int hyp_ff_channel(const hyp_ff_decoder *decoder, int index);
 /// Interleaved samples decoded so far (frames × channels values).
 int64_t hyp_ff_frames(const hyp_ff_decoder *decoder);
 const int32_t *hyp_ff_samples(const hyp_ff_decoder *decoder);
-/// Frames that failed to decode or changed layout.
+/// Frames that failed to decode or couldn't be placed.
 int hyp_ff_errors(const hyp_ff_decoder *decoder);
 
 void hyp_ff_close(hyp_ff_decoder *decoder);

@@ -22,6 +22,8 @@ tvOS). Debug `filmRoute player=filmPlayer` routes a file here again for one run;
 and seeks the window. Design and the Mac check: `docs/plans/film-in-video-window.md`. Never observe a CMTimebase
 notification on `.main`: CoreMedia posts it holding the timebase's lock (a deadlock, Mac, 2026-11-23).
 
+A DTS-HD decoder that joins a stream part way gives the 5.1 core for a few frames, then every channel. The FFmpeg shim's buffer widens for this and callers read the channels after each feed. It used to keep the first layout and drop the rest, which silenced a whole decoder's ~4 s, 28 s on end in *Dredd*'s loud passages (2026-12-23); rebuild `HypnosFFmpeg.xcframework` (`scripts/build-ffmpeg-decoders.sh`) in any checkout older than that.
+
 A disc's own sound (`DiscAudioSource`) is the track whole in the sideload edition's DTS path: DTS-HD MA
 lossless in its own layout (`FFmpegDiscAudioDecoder`), never the core. TrueHD on the device still plays its
 AC-3 core (5.1) and an Atmos disc's objects come only from the plugin; see the gaps in the plan.

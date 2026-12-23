@@ -84,23 +84,87 @@ static int32_t clamp24(double value) {
     return (int32_t)(scaled < 0 ? scaled - 0.5 : scaled + 0.5);
 }
 
+static int column_of(const hyp_ff_decoder *d, int id) {
+    for (int i = 0; i < d->channels; i++) {
+        if (d->ids[i] == id) return i;
+    }
+    return -1;
+}
+
+// Makes the buffer hold a frame of another layout or rate, keeping what is in
+// it. A DTS-HD decoder that joins a stream part way gives the lossy core
+// (5.1 at 48 kHz) until it finds the lossless data, then every channel and
+// the full rate; dropping those frames left the decoder silent for good. The
+// buffer takes the union of the channels, in FFmpeg's order, at the higher
+// rate (samples repeated), so a frame's place in it doesn't move.
+static int adopt(hyp_ff_decoder *d, const int *ids, int channels, int rate) {
+    int high = rate > d->sample_rate ? rate : d->sample_rate;
+    int low = rate > d->sample_rate ? d->sample_rate : rate;
+    if (low <= 0 || high % low != 0) return 0;
+    int merged[64];
+    int count = 0;
+    for (int id = 0; id < 128; id++) {
+        int here = column_of(d, id) >= 0;
+        for (int i = 0; !here && i < channels; i++) here = ids[i] == id;
+        if (!here) continue;
+        if (count == 64) return 0;
+        merged[count++] = id;
+    }
+    // A channel without an id (or past the range above) can't be placed.
+    for (int i = 0; i < d->channels; i++) if (d->ids[i] < 0 || d->ids[i] >= 128) return 0;
+    for (int i = 0; i < channels; i++) if (ids[i] < 0 || ids[i] >= 128) return 0;
+    int repeat = high / d->sample_rate;
+    if (count == d->channels && repeat == 1) return 1;
+
+    int64_t frames = d->frames * repeat;
+    int64_t capacity = 48000;
+    while (capacity < frames) capacity *= 2;
+    int32_t *samples = calloc((size_t)capacity * (size_t)count, sizeof(int32_t));
+    if (!samples) return 0;
+    for (int m = 0; m < count; m++) {
+        int from = column_of(d, merged[m]);
+        if (from < 0) continue;
+        for (int64_t i = 0; i < frames; i++) {
+            samples[i * count + m] = d->samples[(i / repeat) * d->channels + from];
+        }
+    }
+    free(d->samples);
+    d->samples = samples;
+    d->capacity = capacity;
+    d->frames = frames;
+    d->channels = count;
+    d->sample_rate = high;
+    memcpy(d->ids, merged, (size_t)count * sizeof(int));
+    return 1;
+}
+
 static void append(hyp_ff_decoder *d, const AVFrame *f) {
     int channels = f->ch_layout.nb_channels;
+    if (channels <= 0 || channels > 64 || f->sample_rate <= 0) { d->errors++; return; }
+    int ids[64];
+    for (int i = 0; i < channels; i++) {
+        enum AVChannel ch = av_channel_layout_channel_from_index(&f->ch_layout, (unsigned)i);
+        ids[i] = ch == AV_CHAN_NONE ? -1 : (int)ch;
+    }
+    int same = d->channels == channels && d->sample_rate == f->sample_rate
+        && memcmp(d->ids, ids, (size_t)channels * sizeof(int)) == 0;
     if (d->channels == 0) {
-        if (channels <= 0 || channels > 64) { d->errors++; return; }
         d->channels = channels;
         d->sample_rate = f->sample_rate;
-        for (int i = 0; i < channels; i++) {
-            enum AVChannel ch = av_channel_layout_channel_from_index(&f->ch_layout, (unsigned)i);
-            d->ids[i] = ch == AV_CHAN_NONE ? -1 : (int)ch;
-        }
-    } else if (channels != d->channels || f->sample_rate != d->sample_rate) {
+        memcpy(d->ids, ids, (size_t)channels * sizeof(int));
+        same = 1;
+    } else if (!same && !adopt(d, ids, channels, f->sample_rate)) {
         d->errors++;
         return;
     }
+    int column[64];
+    for (int c = 0; c < channels; c++) column[c] = same ? c : column_of(d, ids[c]);
+    int repeat = d->sample_rate / f->sample_rate;
     int n = f->nb_samples;
-    if (n <= 0 || !reserve(d, n)) return;
-    int32_t *out = d->samples + d->frames * channels;
+    if (n <= 0 || !reserve(d, (int64_t)n * repeat)) return;
+    int stride = d->channels;
+    int32_t *out = d->samples + d->frames * stride;
+    memset(out, 0, (size_t)n * (size_t)repeat * (size_t)stride * sizeof(int32_t));
     enum AVSampleFormat format = f->format;
     for (int c = 0; c < channels; c++) {
         for (int i = 0; i < n; i++) {
@@ -114,10 +178,12 @@ static void append(hyp_ff_decoder *d, const AVFrame *f) {
             case AV_SAMPLE_FMT_S16: v = (int32_t)((const int16_t *)f->extended_data[0])[i * channels + c] * 256; break;
             default: d->errors++; return;
             }
-            out[(int64_t)i * channels + c] = v;
+            for (int r = 0; r < repeat; r++) {
+                out[((int64_t)i * repeat + r) * stride + column[c]] = v;
+            }
         }
     }
-    d->frames += n;
+    d->frames += (int64_t)n * repeat;
 }
 
 static void decode(hyp_ff_decoder *d, AVPacket *packet) {
