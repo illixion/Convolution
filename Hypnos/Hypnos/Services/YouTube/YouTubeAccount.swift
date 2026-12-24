@@ -44,6 +44,13 @@ import WebKit
 final class YouTubeAccount {
     static let shared = YouTubeAccount()
 
+    /// Session transfer between paired devices is switched off (2026-12-24): a transferred session
+    /// goes stale on the receiver (Google rotates a session's tokens per device) and the Apple TV
+    /// then answered LOGIN_REQUIRED while the app still said "signed in". The Apple TV signs in
+    /// with a code instead (`YouTubeTVSignIn`); every other platform has a real browser and keeps
+    /// its own session. The code stays so the feature can come back; every entry point checks this.
+    nonisolated static let sessionTransferEnabled = false
+
     /// nil until the cookies have been looked at once.
     private(set) var isSignedIn: Bool?
 
@@ -151,6 +158,7 @@ final class YouTubeAccount {
     /// sign-in cookie, and cookies for any domain but YouTube's and Google's. Returns whether it signed in.
     @discardableResult
     func importSession(_ session: PeerAccountSession) async -> Bool {
+        guard Self.sessionTransferEnabled else { return false }
         let now = Date()
         let cookies: [HTTPCookie] = session.cookies.compactMap { c in
             guard Self.isAccountDomain(c.domain), c.expires.map({ $0 > now }) ?? true else { return nil }

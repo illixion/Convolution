@@ -24,6 +24,7 @@ struct YouTubeSettingsSection: View {
     @State private var categoryModes: [SponsorBlockCategory: SponsorBlockCategory.Mode] =
         Dictionary(uniqueKeysWithValues: SponsorBlockCategory.allCases.map { ($0, $0.mode) })
     @State private var account = YouTubeAccount.shared
+    @State private var codeSignIn = YouTubeTVSignIn.shared
     @State private var browser: YouTubeBrowserPurpose?
     @AppStorage(YouTubeConsent.defaultsKey, store: HypnosDefaults.store) private var consentGranted = false
     @State private var surround = YouTubeSurround.isEnabled
@@ -45,7 +46,7 @@ struct YouTubeSettingsSection: View {
         Section {
             // The one row that is always there carries the sheet and the
             // check, so neither goes away when the account changes.
-            LabeledContent("Account", value: account.isSignedIn == true ? "Signed in" : "Signed out")
+            LabeledContent("Account", value: accountStatus)
                 .task { await account.refresh() }
                 .youTubeBrowser($browser) {
                     Task {
@@ -71,17 +72,13 @@ struct YouTubeSettingsSection: View {
             Text("YouTube Account")
         } footer: {
             #if os(tvOS)
-            Text("Sign in on a paired iPhone, iPad, Mac or Vision Pro and send it here: the Apple TV's own browser can't sign in to Google reliably. Signing out forgets it here; Google lists the session under your account's devices until you remove it there.")
+            Text("The Apple TV's own browser can't sign in to Google reliably, so it signs in with a code below instead.")
             #else
             Text("Signing in adds your home page, subscriptions, Watch Later and history to the YouTube tab. They come from YouTube's own site, which keeps the account in this device's web storage; videos still play signed out. Signing out forgets it here; Google lists the session under your account's devices until you remove it there.")
             #endif
         }
 
-        #if os(tvOS)
-        let offersReceive = true
-        #else
-        let offersReceive = !YouTubeReceiveSignIn.senders(in: peerManager.peers).isEmpty
-        #endif
+        let offersReceive = YouTubeAccount.sessionTransferEnabled && !YouTubeReceiveSignIn.senders(in: peerManager.peers).isEmpty
         if offersReceive {
             Section {
                 YouTubeReceiveSignIn()
@@ -96,6 +93,9 @@ struct YouTubeSettingsSection: View {
             }
         }
 
+        #if os(tvOS)
+        // Only the Apple TV: its web view can't sign in to Google, and the other platforms have a real
+        // browser whose session stays on the device.
         Section {
             YouTubeCodeSignIn()
         } header: {
@@ -103,9 +103,10 @@ struct YouTubeSettingsSection: View {
         } footer: {
             Text(YouTubeCodeSignIn.footer)
         }
+        #endif
 
         #if !os(tvOS)
-        if !peerManager.peers.isEmpty {
+        if YouTubeAccount.sessionTransferEnabled, !peerManager.peers.isEmpty {
             Section {
                 Button(transferReady ? "Sign In Again…" : "Sign In to Transfer…") { browser = .transferSignIn }
                 if transferReady {
@@ -215,6 +216,13 @@ struct YouTubeSettingsSection: View {
         } footer: {
             Text("Off until you turn it on: nothing is sent to SponsorBlock before then. Skips sponsor reads and other segments marked by the SponsorBlock community. Each lookup sends a short prefix of the video's hash to the server above, so it can't tell which video you're watching. On iPhone, iPad, Mac and Vision Pro the player's menu can also send a segment you timed yourself; that sends the video and a private id this device made, which SponsorBlock keeps with the submission.")
         }
+    }
+
+    private var accountStatus: String {
+        #if os(tvOS)
+        if codeSignIn.hasToken { return String(localized: "Signed in with a code") }
+        #endif
+        return account.isSignedIn == true ? String(localized: "Signed in") : String(localized: "Signed out")
     }
 
     private func modeBinding(_ category: SponsorBlockCategory) -> Binding<SponsorBlockCategory.Mode> {

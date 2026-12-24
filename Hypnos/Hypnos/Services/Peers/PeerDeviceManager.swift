@@ -583,6 +583,9 @@ final class PeerDeviceManager {
             return .musicSnapshot(JellyfinMusicSession.shared.localSnapshot())
 
         case .youTubeSessionSend(let session):
+            guard YouTubeAccount.sessionTransferEnabled else {
+                return .error(code: "unsupported", message: "Sign-in transfer is turned off; sign in on the device itself.")
+            }
             guard grants.contains(.accounts) else {
                 return .error(code: "forbidden", message: "Account Sync isn't turned on for this device.")
             }
@@ -809,6 +812,9 @@ final class PeerDeviceManager {
     /// Returns a line for the user.
     func sendYouTubeSession(to peer: PairedPeer) async -> String {
         #if HYPNOS_YOUTUBE && canImport(WebKit)
+        guard YouTubeAccount.sessionTransferEnabled else {
+            return String(localized: "Sign-in transfer is turned off.", comment: "Account sync result")
+        }
         guard let session = await YouTubeAccount.exportTransferSession() else {
             return String(localized: "Sign in to transfer first.", comment: "Account sync result")
         }

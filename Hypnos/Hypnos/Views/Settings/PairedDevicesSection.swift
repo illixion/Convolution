@@ -205,7 +205,7 @@ struct PairedDevicesSection: View {
 
         #if HYPNOS_YOUTUBE
         // Not offered for an Apple TV: it has no browser to sign in with, so it never sends.
-        if peer.canSendYouTubeSession {
+        if YouTubeAccount.sessionTransferEnabled, peer.canSendYouTubeSession {
             Toggle(
                 "Allow \(peer.name) to send its YouTube sign-in to this device",
                 isOn: Binding(
