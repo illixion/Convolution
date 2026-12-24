@@ -184,6 +184,26 @@ extension VideoWindowModel {
     }
 
     func endFormatCompare() { formatCompare = nil }
+
+    /// Whether to offer entering the immersive 3D space for this 180°/360°
+    /// video via the in-video prompt slot. Never entered automatically.
+    var offersVR: Bool {
+        isVRVideo && !wantsVR && !dismissedVROffer
+            && playbackRenderer == .nativeMetal && nativePlayerGeneration > 0
+    }
+
+    /// Enters the VR immersive space for this video and offers the format
+    /// compare bar when the projection was guessed from the picture.
+    func enterVR() {
+        guard isVRVideo else { return }
+        wantsVR = true
+        if formatIsGuessed, formatCompare == nil { startFormatCompare() }
+    }
+
+    /// Hides the in-video "Watch in 3D" prompt for the current video.
+    func dismissVROffer() {
+        dismissedVROffer = true
+    }
 }
 
 /// One reading of a VR video, a button of the compare bar.
@@ -198,15 +218,6 @@ struct FormatCandidate: Identifiable, Equatable {
         case (.fisheye(let a, _), .fisheye(let b, _)): abs(a - b) < 0.5
         default: format.projection == shown.projection
         }
-    }
-}
-
-/// Settings: a VR video opens around the viewer (on by default; the 3D
-/// panel's toggle).
-enum VROpening {
-    static let key = "video.opensVRAroundYou"
-    static var automatically: Bool {
-        HypnosDefaults.store.object(forKey: key) as? Bool ?? true
     }
 }
 

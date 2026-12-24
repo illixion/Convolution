@@ -854,27 +854,43 @@ struct VideoWindowView: View {
         #endif
     }
 
-    /// What hangs under the window outside the controls: Auto's quality
-    /// notice, and the skip button or the undo for the last skip, side by
-    /// side. Outside the window on visionOS because SwiftUI drawn over a
-    /// stereo picture never shows.
+    /// The prompt shown in the window's ornament slot: Auto's quality notice,
+    /// and the skip button, undo, feedback, VR offer or compare bar. Outside
+    /// the window on visionOS because SwiftUI drawn over a stereo picture
+    /// never shows.
     private var ornamentPrompt: AnyView? {
         let notice = windowModel.qualityNotice
         let skip = skipSegmentButton
         let undo = undoSkipButton
         let feedback = skipFeedbackBar
         let compare = formatCompareBar
+        #if os(visionOS)
+        let watchVR = watchVRButton
+        #else
+        let watchVR: EmptyView? = nil
+        #endif
         #if HYPNOS_YOUTUBE && !os(tvOS)
         let upNext = youTubeUpNextCard
         #else
         let upNext: EmptyView? = nil
         #endif
-        guard notice != nil || skip != nil || undo != nil || feedback != nil || compare != nil || upNext != nil else { return nil }
+        guard notice != nil || skip != nil || undo != nil || feedback != nil || compare != nil || watchVR != nil || upNext != nil else { return nil }
         return AnyView(HStack(spacing: 12) {
             notice.map { StreamQualityNotice(text: $0) }
-            if let upNext { upNext } else if let compare { compare } else if let skip { skip } else if let undo { undo } else { feedback }
+            if let upNext { upNext } else if let compare { compare } else if let skip { skip } else if let undo { undo } else if let feedback { feedback } else { watchVR }
         })
     }
+
+    #if os(visionOS)
+    /// Offers to open a 180°/360° VR video in the immersive space.
+    private var watchVRButton: WatchVRPromptBar? {
+        guard windowModel.offersVR else { return nil }
+        return WatchVRPromptBar(
+            enter: { windowModel.enterVR() },
+            dismiss: { windowModel.dismissVROffer() }
+        )
+    }
+    #endif
 
     #if HYPNOS_YOUTUBE && !os(tvOS)
     /// The card that starts the next YouTube video once this one has ended.
@@ -907,7 +923,8 @@ struct VideoWindowView: View {
                         } ?? windowModel.segmentSkipper.undo?.segmentID.map {
                             "u|\(windowModel.segmentSkipper.votes[$0].map(String.init) ?? "-")"
                         },
-                        upNext: youTubeUpNextKey)
+                        upNext: youTubeUpNextKey,
+                        watchVR: windowModel.offersVR)
     }
     #endif
 

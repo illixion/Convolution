@@ -39,7 +39,6 @@ struct Video3DPanelView: View {
 
 private struct Video3DPanelContent: View {
     @Bindable var windowModel: VideoWindowModel
-    @AppStorage(VROpening.key, store: HypnosDefaults.store) private var opensVR = true
 
     /// What the video is shown as.
     enum Kind: String, CaseIterable, Identifiable {
@@ -111,21 +110,22 @@ private struct Video3DPanelContent: View {
 
             detectedSection
 
-            if kind == .vr || windowModel.isVRVideo {
+            if windowModel.isVRVideo {
                 Section {
-                    if windowModel.isVRVideo {
-                        Button(windowModel.wantsVR ? "Leave VR" : "View Around Me") {
-                            windowModel.wantsVR.toggle()
+                    Button(windowModel.wantsVR ? "Leave VR" : "View Around Me") {
+                        if windowModel.wantsVR {
+                            windowModel.wantsVR = false
+                        } else {
+                            windowModel.enterVR()
                         }
-                        // The likely readings as big buttons under the video,
-                        // to flip between while looking around.
-                        Button("Compare Guesses") {
-                            windowModel.wantsVR = true
-                            windowModel.startFormatCompare()
-                        }
-                        .disabled(windowModel.formatCompare != nil)
                     }
-                    Toggle("Open VR Videos Around Me", isOn: $opensVR)
+                    // The likely readings as big buttons under the video,
+                    // to flip between while looking around.
+                    Button("Compare Guesses") {
+                        windowModel.wantsVR = true
+                        windowModel.startFormatCompare()
+                    }
+                    .disabled(windowModel.formatCompare != nil)
                 } footer: {
                     Text("A VR video plays on a sphere around you; its window keeps the controls.")
                         .foregroundStyle(.secondary)

@@ -689,7 +689,7 @@ struct VideoOrnamentsView: View {
                 if windowModel.isVRVideo {
                     // A VR video's 3D is around the viewer, on the sphere.
                     modeButton(ViewMode.vr.title, subtitle: String(localized: "Around you", comment: "VR view mode: the video surrounds the viewer"), mode: .vr, close: close) {
-                        windowModel.wantsVR = true
+                        windowModel.enterVR()
                     }
                 } else {
                     // A stereo video plays live in the window.

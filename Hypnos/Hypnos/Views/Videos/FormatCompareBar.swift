@@ -73,3 +73,39 @@ private struct CompareButtonStyle: ViewModifier {
         .controlSize(.large)
     }
 }
+
+#if os(visionOS)
+/// Offers to watch a 180°/360° VR video in the immersive space, using the
+/// same in-video prompt slot and capsule styling as `SkipSegmentButton`.
+struct WatchVRPromptBar: View {
+    let enter: () -> Void
+    let dismiss: () -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Button(action: enter) {
+                Label("Watch in 3D", systemImage: "visionpro")
+                    .font(.headline)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+            }
+            .buttonStyle(.borderedProminent)
+            .buttonBorderShape(.capsule)
+            .controlSize(.large)
+            .accessibilityIdentifier("player.watchVR")
+
+            Button(action: dismiss) {
+                Image(systemName: "xmark")
+                    .font(.headline)
+                    .padding(4)
+                    .accessibilityLabel("Dismiss")
+            }
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.circle)
+            .controlSize(.large)
+            .accessibilityIdentifier("player.watchVR.dismiss")
+        }
+        .transition(.opacity.combined(with: .scale(scale: 0.9)))
+    }
+}
+#endif

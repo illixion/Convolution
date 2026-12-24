@@ -209,8 +209,10 @@ picture ellipse is fitted from the first frame (`FisheyeEllipseFit`) unless set 
   has no item when it is handed over and a new one at every seam, so the output moves to whichever item plays.
 - **VR is the View Mode, not a Cinema mode.** A VR video's View Mode menu says **VR** where others say 3D, and
   `wantsVR` drives the Cinema's `.vr` (`CinemaVideoWindowHook`); the Cinema menu no longer lists VR. A VR video
-  opens around the viewer once its native player is up, once per video (Settings key `video.opensVRAroundYou`,
-  default on, a toggle in the panel); leaving VR keeps it left, another video that isn't VR leaves it. The window
+  never enters the immersive space automatically: once its native player is up, it offers a "Watch in 3D" button
+  (`WatchVRPromptBar`, `VideoWindowModel.offersVR`) in the in-video prompt slot used by Skip Intro. Accepting it
+  calls `enterVR()` (and opens `formatCompare` if the projection was guessed); dismissing it hides the offer for
+  that video (`dismissedVROffer`). Another video that isn't VR leaves VR. The window
   of a VR video never runs the stereo engine (`shouldUse3DMode` is false for it): it plays flat, and that player is
   what the sphere borrows. (Lending the stereo engine's player gave the sphere no frames: purple stripes, device
   2026-11-18; the sphere now starts black and logs why no frame came.)

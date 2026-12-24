@@ -132,6 +132,8 @@ struct CinemaPromptKey: Equatable {
     var feedback: String? = nil
     /// A YouTube video's Up Next card and its countdown.
     var upNext: String? = nil
+    /// Whether the "Watch in 3D" VR offer button is showing.
+    var watchVR: Bool = false
 }
 
 /// Which player the space is serving.
@@ -1751,14 +1753,6 @@ struct CinemaVideoWindowHook: ViewModifier {
 
     private var onBigScreen: Bool { cinema.mode(for: owner).showsPicture }
 
-    /// A VR video whose native player is up, in a window nothing else holds
-    /// the cinema for.
-    private var startsVRNow: Bool {
-        windowModel.isVRVideo && windowModel.playbackRenderer == .nativeMetal
-            && windowModel.nativePlayerGeneration > 0 && VROpening.automatically
-            && (cinema.owner == nil || cinema.owner == owner || cinema.mode == .window)
-    }
-
     func body(content: Content) -> some View {
         content
             .onChange(of: onBigScreen, initial: true) { _, on in
@@ -1803,8 +1797,9 @@ struct CinemaVideoWindowHook: ViewModifier {
             .onChange(of: cinema.screenTaps) {
                 if cinema.owner == owner { windowModel.toggleUIVisibility() }
             }
-            // A VR video's 3D is the sphere: View Mode's VR (or opening one,
-            // below) asks for it, 2D or another video gives it back.
+            // A VR video's 3D is the sphere: View Mode's VR or the in-video
+            // "Watch in 3D" prompt asks for it, 2D or another video gives it
+            // back. Never entered automatically.
             .onChange(of: windowModel.wantsVR, initial: true) { _, wants in
                 cinema.setViewsVR(wants, for: ObjectIdentifier(windowModel))
                 let mode = cinema.mode(for: owner)
@@ -1824,15 +1819,6 @@ struct CinemaVideoWindowHook: ViewModifier {
             }
             .onChange(of: windowModel.isVRVideo) { _, isVR in
                 if !isVR, windowModel.wantsVR { windowModel.wantsVR = false }
-            }
-            .onChange(of: startsVRNow, initial: true) { _, start in
-                // A VR video opens around the viewer once its player is up,
-                // once per video: leaving VR keeps it left.
-                guard start, !windowModel.startedVRAutomatically else { return }
-                windowModel.startedVRAutomatically = true
-                windowModel.wantsVR = true
-                // The picture guessed the lens: offer the other readings.
-                if windowModel.formatIsGuessed { windowModel.startFormatCompare() }
             }
             .onDisappear {
                 cinema.setVRFormat(nil, for: ObjectIdentifier(windowModel))

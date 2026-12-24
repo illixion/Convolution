@@ -173,11 +173,11 @@ final class VideoWindowModel {
     /// it is done once, a few seconds into playback, and never again for the
     /// same video (see `analyzeFormatIfNeeded`).
     @ObservationIgnored var formatCheckDone = false
-    /// The viewer has this VR video around them (View Mode → VR, or on its
-    /// own when it opened: `Cinema`'s window host follows it).
+    /// The viewer has this VR video around them (View Mode → VR, or the
+    /// in-video "Watch in 3D" prompt: `Cinema`'s window host follows it).
     var wantsVR = false
-    /// VR started on its own for this video already; leaving VR keeps it left.
-    @ObservationIgnored var startedVRAutomatically = false
+    /// The viewer dismissed the in-video "Watch in 3D" prompt for this video.
+    var dismissedVROffer = false
     /// The guesses offered side by side under the window (Fisheye 180° /
     /// 190° / flat 180°…), each tap showing that one; nil when not comparing.
     var formatCompare: [FormatCandidate]?
@@ -1616,7 +1616,7 @@ final class VideoWindowModel {
         formatCheckDone = false
         formatAnalysis = VideoFormatAnalysisStore.shared.analysis(for: newVideo.identity)
         formatPreview = nil
-        startedVRAutomatically = false
+        dismissedVROffer = false
         formatCompare = nil
         refreshOnlineSubtitleQuery()
         subtitles.load(SubtitleSource.forVideo(newVideo))
