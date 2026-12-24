@@ -53,6 +53,8 @@ enum KeychainStore {
         #if HYPNOS_YOUTUBE
         /// The optional YouTube backend's (web-yt-dlp) token.
         case youtubeBackendToken
+        /// The refresh token of the "sign in with a code" TV session (`YouTubeTVSignIn`).
+        case youtubeTVRefreshToken
         /// This installation's private SponsorBlock id (`SponsorBlockIdentity`).
         case sponsorBlockUserID
         #endif

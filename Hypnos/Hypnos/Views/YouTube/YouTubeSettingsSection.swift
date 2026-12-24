@@ -96,6 +96,14 @@ struct YouTubeSettingsSection: View {
             }
         }
 
+        Section {
+            YouTubeCodeSignIn()
+        } header: {
+            Text("Sign In With a Code")
+        } footer: {
+            Text(YouTubeCodeSignIn.footer)
+        }
+
         #if !os(tvOS)
         if !peerManager.peers.isEmpty {
             Section {

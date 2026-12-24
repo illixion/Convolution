@@ -121,7 +121,28 @@ enum YouTubeMobilePlayer {
         }
         #endif
 
-        var refusal: String?
+        // 0. The TV client as the account that signed in with a code (`YouTubeTVSignIn`): one request,
+        // no page. Whatever it can't play goes on to the account's page below.
+        var codeRefusal: String?
+        if !pageStreamOnly, let player = await script.value, let token = await YouTubeTVSignIn.shared.currentAccessToken() {
+            do {
+                let data = try await YouTubeInnertube.shared.accountTVPlayer(id, signatureTimestamp: player.signatureTimestamp, accessToken: token)
+                guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw YouTubeInnertubeError.unreadable }
+                let status = ((json["playabilityStatus"] as? [String: Any])?["status"] as? String) ?? "ERROR"
+                if status == "LOGIN_REQUIRED" { YouTubeTVSignIn.shared.accessTokenWasRefused() }
+                switch await compose(id, json: json, player: player) {
+                case .playable(let resolution):
+                    AppLogger.youtube.info("Account's TV client (signed in with a code): playing")
+                    return .playable(resolution)
+                case .refused(let reason): codeRefusal = reason
+                case .unavailable: break
+                }
+            } catch {
+                AppLogger.youtube.error("Account's TV client (code): \(error.localizedDescription, privacy: .public) (\(error.logCode, privacy: .public))")
+            }
+        }
+
+        var refusal: String? = codeRefusal
         #if canImport(WebKit)
         // 1. The page's own player, as a stream.
         if !tvClientOnly {

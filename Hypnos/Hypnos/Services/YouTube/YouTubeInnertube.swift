@@ -566,6 +566,38 @@ actor YouTubeInnertube {
                               availableAt: answeredAt.addingTimeInterval(Self.preRollSeconds(json)))
     }
 
+    /// The Samsung TV client's whole player answer for a video, asked as the account that signed in
+    /// with a code (`YouTubeTVSignIn`): the same request `tvAudioFormats` makes (Tizen user agent,
+    /// client version, visitor id, signature timestamp) plus `Authorization: Bearer`. Measured
+    /// 2026-12-24: with the token an age-restricted video answers OK; without it, LOGIN_REQUIRED.
+    /// Without a visitor id or signature timestamp YouTube answers "The page needs to be reloaded".
+    func accountTVPlayer(_ id: YouTubeVideoID, signatureTimestamp: Int, accessToken: String) async throws -> Data {
+        let visitor = try? await visitorID(for: id)
+        var context: [String: Any] = [
+            "clientName": "TVHTML5", "clientVersion": Self.tvClientVersion, "deviceMake": "Samsung",
+            "deviceModel": "SmartTV", "clientScreen": "WATCH", "hl": "en", "gl": "US",
+        ]
+        var headers = [
+            "User-Agent": Self.tvAgent, "X-YouTube-Client-Name": "7", "X-YouTube-Client-Version": Self.tvClientVersion,
+            "Authorization": "Bearer \(accessToken)",
+        ]
+        if let visitor {
+            context["visitorData"] = visitor
+            headers["X-Goog-Visitor-Id"] = visitor
+        }
+        let json = try await post("player", body: [
+            "context": ["client": context],
+            "videoId": id.rawValue,
+            "contentCheckOk": true,
+            "racyCheckOk": true,
+            "playbackContext": ["contentPlaybackContext": [
+                "html5Preference": "HTML5_PREF_WANTS", "signatureTimestamp": signatureTimestamp,
+            ]],
+        ], headers: headers)
+        // Data crosses the actor boundary; a `[String: Any]` can't.
+        return try JSONSerialization.data(withJSONObject: json)
+    }
+
     /// How long the pre-roll ads hold the stream URLs back: each ad shown
     /// before the video, for its skip offset when it has one, else its
     /// length. googlevideo answers 403 until then (yt-dlp's
