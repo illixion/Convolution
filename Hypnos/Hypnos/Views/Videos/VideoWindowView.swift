@@ -827,7 +827,9 @@ struct VideoWindowView: View {
 
     private var skipSegmentButton: SkipSegmentButton? {
         guard let segment = windowModel.offeredSegment else { return nil }
-        return SkipSegmentButton(segment: segment) { windowModel.skip(segment) }
+        return SkipSegmentButton(segment: segment, presentation: windowModel.segmentSkipper.presentation(for: segment)) {
+            windowModel.skip(segment)
+        }
     }
 
     /// Undo for the skip just made (a SponsorBlock auto-skip too).

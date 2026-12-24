@@ -46,6 +46,8 @@ final class MediaSegmentSkipper {
         let deadline: Date
         /// The community server's id for the segment, when it can be voted on (SponsorBlock).
         var segmentID: String? = nil
+        /// The colour the skip was drawn in (a SponsorBlock category), for the undo.
+        var tint: Color? = nil
         let id = UUID()
     }
 
@@ -120,6 +122,8 @@ final class MediaSegmentSkipper {
     }
 
     #if HYPNOS_YOUTUBE
+    /// Which SponsorBlock category each segment is, for its name and colour.
+    @ObservationIgnored private var sponsorCategories: [LibraryMediaSegment: SponsorBlockCategory] = [:]
     /// Segments that skip by themselves, with what the undo button calls them.
     @ObservationIgnored private var autoSkipLabels: [LibraryMediaSegment: String] = [:]
     /// Each auto-skip fires once: a viewer who scrubs back into one wants
@@ -141,6 +145,7 @@ final class MediaSegmentSkipper {
         resetSkips()
         segments = []
         segmentIDs = [:]
+        sponsorCategories = [:]
         autoSkipLabels = [:]
         autoSkipped = []
         sponsorBlockAll = []
@@ -174,12 +179,20 @@ final class MediaSegmentSkipper {
             AppLogger.youtube.info("SponsorBlock: ignoring \(self.sponsorBlockAll.count - usable.count, privacy: .public) segment(s) cut for a different length")
         }
         segments = usable.map(\.librarySegment).filter(LibrarySegmentSkipPolicy.eligible)
+        sponsorCategories = Dictionary(usable.map { ($0.librarySegment, $0.category) },
+                                       uniquingKeysWith: { first, _ in first })
         segmentIDs = Dictionary(usable.filter { !$0.uuid.isEmpty }.map { ($0.librarySegment, $0.uuid) },
                                 uniquingKeysWith: { first, _ in first })
         autoSkipLabels = [:]
         for segment in usable where segment.category.mode == .auto {
             autoSkipLabels[segment.librarySegment] = segment.category.shortName
         }
+    }
+
+    /// The colour and name a SponsorBlock category gets.
+    private func sponsorPresentation(_ category: SponsorBlockCategory) -> SkipPresentation {
+        let tint = SponsorBlockColors.color(for: category)
+        return SkipPresentation(name: category.shortName, tint: tint, label: SponsorBlockColors.labelColor(on: tint))
     }
 
     /// The auto-skip segment `time` has just entered, marked as skipped.
@@ -192,6 +205,15 @@ final class MediaSegmentSkipper {
         return (hit.key, hit.value)
     }
     #endif
+
+    /// What a skip of `segment` is called and drawn in. A SponsorBlock
+    /// segment says its category ("Sponsor"), in that category's colour.
+    func presentation(for segment: LibraryMediaSegment) -> SkipPresentation {
+        #if HYPNOS_YOUTUBE
+        if let category = sponsorCategories[segment] { return sponsorPresentation(category) }
+        #endif
+        return SkipPresentation(name: segment.name, tint: nil, label: nil)
+    }
 
     /// The segments still offered: all but the ones the viewer went back into.
     private var offerable: [LibraryMediaSegment] {
@@ -219,10 +241,12 @@ final class MediaSegmentSkipper {
     /// A skip from `time` past `segment` happened: it can be undone for a
     /// few seconds. `name` overrides the segment's own ("Sponsor").
     func noteSkipped(_ segment: LibraryMediaSegment, from time: Double, name: String? = nil) {
+        let presented = presentation(for: segment)
         let undo = Undo(segment: segment, returnTo: max(0, min(time, segment.endSeconds)),
-                        title: String(localized: "Skipped \(name ?? segment.name)", comment: "Player: a skip that can be undone; the argument is the skipped part, such as Intro or Credits"),
+                        title: String(localized: "Skipped \(name ?? presented.name)", comment: "Player: a skip that can be undone; the argument is the skipped part, such as Intro or Credits"),
                         deadline: .now.addingTimeInterval(LibrarySegmentSkipPolicy.undoSeconds),
-                        segmentID: segmentIDs[segment])
+                        segmentID: segmentIDs[segment],
+                        tint: presented.tint)
         self.undo = undo
         feedback = nil
         undoExpiry?.cancel()
@@ -327,7 +351,9 @@ struct UndoSkipButton: View {
         }
         .buttonStyle(.bordered)
         #if os(iOS) || os(macOS)
-        .tint(.white)
+        .tint(undo.tint ?? .white)
+        #else
+        .tint(undo.tint)
         #endif
         .buttonBorderShape(.capsule)
         .controlSize(.large)
@@ -415,26 +441,37 @@ struct SkipFeedbackBar: View {
     }
 }
 
+/// How a skip is shown: its name, and for a SponsorBlock category its colour
+/// and the text colour that reads on it. nil colours keep the platform's own.
+struct SkipPresentation: Equatable {
+    var name: String
+    var tint: Color?
+    var label: Color?
+}
+
 /// The skip button: a solid capsule that reads over any picture.
 struct SkipSegmentButton: View {
     let segment: LibraryMediaSegment
+    var presentation: SkipPresentation? = nil
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Label(segment.skipTitle, systemImage: "forward.end.fill")
+            Label(presentation.map { "Skip \($0.name)" } ?? segment.skipTitle, systemImage: "forward.end.fill")
                 .font(.headline)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
         }
         #if os(visionOS)
         .buttonStyle(.borderedProminent)
+        .tint(presentation?.tint)
+        .foregroundStyle(presentation?.label ?? .white)
         #elseif os(tvOS)
         .buttonStyle(.bordered)
         #else
         .buttonStyle(.borderedProminent)
-        .tint(.white)
-        .foregroundStyle(.black)
+        .tint(presentation?.tint ?? .white)
+        .foregroundStyle(presentation?.label ?? .black)
         #endif
         .buttonBorderShape(.capsule)
         .controlSize(.large)

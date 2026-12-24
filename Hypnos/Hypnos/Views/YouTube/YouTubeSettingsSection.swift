@@ -23,6 +23,8 @@ struct YouTubeSettingsSection: View {
     @AppStorage(YouTubeQuality.defaultsKey, store: HypnosDefaults.store) private var quality: YouTubeQuality = .auto
     @State private var categoryModes: [SponsorBlockCategory: SponsorBlockCategory.Mode] =
         Dictionary(uniqueKeysWithValues: SponsorBlockCategory.allCases.map { ($0, $0.mode) })
+    @State private var categoryColors: [SponsorBlockCategory: Color] =
+        Dictionary(uniqueKeysWithValues: SponsorBlockCategory.allCases.map { ($0, SponsorBlockColors.color(for: $0)) })
     @State private var account = YouTubeAccount.shared
     @State private var codeSignIn = YouTubeTVSignIn.shared
     @State private var browser: YouTubeBrowserPurpose?
@@ -211,7 +213,21 @@ struct YouTubeSettingsSection: View {
                             Text(mode.title).tag(mode)
                         }
                     }
+                    #if !os(tvOS)
+                    // The skip button and its undo take this colour.
+                    ColorPicker("\(category.shortName) Color", selection: colorBinding(category), supportsOpacity: false)
+                    #endif
                 }
+                #if !os(tvOS)
+                if SponsorBlockCategory.allCases.contains(where: SponsorBlockColors.isCustom) {
+                    Button("Reset Colors") {
+                        for category in SponsorBlockCategory.allCases {
+                            SponsorBlockColors.reset(category)
+                            categoryColors[category] = SponsorBlockColors.color(for: category)
+                        }
+                    }
+                }
+                #endif
             }
         } footer: {
             Text("Off until you turn it on: nothing is sent to SponsorBlock before then. Skips sponsor reads and other segments marked by the SponsorBlock community. Each lookup sends a short prefix of the video's hash to the server above, so it can't tell which video you're watching. On iPhone, iPad, Mac and Vision Pro the player's menu can also send a segment you timed yourself; that sends the video and a private id this device made, which SponsorBlock keeps with the submission.")
@@ -223,6 +239,13 @@ struct YouTubeSettingsSection: View {
         if codeSignIn.hasToken { return String(localized: "Signed in with a code") }
         #endif
         return account.isSignedIn == true ? String(localized: "Signed in") : String(localized: "Signed out")
+    }
+
+    private func colorBinding(_ category: SponsorBlockCategory) -> Binding<Color> {
+        Binding(
+            get: { categoryColors[category] ?? SponsorBlockColors.color(for: category) },
+            set: { SponsorBlockColors.save($0, for: category); categoryColors[category] = $0 }
+        )
     }
 
     private func modeBinding(_ category: SponsorBlockCategory) -> Binding<SponsorBlockCategory.Mode> {
