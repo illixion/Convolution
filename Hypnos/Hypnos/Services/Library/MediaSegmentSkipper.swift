@@ -236,6 +236,12 @@ final class MediaSegmentSkipper {
         segments.map { $0.startSeconds ... max($0.startSeconds, $0.endSeconds) }
     }
 
+    /// The colour of each marked stretch, in the same order: a SponsorBlock
+    /// category's own, else yellow (the player's default).
+    var markedRangeColors: [Color] {
+        segments.map { presentation(for: $0).tint ?? .yellow }
+    }
+
     // MARK: Undo
 
     /// A skip from `time` past `segment` happened: it can be undone for a

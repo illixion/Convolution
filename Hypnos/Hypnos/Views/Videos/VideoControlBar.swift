@@ -63,7 +63,8 @@ struct VideoControlBar<Accessories: View>: View {
             // The picture's readout is in the playback info panel, unless
             // that is set to show only when something is off.
             details: readoutInPanel ? nil : windowModel.pictureDetails,
-            markedRanges: windowModel.segmentSkipper.markedRanges
+            markedRanges: windowModel.segmentSkipper.markedRanges,
+            markedRangeColors: windowModel.segmentSkipper.markedRangeColors
         )
     }
 
